@@ -12,15 +12,17 @@
   html, body { margin: 0; height: 100%; background: #120c20; overflow: hidden; touch-action: none;
     -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   body { font-variant-numeric: tabular-nums; }
-  canvas { display: block; margin: 0 auto; touch-action: none; }
+  #wrap { position: relative; margin: 0 auto; }
+  #wrap canvas { position: absolute; left: 0; top: 0; display: block; touch-action: none; }
 </style>
 </head>
 <body>
-<canvas id="game"></canvas>
+<div id="wrap"><canvas id="gl"></canvas><canvas id="game"></canvas></div>
+<script src="vendor/three.js"></script>
 <script src="config.js"></script>
 <script>
 'use strict';
-// Archers of the Dawn Bridge: a portrait crowd shooter. One squad of elf archers on a stone
+// Archers of the Dawn Bridge: a portrait crowd shooter, drawn in 3D (three.js) with a 2D HUD layer. One squad of elf archers on a stone
 // bridge; three lanes: rune banners (left) change the squad's size, the orc horde (centre)
 // must never reach the line, cages (right) free allies and upgrades.
 
@@ -55,19 +57,19 @@ const events = [];
 // ---- Screen ---------------------------------------------------------------------------
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
-let VIEW = { s: 1, r: 1, left: 0, top: 0 };
-const bg = document.createElement('canvas');
-function fit() {
-  const k = Math.min(innerWidth / W, innerHeight / H);
-  const s = k;
+let VIEW = { s: 1, r: 1 };
+const wrap = document.getElementById('wrap');
+function fit() { // fills the window at any size and pixel ratio; both layers share one box
+  const s = Math.min(innerWidth / W, innerHeight / H);
   const r = Math.min(s * (devicePixelRatio || 1), 3);
+  const cw = Math.round(W * s), ch = Math.round(H * s);
   canvas.width = Math.round(W * r); canvas.height = Math.round(H * r);
-  canvas.style.width = Math.round(W * s) + 'px'; canvas.style.height = Math.round(H * s) + 'px';
-  canvas.style.marginTop = Math.max(0, Math.floor((innerHeight - H * s) / 2)) + 'px';
-  ctx.setTransform(r, 0, 0, r, 0, 0); ctx.imageSmoothingEnabled = true;
+  wrap.style.width = cw + 'px'; wrap.style.height = ch + 'px';
+  wrap.style.marginTop = Math.max(0, Math.floor((innerHeight - ch) / 2)) + 'px';
+  for (const c of [canvas, glCanvas]) { c.style.width = cw + 'px'; c.style.height = ch + 'px'; }
+  ctx.setTransform(r, 0, 0, r, 0, 0);
   VIEW = { s, r };
-  bg.width = canvas.width; bg.height = canvas.height;
-  const b = bg.getContext('2d'); b.setTransform(r, 0, 0, r, 0, 0); drawBackground(b);
+  if (renderer) { renderer.setPixelRatio(CHEAP ? 0.5 : Math.min(devicePixelRatio || 1, 2)); renderer.setSize(cw, ch, false); }
 }
 function clear(c) { ctx.fillStyle = c; ctx.fillRect(0, 0, W, H); }
 function text(s, x, y, size, c, align = 'center', weight = '') {
@@ -156,355 +158,585 @@ function sfx(name) { // rate-limited so a big army sounds like a volley, not a b
   }
 }
 
-// ---- The bridge in perspective ---------------------------------------------------------
-// lx: -1 (left edge) .. +1 (right edge). d: depth, 0 = the squad's line, far = up the screen.
-const CX = W / 2, HY = -60, NY = 800, FOC = 50, BW = 238;
-function sAt(d) { return FOC / (FOC + d); }
-function px(lx, d) { return CX + lx * BW * sAt(d); }
-function py(d) { return HY + (NY - HY) * sAt(d); }
+// ---- The 3D world (three.js) ------------------------------------------------------------
+// The simulation keeps its own units: lx across the bridge (-1..1), d along it (0 = the squad's
+// line). WX/WZ turn them into metres. The camera never yaws or rolls, so a point's screen y on
+// the deck depends on d alone: px/py/sAt below are what the 2D overlay (HUD, sparks, numbers)
+// uses to sit on top of the 3D figures.
+const CX = W / 2;       // screen centre, for the HUD
+const BWW = 6;          // half-width of the bridge in metres
+const DZ = 0.55;        // metres per unit of d
+const MS = 0.86;        // figure scale: soldiers are a little smaller than the bridge is wide
+const BOSS_S = 1.12;    // boss scale
+function WX(lx) { return lx * BWW; }
+function WZ(d) { return -d * DZ; }
+const OL = '#1c1022';   // the outline the 2D HUD icons use
 const LANE = { left: -2 / 3, centre: 0, right: 2 / 3 };
-const OL = '#1c1022'; // the soft dark outline on every figure
 
-function drawBackground(b) {
-  // Dawn sky
-  let g = b.createLinearGradient(0, 0, 0, 240);
-  g.addColorStop(0, '#2a1c4e'); g.addColorStop(0.35, '#6e3a6c'); g.addColorStop(0.7, '#d77c5c');
-  g.addColorStop(1, '#f5c56c');
-  b.fillStyle = g; b.fillRect(0, 0, W, H);
-  // Sun behind the enemy keep
-  g = b.createRadialGradient(CX, 150, 5, CX, 150, 220);
-  g.addColorStop(0, 'rgba(255,236,170,0.95)'); g.addColorStop(0.25, 'rgba(255,190,110,0.45)');
-  g.addColorStop(1, 'rgba(255,150,90,0)');
-  b.fillStyle = g; b.fillRect(0, 0, W, 400);
-  // Cliffs, three violet layers held in a narrow value range
-  const cliff = (col, pts) => { b.fillStyle = col; b.beginPath(); b.moveTo(pts[0][0], pts[0][1]);
-    for (const p of pts) b.lineTo(p[0], p[1]); b.closePath(); b.fill(); };
-  cliff('#5b4378', [[0, 120], [40, 96], [80, 128], [120, 104], [175, 150], [200, 175], [0, 260]]);
-  cliff('#5b4378', [[W, 118], [W - 50, 92], [W - 95, 126], [W - 130, 108], [W - 180, 155], [W - 205, 178], [W, 260]]);
-  cliff('#473463', [[0, 170], [30, 150], [70, 175], [110, 168], [150, 200], [170, 240], [120, 420], [0, 520]]);
-  cliff('#473463', [[W, 165], [W - 35, 148], [W - 75, 172], [W - 115, 165], [W - 152, 205], [W - 172, 245], [W - 120, 420], [W, 520]]);
-  // Far waterfalls
-  b.fillStyle = 'rgba(200,230,255,0.25)';
-  b.fillRect(52, 175, 7, 220); b.fillRect(W - 66, 172, 6, 230);
-  // River below
-  g = b.createLinearGradient(0, 170, 0, H);
-  g.addColorStop(0, '#2c6c74'); g.addColorStop(1, '#0e2f3a');
-  b.fillStyle = g;
-  b.beginPath(); b.moveTo(0, 520); b.lineTo(120, 420); b.lineTo(170, 240); b.lineTo(200, 190);
-  b.lineTo(W - 200, 190); b.lineTo(W - 172, 245); b.lineTo(W - 120, 420); b.lineTo(W, 520);
-  b.lineTo(W, H); b.lineTo(0, H); b.closePath(); b.fill();
-  b.strokeStyle = 'rgba(180,240,240,0.18)'; b.lineWidth = 2;
-  for (let i = 0; i < 26; i++) {
-    const y = 260 + i * 27, x = (i * 97) % W;
-    b.beginPath(); b.moveTo(x, y); b.lineTo(x + 30 + (i % 3) * 12, y); b.stroke();
-  }
-  // The enemy keep at the end of the bridge: dark towers, ember windows
-  b.fillStyle = '#2a1a2e';
-  b.beginPath();
-  b.moveTo(CX - 70, 168); b.lineTo(CX - 70, 112); b.lineTo(CX - 60, 100); b.lineTo(CX - 50, 112);
-  b.lineTo(CX - 50, 124); b.lineTo(CX - 26, 124); b.lineTo(CX - 26, 88); b.lineTo(CX - 14, 70);
-  b.lineTo(CX - 2, 88); b.lineTo(CX - 2, 104); b.lineTo(CX + 2, 104); b.lineTo(CX + 2, 88);
-  b.lineTo(CX + 14, 70); b.lineTo(CX + 26, 88); b.lineTo(CX + 26, 124); b.lineTo(CX + 50, 124);
-  b.lineTo(CX + 50, 112); b.lineTo(CX + 60, 100); b.lineTo(CX + 70, 112); b.lineTo(CX + 70, 168);
-  b.closePath(); b.fill();
-  b.fillStyle = '#ff6a2a';
-  [[-60, 120], [60, 120], [-14, 96], [14, 96], [-38, 140], [38, 140]].forEach(([x, y]) => b.fillRect(CX + x - 2, y, 4, 7));
-  b.fillStyle = '#120a14';
-  b.beginPath(); b.moveTo(CX - 16, 168); b.lineTo(CX - 16, 148); b.quadraticCurveTo(CX, 134, CX + 16, 148);
-  b.lineTo(CX + 16, 168); b.closePath(); b.fill();
-  // Bridge deck
-  const far = 150, near = -14;
-  g = b.createLinearGradient(0, py(far), 0, H);
-  g.addColorStop(0, '#9b7f74'); g.addColorStop(0.35, '#c9a57a'); g.addColorStop(1, '#e2bf8a');
-  b.fillStyle = g;
-  b.beginPath(); b.moveTo(px(-1, near), py(near)); b.lineTo(px(-1, far), py(far));
-  b.lineTo(px(1, far), py(far)); b.lineTo(px(1, near), py(near)); b.closePath(); b.fill();
-  // Lane tints: runes blue, cages amber, the horde's road darker
-  const laneFill = (a, z, col) => { b.fillStyle = col; b.beginPath(); b.moveTo(px(a, near), py(near));
-    b.lineTo(px(a, far), py(far)); b.lineTo(px(z, far), py(far)); b.lineTo(px(z, near), py(near)); b.closePath(); b.fill(); };
-  laneFill(-1, -1 / 3, 'rgba(70,130,255,0.10)');
-  laneFill(-1 / 3, 1 / 3, 'rgba(70,30,30,0.10)');
-  laneFill(1 / 3, 1, 'rgba(255,170,60,0.10)');
-  // Stone joints
-  b.strokeStyle = 'rgba(110,78,58,0.35)'; b.lineWidth = 1;
-  let row = 0;
-  for (let d = near; d < far; d += 3 + d * 0.06, row++) {
-    b.beginPath(); b.moveTo(px(-1, d), py(d)); b.lineTo(px(1, d), py(d)); b.stroke();
-    const d2 = d + 3 + d * 0.06;
-    for (let lx = -1 + (row % 2 ? 0.125 : 0); lx < 1; lx += 0.25) {
-      b.beginPath(); b.moveTo(px(lx, d), py(d)); b.lineTo(px(lx, d2), py(d2)); b.stroke();
+const glCanvas = document.getElementById('gl');
+let renderer = null;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: !CHEAP, powerPreference: 'high-performance' });
+} catch (_) { renderer = null; }
+if (renderer) {
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = !CHEAP; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+}
+const world = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(55, W / H, 0.1, 420);
+camera.position.set(0, 17.6, 18.8); camera.lookAt(0, 0, -14);
+camera.updateMatrixWorld(); camera.updateProjectionMatrix();
+const CAM0 = camera.position.clone();
+const _v = new THREE.Vector3();
+function sp(lx, d, h = 0) { _v.set(WX(lx), h, WZ(d)).project(camera); return [(_v.x + 1) / 2 * W, (1 - _v.y) / 2 * H]; }
+function px(lx, d) { return sp(lx, d)[0]; }
+function py(d) { return sp(0, d)[1]; }
+const H0 = py(0) - sp(0, 0, 1)[1];
+function sAt(d) { return (py(d) - sp(0, d, 1)[1]) / H0; }
+
+// Seeded scenery noise (never the gameplay rng)
+let sceneSeed = 7;
+function srand() { sceneSeed = (sceneSeed * 1664525 + 1013904223) >>> 0; return sceneSeed / 4294967296; }
+
+// -- materials: vertex-coloured, three kinds (cloth/skin, polished metal, glowing)
+const MAT = [
+  new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0 }),
+  new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.9 }),
+  new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+];
+const G = {
+  box: new THREE.BoxGeometry(1, 1, 1),
+  sph: new THREE.SphereGeometry(1, 14, 10),
+  cyl: new THREE.CylinderGeometry(1, 1, 1, 12),
+  cone: new THREE.ConeGeometry(1, 1, 12),
+};
+// A model is a list of parts merged into one geometry with material groups: one draw call each.
+function M() { return []; }
+const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _m = new THREE.Matrix4();
+function add(parts, geo, color, mat, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) {
+  const g = geo.index ? geo.toNonIndexed() : geo.clone();
+  _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _s.set(sx, sy, sz));
+  g.applyMatrix4(_m);
+  parts.push({ g, c: new THREE.Color(color), mat });
+}
+function build(parts) {
+  const pos = [], nor = [], col = [], groups = [];
+  let start = 0;
+  for (let m = 0; m < 3; m++) {
+    let n = 0;
+    for (const p of parts) {
+      if (p.mat !== m) continue;
+      const P = p.g.attributes.position.array, N = p.g.attributes.normal.array;
+      for (let i = 0; i < P.length; i++) { pos.push(P[i]); nor.push(N[i]); }
+      for (let i = 0; i < P.length / 3; i++) col.push(p.c.r, p.c.g, p.c.b);
+      n += P.length / 3;
     }
+    if (n) groups.push([start, n, m]);
+    start += n;
   }
-  // Lane dividers: rune-gold inlay
-  b.strokeStyle = 'rgba(255,220,130,0.55)'; b.lineWidth = 2;
-  for (const lx of [-1 / 3, 1 / 3]) {
-    for (let d = near; d < far; d += 6) {
-      b.beginPath(); b.moveTo(px(lx, d), py(d)); b.lineTo(px(lx, d + 3), py(d + 3)); b.stroke();
-    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  for (const [s, n, m] of groups) g.addGroup(s, n, m);
+  g.computeBoundingSphere();
+  return g;
+}
+const C = {
+  gold: '#f2c23a', goldD: '#c9922a', emerald: '#1f7a62', emeraldD: '#165a49', skin: '#f0d6bc',
+  hair: '#dfe3e6', leather: '#5a3a22', bootD: '#3a2618', wood: '#6e4a2a', iron: '#6d707a',
+  orc: '#6f7f58', orcD: '#566346', orcY: '#7c8a5a', steel: '#a8adb5', fur: '#7a5a3a', red: '#ff3020', bone: '#efe6cc', white: '#ffffff',
+  wolf: '#7b7883', wolfD: '#55525c', troll: '#6c827a', trollD: '#56695f', moss: '#4f7a3a',
+  ogre: '#a5633a', blue: '#2f6fe0', blueL: '#9fd4ff', crim: '#c0282a', crimL: '#ffb0a0',
+};
+// Elf archer (faces +z; turned round on the bridge, so the cloak and helm face the camera)
+function mArcher() {
+  const p = M();
+  add(p, G.box, C.leather, 0, -0.11, 0.4, 0, 0.14, 0.8, 0.16); add(p, G.box, C.leather, 0, 0.11, 0.4, 0, 0.14, 0.8, 0.16);
+  add(p, G.box, C.bootD, 0, -0.11, 0.08, 0.03, 0.16, 0.16, 0.24); add(p, G.box, C.bootD, 0, 0.11, 0.08, 0.03, 0.16, 0.16, 0.24);
+  add(p, new THREE.CylinderGeometry(0.27, 0.34, 0.34, 12), C.emerald, 0, 0, 0.66, 0);
+  add(p, new THREE.CylinderGeometry(0.2, 0.26, 0.62, 12), C.gold, 1, 0, 1.02, 0);
+  add(p, G.box, C.leather, 0, 0, 0.78, 0, 0.5, 0.08, 0.4);
+  add(p, G.box, C.goldD, 1, 0, 0.78, 0.2, 0.08, 0.08, 0.04);
+  add(p, G.box, C.emerald, 0, 0, 0.88, -0.25, 0.4, 0.86, 0.05, 0.12, 0, 0);       // cloak
+  add(p, G.box, C.gold, 1, 0, 0.47, -0.29, 0.42, 0.05, 0.06, 0.12, 0, 0);         // cloak hem
+  add(p, G.sph, C.gold, 1, -0.26, 1.3, 0, 0.14, 0.1, 0.14); add(p, G.sph, C.gold, 1, 0.26, 1.3, 0, 0.14, 0.1, 0.14);
+  add(p, G.sph, C.skin, 0, 0, 1.5, 0, 0.14, 0.16, 0.14);
+  add(p, G.box, C.hair, 0, 0, 1.36, -0.12, 0.26, 0.42, 0.08);
+  add(p, G.cyl, C.hair, 0, -0.08, 1.08, -0.16, 0.035, 0.4, 0.035); add(p, G.cyl, C.hair, 0, 0.08, 1.08, -0.16, 0.035, 0.4, 0.035);
+  add(p, G.box, '#2aa58a', 0, 0, 0.62, 0.27, 0.22, 0.5, 0.03);
+  add(p, G.cone, C.skin, 0, -0.15, 1.53, 0, 0.03, 0.14, 0.03, 0, 0, 1.2); add(p, G.cone, C.skin, 0, 0.15, 1.53, 0, 0.03, 0.14, 0.03, 0, 0, -1.2);
+  add(p, new THREE.CylinderGeometry(0.155, 0.16, 0.1, 12), C.gold, 1, 0, 1.6, 0);
+  add(p, G.cone, C.gold, 1, 0, 1.78, 0, 0.16, 0.3, 0.16);
+  add(p, G.box, C.emerald, 0, -0.2, 1.3, 0.22, 0.09, 0.42, 0.09, -1.1, 0, 0.2);   // bow arm
+  add(p, G.box, C.emerald, 0, 0.18, 1.28, 0.12, 0.09, 0.38, 0.09, -0.9, 0, -0.2); // draw arm
+  add(p, new THREE.TorusGeometry(0.55, 0.024, 5, 16, Math.PI), C.wood, 0, -0.18, 1.38, 0.42, 1, 1, 1, 0, -Math.PI / 2, -Math.PI / 2);
+  add(p, G.box, C.gold, 1, -0.18, 1.93, 0.42, 0.05, 0.06, 0.05); add(p, G.box, C.gold, 1, -0.18, 0.83, 0.42, 0.05, 0.06, 0.05);
+  add(p, G.box, C.white, 0, -0.18, 1.38, 0.3, 0.012, 1.1, 0.012);
+  return build(p);
+}
+// Elf knight: full gold plate, kite shield, white plume (sword is a separate, swinging part)
+function mKnight() {
+  const p = M();
+  add(p, G.box, C.goldD, 1, -0.13, 0.42, 0, 0.17, 0.84, 0.2); add(p, G.box, C.goldD, 1, 0.13, 0.42, 0, 0.17, 0.84, 0.2);
+  add(p, new THREE.CylinderGeometry(0.26, 0.3, 0.7, 12), C.gold, 1, 0, 1.12, 0);
+  add(p, new THREE.CylinderGeometry(0.3, 0.36, 0.3, 12), C.emerald, 0, 0, 0.72, 0);
+  add(p, G.sph, C.gold, 1, -0.33, 1.42, 0, 0.18, 0.13, 0.18); add(p, G.sph, C.gold, 1, 0.33, 1.42, 0, 0.18, 0.13, 0.18);
+  add(p, G.box, C.emerald, 0, 0, 1.0, -0.3, 0.42, 0.9, 0.05, 0.1, 0, 0);
+  add(p, new THREE.CylinderGeometry(0.17, 0.18, 0.34, 12), C.gold, 1, 0, 1.72, 0);
+  add(p, G.cone, C.gold, 1, 0, 1.98, 0, 0.18, 0.22, 0.18);
+  add(p, G.sph, C.white, 0, 0, 2.02, -0.2, 0.07, 0.07, 0.32, 0.4, 0, 0);
+  add(p, G.box, C.emerald, 0, -0.42, 1.05, 0.25, 0.56, 0.78, 0.06);
+  add(p, G.cone, C.emerald, 0, -0.42, 0.58, 0.25, 0.28, 0.2, 0.03, Math.PI, 0, 0);
+  add(p, G.box, C.gold, 1, -0.42, 1.0, 0.29, 0.06, 0.66, 0.02); add(p, G.box, C.gold, 1, -0.42, 1.14, 0.29, 0.42, 0.06, 0.02);
+  return build(p);
+}
+function mSword() {
+  const p = M();
+  add(p, G.box, C.gold, 1, 0, 0, 0, 0.3, 0.06, 0.08);
+  add(p, G.box, '#e8eef5', 1, 0, 0.55, 0, 0.07, 1.0, 0.03);
+  add(p, G.box, C.leather, 0, 0, -0.12, 0, 0.06, 0.2, 0.06);
+  return build(p);
+}
+function mEagleBody() {
+  const p = M();
+  add(p, G.sph, '#7a4d24', 0, 0, 0, 0, 0.24, 0.2, 0.55);
+  add(p, G.sph, C.white, 0, 0, 0.08, 0.5, 0.15, 0.15, 0.17);
+  add(p, G.cone, '#ffc23a', 0, 0, 0.05, 0.72, 0.05, 0.14, 0.05, Math.PI / 2, 0, 0);
+  add(p, G.box, C.white, 0, 0, 0, -0.62, 0.32, 0.04, 0.3);
+  return build(p);
+}
+function mWing() {
+  const p = M();
+  add(p, G.box, '#8a5a2b', 0, 0.6, 0, 0, 1.2, 0.05, 0.5);
+  add(p, G.box, '#4a2f18', 0, 1.15, 0, -0.08, 0.3, 0.05, 0.4);
+  return build(p);
+}
+// Orc grunt (faces +z, toward the squad): squat, wide, tusks, jagged cleaver
+function mGrunt() {
+  const p = M();
+  add(p, G.box, C.bootD, 0, -0.17, 0.26, 0, 0.2, 0.52, 0.22); add(p, G.box, C.bootD, 0, 0.17, 0.26, 0, 0.2, 0.52, 0.22);
+  add(p, G.sph, C.orc, 0, 0, 0.8, 0, 0.46, 0.42, 0.36);
+  add(p, G.box, C.leather, 0, 0, 0.52, 0.02, 0.7, 0.26, 0.52);
+  add(p, G.box, C.leather, 0, 0, 0.66, 0, 0.86, 0.09, 0.66);
+  add(p, G.box, C.leather, 0, 0.05, 0.9, 0.2, 0.12, 0.6, 0.06, 0, 0, 0.7);
+  add(p, G.box, C.steel, 1, 0, 0.92, 0.3, 0.62, 0.42, 0.08, -0.15, 0, 0);
+  add(p, G.sph, C.steel, 1, -0.42, 1.06, 0, 0.22, 0.15, 0.22); add(p, G.sph, C.steel, 1, 0.42, 1.06, 0, 0.22, 0.15, 0.22);
+  add(p, G.cone, C.steel, 1, -0.46, 1.24, 0, 0.06, 0.2, 0.06, 0, 0, 0.5); add(p, G.cone, C.steel, 1, 0.46, 1.24, 0, 0.06, 0.2, 0.06, 0, 0, -0.5);
+  add(p, G.box, C.fur, 0, 0, 0.66, 0, 0.9, 0.12, 0.7);
+  add(p, G.sph, C.orc, 0, 0, 1.17, 0.13, 0.22, 0.2, 0.2);
+  add(p, G.box, C.orcD, 0, 0, 1.06, 0.22, 0.3, 0.12, 0.18);
+  add(p, G.box, C.red, 2, -0.08, 1.22, 0.31, 0.06, 0.035, 0.02); add(p, G.box, C.red, 2, 0.08, 1.22, 0.31, 0.06, 0.035, 0.02);
+  add(p, G.cone, C.bone, 0, -0.1, 1.13, 0.31, 0.03, 0.1, 0.03); add(p, G.cone, C.bone, 0, 0.1, 1.13, 0.31, 0.03, 0.1, 0.03);
+  add(p, G.cone, '#1c1814', 0, 0, 1.44, 0.05, 0.06, 0.26, 0.06);
+  add(p, G.box, C.orc, 0, 0.47, 1.14, 0.05, 0.15, 0.5, 0.15, 0, 0, -0.5);
+  add(p, G.box, '#9aa0a8', 1, 0.66, 1.52, 0.05, 0.08, 0.6, 0.3, 0, 0, -0.35);
+  add(p, G.box, C.orc, 0, -0.46, 0.78, 0.06, 0.15, 0.48, 0.15, 0, 0, 0.2);
+  return build(p);
+}
+function mWolf() {
+  const p = M();
+  for (const [x, z] of [[-0.2, 0.42], [0.2, 0.42], [-0.2, -0.42], [0.2, -0.42]]) add(p, G.box, C.wolfD, 0, x, 0.26, z, 0.11, 0.52, 0.13);
+  add(p, G.sph, C.wolf, 0, 0, 0.64, 0, 0.36, 0.33, 0.78);
+  add(p, G.sph, C.wolf, 0, 0, 0.82, 0.7, 0.26, 0.25, 0.26);
+  add(p, G.box, C.wolfD, 0, 0, 0.74, 0.97, 0.18, 0.15, 0.3);
+  add(p, G.box, '#1c1418', 0, 0, 0.8, 1.13, 0.07, 0.06, 0.03);
+  add(p, G.box, '#ffd23a', 2, -0.11, 0.9, 0.9, 0.05, 0.035, 0.02); add(p, G.box, '#ffd23a', 2, 0.11, 0.9, 0.9, 0.05, 0.035, 0.02);
+  add(p, G.cone, C.wolfD, 0, -0.13, 1.06, 0.62, 0.07, 0.2, 0.07); add(p, G.cone, C.wolfD, 0, 0.13, 1.06, 0.62, 0.07, 0.2, 0.07);
+  add(p, G.cone, C.wolf, 0, 0, 0.75, -0.85, 0.09, 0.5, 0.09, -1.1, 0, 0);
+  add(p, G.sph, C.orc, 0, 0, 1.15, -0.05, 0.2, 0.25, 0.18);
+  add(p, G.sph, C.orc, 0, 0, 1.46, 0, 0.14, 0.14, 0.14);
+  add(p, G.cone, C.iron, 1, 0, 1.64, 0, 0.15, 0.18, 0.15);
+  add(p, G.box, C.red, 2, -0.05, 1.48, 0.13, 0.04, 0.03, 0.02); add(p, G.box, C.red, 2, 0.05, 1.48, 0.13, 0.04, 0.03, 0.02);
+  add(p, G.cyl, C.wood, 0, 0.26, 1.45, 0.3, 0.025, 1.9, 0.025, 0.85, 0, 0);
+  add(p, G.cone, '#c8ccd2', 1, 0.26, 2.2, 1.06, 0.05, 0.22, 0.05, 0.85, 0, 0);
+  return build(p);
+}
+function mBrute() {
+  const p = M();
+  add(p, G.box, C.bootD, 0, -0.22, 0.3, 0, 0.24, 0.6, 0.26); add(p, G.box, C.bootD, 0, 0.22, 0.3, 0, 0.24, 0.6, 0.26);
+  add(p, G.sph, C.orcD, 0, 0, 1.05, 0, 0.62, 0.62, 0.46);
+  add(p, G.sph, C.steel, 1, -0.55, 1.42, 0, 0.3, 0.2, 0.3); add(p, G.sph, C.steel, 1, 0.55, 1.42, 0, 0.3, 0.2, 0.3);
+  add(p, G.cone, C.steel, 1, -0.6, 1.66, 0, 0.08, 0.3, 0.08, 0, 0, 0.5); add(p, G.cone, C.steel, 1, 0.6, 1.66, 0, 0.08, 0.3, 0.08, 0, 0, -0.5);
+  add(p, G.box, C.fur, 0, 0, 0.55, 0, 1.0, 0.14, 0.8);
+  add(p, G.sph, C.orc, 0, 0, 1.66, 0.05, 0.25, 0.23, 0.23);
+  add(p, G.sph, '#3a3940', 1, 0, 1.76, 0.03, 0.28, 0.18, 0.27);
+  add(p, G.cone, C.bone, 0, -0.32, 1.95, 0, 0.07, 0.38, 0.07, 0, 0, 0.9); add(p, G.cone, C.bone, 0, 0.32, 1.95, 0, 0.07, 0.38, 0.07, 0, 0, -0.9);
+  add(p, G.box, C.red, 2, -0.09, 1.66, 0.27, 0.07, 0.035, 0.02); add(p, G.box, C.red, 2, 0.09, 1.66, 0.27, 0.07, 0.035, 0.02);
+  add(p, G.box, C.leather, 0, 0, 0.92, 0.5, 1.1, 1.22, 0.12);
+  add(p, G.box, C.steel, 1, 0, 1.52, 0.57, 1.16, 0.08, 0.06); add(p, G.box, C.steel, 1, 0, 0.32, 0.57, 1.16, 0.08, 0.06);
+  add(p, G.box, C.steel, 1, -0.55, 0.92, 0.57, 0.08, 1.22, 0.06); add(p, G.box, C.steel, 1, 0.55, 0.92, 0.57, 0.08, 1.22, 0.06);
+  add(p, G.cone, '#b02a20', 0, 0, 0.96, 0.58, 0.26, 0.6, 0.02, 0, 0, Math.PI);
+  for (const [x, y] of [[-0.45, 1.42], [0.45, 1.42], [-0.45, 0.42], [0.45, 0.42]]) add(p, G.sph, '#d6d0c0', 1, x, y, 0.6, 0.04, 0.04, 0.03);
+  return build(p);
+}
+function mThrower() {
+  const p = M();
+  add(p, G.box, C.bootD, 0, -0.12, 0.3, 0, 0.14, 0.6, 0.16); add(p, G.box, C.bootD, 0, 0.12, 0.3, 0, 0.14, 0.6, 0.16);
+  add(p, new THREE.CylinderGeometry(0.18, 0.23, 0.74, 12), C.orcY, 0, 0, 0.96, 0);
+  add(p, G.box, C.leather, 0, 0, 1.0, 0.19, 0.08, 0.8, 0.04, 0, 0, 0.7);
+  add(p, G.sph, '#86a83a', 0, 0, 1.46, 0.04, 0.17, 0.18, 0.17);
+  add(p, G.cone, '#2a1c18', 0, 0, 1.72, -0.02, 0.07, 0.28, 0.07);
+  add(p, G.box, C.red, 2, -0.06, 1.48, 0.19, 0.05, 0.03, 0.02); add(p, G.box, C.red, 2, 0.06, 1.48, 0.19, 0.05, 0.03, 0.02);
+  add(p, G.box, C.orcY, 0, 0.3, 1.5, 0, 0.1, 0.58, 0.1, 0, 0, -0.3);
+  add(p, G.cyl, C.wood, 0, 0.43, 1.92, 0, 0.03, 0.62, 0.03, 0, 0, -0.3);
+  add(p, G.box, '#b8bec8', 1, 0.56, 2.14, 0, 0.3, 0.22, 0.04, 0, 0, -0.3);
+  add(p, G.box, C.orcY, 0, -0.27, 0.98, 0.04, 0.1, 0.5, 0.1, 0, 0, 0.2);
+  for (const y of [0.85, 1.05]) add(p, G.box, '#b8bec8', 1, -0.2, y, -0.2, 0.18, 0.12, 0.03);
+  return build(p);
+}
+function mAxe() {
+  const p = M();
+  add(p, G.cyl, C.wood, 0, 0, 0, 0, 0.035, 0.6, 0.035);
+  add(p, G.box, '#c8ccd2', 1, 0.12, 0.22, 0, 0.26, 0.2, 0.04);
+  return build(p);
+}
+function mTroll() {
+  const p = M();
+  add(p, new THREE.CylinderGeometry(0.38, 0.45, 1.5, 12), C.trollD, 0, -0.6, 0.75, 0); add(p, new THREE.CylinderGeometry(0.38, 0.45, 1.5, 12), C.trollD, 0, 0.6, 0.75, 0);
+  add(p, G.sph, C.trollD, 0, -0.6, 0.12, 0.2, 0.5, 0.18, 0.6); add(p, G.sph, C.trollD, 0, 0.6, 0.12, 0.2, 0.5, 0.18, 0.6);
+  add(p, G.sph, C.troll, 0, 0, 2.4, 0, 1.35, 1.45, 1.05);
+  add(p, G.sph, '#7f958c', 0, 0, 2.05, 0.4, 1.0, 0.95, 0.75);
+  add(p, G.sph, C.moss, 0, -0.7, 3.1, 0.5, 0.4, 0.2, 0.3); add(p, G.sph, C.moss, 0, 0.5, 3.4, -0.2, 0.5, 0.25, 0.4);
+  add(p, G.box, C.leather, 0, 0, 1.45, 0.1, 2.0, 0.4, 1.7);
+  add(p, G.sph, '#7a9088', 0, 0, 3.75, 0.55, 0.45, 0.42, 0.42);
+  add(p, G.box, C.trollD, 0, 0, 3.92, 0.85, 0.6, 0.12, 0.16);
+  add(p, G.box, '#ffcf3a', 2, -0.16, 3.8, 0.94, 0.1, 0.06, 0.03); add(p, G.box, '#ffcf3a', 2, 0.16, 3.8, 0.94, 0.1, 0.06, 0.03);
+  add(p, G.cone, C.bone, 0, -0.14, 3.58, 0.95, 0.05, 0.16, 0.05); add(p, G.cone, C.bone, 0, 0.14, 3.58, 0.95, 0.05, 0.16, 0.05);
+  add(p, new THREE.CylinderGeometry(0.28, 0.34, 2.2, 10), C.troll, 0, -1.45, 2.1, 0.2, 1, 1, 1, 0, 0, 0.22);
+  add(p, G.sph, C.trollD, 0, -1.7, 0.95, 0.25, 0.36, 0.3, 0.36);
+  return build(p);
+}
+function mClubArm() {
+  const p = M();
+  add(p, new THREE.CylinderGeometry(0.28, 0.34, 2.0, 10), C.troll, 0, 0, -1.0, 0);
+  add(p, G.sph, C.trollD, 0, 0, -2.05, 0.1, 0.34, 0.3, 0.34);
+  add(p, new THREE.CylinderGeometry(0.42, 0.2, 2.6, 10), '#6b4528', 0, 0, -2.3, 1.1, 1, 1, 1, Math.PI / 2 - 0.3, 0, 0);
+  add(p, G.box, '#4a2f1b', 0, 0, -2.4, 1.6, 0.6, 0.08, 0.6);
+  return build(p);
+}
+function mOgre() {
+  const p = M();
+  add(p, G.box, C.ogre, 0, -0.55, 0.8, 0, 0.6, 1.6, 0.66); add(p, G.box, C.ogre, 0, 0.55, 0.8, 0, 0.6, 1.6, 0.66);
+  add(p, G.box, C.iron, 1, -0.55, 0.55, 0.06, 0.66, 0.8, 0.7); add(p, G.box, C.iron, 1, 0.55, 0.55, 0.06, 0.66, 0.8, 0.7);
+  add(p, G.box, C.ogre, 0, 0, 2.6, 0, 2.3, 2.1, 1.5);
+  add(p, G.box, '#7e828c', 1, -0.55, 3.0, 0.78, 1.0, 0.9, 0.1); add(p, G.box, '#6a6e78', 1, 0.55, 3.0, 0.78, 1.0, 0.9, 0.1);
+  add(p, G.box, '#747882', 1, 0, 2.0, 0.78, 1.9, 0.7, 0.1);
+  for (const [x, y] of [[-0.95, 3.38], [-0.15, 3.38], [0.15, 3.38], [0.95, 3.38], [-0.85, 2.25], [0.85, 2.25]]) add(p, G.sph, '#e3e6ea', 1, x, y, 0.84, 0.05, 0.05, 0.03);
+  add(p, G.box, '#8a8e98', 1, -1.35, 3.55, 0, 0.9, 0.35, 1.3, 0, 0, 0.35); add(p, G.box, '#6a6e78', 1, 1.35, 3.55, 0, 0.9, 0.35, 1.3, 0, 0, -0.35);
+  add(p, G.box, C.leather, 0, 0, 1.5, 0, 2.4, 0.3, 1.6);
+  add(p, G.box, '#b06e44', 0, 0, 4.05, 0.15, 0.85, 0.75, 0.75);
+  add(p, G.box, '#5a5e68', 1, 0, 4.42, 0.15, 0.95, 0.35, 0.85);
+  add(p, G.cone, C.bone, 0, -0.62, 4.75, 0.15, 0.1, 0.6, 0.1, 0, 0, 0.8); add(p, G.cone, C.bone, 0, 0.62, 4.75, 0.15, 0.1, 0.6, 0.1, 0, 0, -0.8);
+  add(p, G.box, C.red, 2, -0.2, 4.1, 0.53, 0.14, 0.07, 0.02); add(p, G.box, C.red, 2, 0.2, 4.1, 0.53, 0.14, 0.07, 0.02);
+  add(p, G.box, C.ogre, 0, 1.45, 2.4, 0.2, 0.5, 1.6, 0.5, 0, 0, -0.15);
+  return build(p);
+}
+function mHammerArm() {
+  const p = M();
+  add(p, G.box, C.ogre, 0, 0, -0.9, 0, 0.5, 1.8, 0.5);
+  add(p, G.cyl, '#4a2f1b', 0, 0, -1.8, 0.9, 0.07, 2.6, 0.07, Math.PI / 2, 0, 0);
+  add(p, G.box, '#5a5e68', 1, 0, -1.8, 2.1, 1.1, 0.65, 0.65);
+  add(p, G.box, '#9a9ea8', 1, 0, -1.8, 2.1, 1.12, 0.12, 0.67);
+  return build(p);
+}
+function mBanner(good) {
+  const p = M();
+  const cl = good ? C.blue : C.crim, li = good ? C.blueL : C.crimL;
+  add(p, G.sph, '#3a2a20', 0, 0, 0.05, 0, 0.35, 0.08, 0.35);
+  add(p, G.cyl, C.wood, 0, 0, 1.7, 0, 0.06, 3.4, 0.06);
+  add(p, G.cyl, C.gold, 1, 0, 3.32, 0, 0.04, 1.9, 0.04, 0, 0, Math.PI / 2);
+  add(p, G.cone, C.gold, 1, 0, 3.55, 0, 0.08, 0.3, 0.08);
+  add(p, G.box, cl, 0, 0, 2.5, 0.05, 1.7, 1.55, 0.04);
+  add(p, G.cone, cl, 0, -0.43, 1.6, 0.05, 0.43, 0.4, 0.02, 0, 0, Math.PI); add(p, G.cone, cl, 0, 0.43, 1.6, 0.05, 0.43, 0.4, 0.02, 0, 0, Math.PI);
+  add(p, G.box, C.gold, 1, 0, 3.26, 0.07, 1.74, 0.07, 0.03);
+  add(p, G.box, li, 2, 0, 2.5, 0.08, 0.05, 1.0, 0.01);
+  add(p, G.box, li, 2, -0.18, 2.88, 0.08, 0.05, 0.42, 0.01, 0, 0, 0.9); add(p, G.box, li, 2, 0.18, 2.88, 0.08, 0.05, 0.42, 0.01, 0, 0, -0.9);
+  add(p, G.box, li, 2, 0, 2.2, 0.08, 0.5, 0.05, 0.01);
+  return build(p);
+}
+function mCage() {
+  const p = M();
+  add(p, G.box, C.wood, 0, 0, 0.1, 0, 3.1, 0.2, 1.7);
+  for (const [x, z] of [[-1.45, 0.75], [1.45, 0.75], [-1.45, -0.75], [1.45, -0.75]]) add(p, G.box, '#5a3a22', 0, x, 1.1, z, 0.18, 2.0, 0.18);
+  add(p, G.box, '#7a5232', 0, 0, 2.15, 0, 3.2, 0.18, 1.8);
+  add(p, G.box, '#5a3a22', 0, 0, 2.28, 0, 2.6, 0.1, 1.2);
+  for (let x = -1.2; x <= 1.21; x += 0.3) { add(p, G.cyl, C.iron, 1, x, 1.1, 0.78, 0.035, 2.0, 0.035); add(p, G.cyl, C.iron, 1, x, 1.1, -0.78, 0.035, 2.0, 0.035); }
+  for (const z of [-0.4, 0, 0.4]) { add(p, G.cyl, C.iron, 1, -1.45, 1.1, z, 0.035, 2.0, 0.035); add(p, G.cyl, C.iron, 1, 1.45, 1.1, z, 0.035, 2.0, 0.035); }
+  add(p, G.box, C.iron, 1, 0, 1.1, 0.78, 2.9, 0.06, 0.05);
+  for (const x of [-0.8, 0, 0.8]) {
+    add(p, new THREE.CylinderGeometry(0.17, 0.22, 0.75, 10), C.emerald, 0, x, 0.6, 0);
+    add(p, G.sph, C.skin, 0, x, 1.15, 0, 0.14, 0.16, 0.14);
+    add(p, G.box, '#f4e2a0', 0, x, 1.1, -0.1, 0.26, 0.36, 0.08);
+    add(p, G.box, C.skin, 0, x - 0.12, 1.0, 0.5, 0.06, 0.06, 0.4); add(p, G.box, C.skin, 0, x + 0.12, 1.0, 0.5, 0.06, 0.06, 0.4);
   }
-  // Parapets with lanterns
-  for (const side of [-1, 1]) {
-    const e = side * 1.0, e2 = side * 1.1;
-    b.fillStyle = '#b38c63';
-    b.beginPath(); b.moveTo(px(e, near), py(near));
-    for (let d = near; d <= far; d += 2) b.lineTo(px(e, d), py(d) - 16 * sAt(d));
-    b.lineTo(px(e, far), py(far)); b.closePath(); b.fill();
-    b.fillStyle = '#8a6748';
-    b.beginPath(); b.moveTo(px(e, near), py(near) - 16 * sAt(near));
-    for (let d = near; d <= far; d += 2) b.lineTo(px(e, d), py(d) - 16 * sAt(d));
-    for (let d = far; d >= near; d -= 2) b.lineTo(px(e2, d), py(d) - 16 * sAt(d));
-    b.closePath(); b.fill();
-    for (let d = 2; d < far; d += 12) {
-      const s = sAt(d), x = px(side * 1.03, d), y = py(d) - 16 * s;
-      const lg = b.createRadialGradient(x, y - 14 * s, 1, x, y - 14 * s, 26 * s);
-      lg.addColorStop(0, 'rgba(255,220,120,0.7)'); lg.addColorStop(1, 'rgba(255,200,100,0)');
-      b.fillStyle = lg; b.fillRect(x - 30 * s, y - 44 * s, 60 * s, 60 * s);
-      b.fillStyle = '#5a3f2c'; b.fillRect(x - 2 * s, y - 14 * s, 4 * s, 14 * s);
-      b.fillStyle = '#ffe28a'; b.fillRect(x - 3.5 * s, y - 20 * s, 7 * s, 7 * s);
-    }
-  }
-  // Mist where the horde comes from
-  g = b.createLinearGradient(0, 150, 0, 290);
-  g.addColorStop(0, 'rgba(210,180,220,0.0)'); g.addColorStop(0.4, 'rgba(210,180,220,0.45)');
-  g.addColorStop(1, 'rgba(210,180,220,0)');
-  b.fillStyle = g; b.fillRect(0, 150, W, 140);
-  // Squad's line: a golden rune ward across the bridge
-  b.strokeStyle = 'rgba(255,215,110,0.6)'; b.lineWidth = 3; b.setLineDash([10, 8]);
-  b.beginPath(); b.moveTo(px(-1, 0.5), py(0.5)); b.lineTo(px(1, 0.5), py(0.5)); b.stroke();
-  b.setLineDash([]);
+  add(p, G.box, '#c99a2a', 1, 0, 0.95, 0.86, 0.26, 0.3, 0.1);
+  return build(p);
 }
 
-// ---- Figures: each drawn in code, feet at (0,0), facing as they stand on the bridge -------
+// -- instanced crowds: one draw call per kind of figure
+function inst(geo, cap, shadow = true) {
+  const m = new THREE.InstancedMesh(geo, MAT, cap);
+  m.castShadow = shadow; m.receiveShadow = false; m.frustumCulled = false; m.count = 0;
+  for (let i = 0; i < cap; i++) m.setColorAt(i, new THREE.Color(1, 1, 1));
+  world.add(m); return m;
+}
+const IM = {
+  archer: inst(mArcher(), 64), grunt: inst(mGrunt(), 260), wolf: inst(mWolf(), 90), brute: inst(mBrute(), 70),
+  thrower: inst(mThrower(), 50), good: inst(mBanner(true), 16), bad: inst(mBanner(false), 16), cage: inst(mCage(), 8),
+  axe: inst(mAxe(), 40, false),
+};
+const arrowMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.05, 1.3), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), 1000);
+arrowMesh.frustumCulled = false; arrowMesh.count = 0;
+for (let i = 0; i < 1000; i++) arrowMesh.setColorAt(i, new THREE.Color(1, 1, 1));
+world.add(arrowMesh);
+// unique figures: knight, eagles and bosses, each a group with moving parts and its own materials
+function ownMats() { return MAT.map(m => m.clone()); }
+function makeKnight() {
+  const g = new THREE.Group(), mats = ownMats();
+  const body = new THREE.Mesh(mKnight(), mats); body.castShadow = true; g.add(body);
+  const arm = new THREE.Group(); arm.position.set(0.38, 1.35, 0.1); g.add(arm);
+  const sw = new THREE.Mesh(mSword(), mats); sw.position.set(0, 0.25, 0); sw.castShadow = true; arm.add(sw);
+  g.userData = { arm, mats }; g.visible = false; world.add(g); return g;
+}
+function makeEagle() {
+  const g = new THREE.Group(), body = new THREE.Mesh(mEagleBody(), MAT); g.add(body);
+  const wg = mWing();
+  const L = new THREE.Mesh(wg, MAT), R = new THREE.Mesh(wg, MAT);
+  const lp = new THREE.Group(), rp = new THREE.Group(); lp.position.set(-0.15, 0.05, 0); rp.position.set(0.15, 0.05, 0);
+  L.scale.x = -1; lp.add(L); rp.add(R); g.add(lp, rp);
+  body.castShadow = L.castShadow = R.castShadow = true;
+  g.userData = { lp, rp }; g.visible = false; world.add(g); return g;
+}
+function makeBoss(bodyGeo, armGeo, shoulder) {
+  const g = new THREE.Group(), mats = ownMats();
+  const body = new THREE.Mesh(bodyGeo, mats); body.castShadow = true; g.add(body);
+  const arm = new THREE.Group(); arm.position.set(...shoulder); g.add(arm);
+  const a = new THREE.Mesh(armGeo, mats); a.castShadow = true; arm.add(a);
+  g.userData = { arm, mats }; g.visible = false; g.scale.setScalar(BOSS_S); world.add(g); return g;
+}
+const KNIGHT = makeKnight();
+const EAGLES = [0, 1, 2, 3, 4, 5].map(makeEagle);
+const TROLL = makeBoss(mTroll(), mClubArm(), [1.45, 3.1, 0.1]);
+const OGRE = makeBoss(mOgre(), mHammerArm(), [-1.45, 3.4, 0.2]);
+
+// -- the setting: dawn sky, cliffs, river, the stone bridge, lanterns, the orc keep
+function canvasTex(w, h, paint) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function skyPaint(g, w, h) {
+  const gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#22184a'); gr.addColorStop(0.12, '#4e2f68'); gr.addColorStop(0.2, '#a24f6a');
+  gr.addColorStop(0.27, '#e48a5c'); gr.addColorStop(0.32, '#f7c873'); gr.addColorStop(1, '#f7c873');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+}
+world.background = canvasTex(8, 512, skyPaint);
+const FOG = new THREE.Color('#d98f78');
+world.fog = new THREE.Fog(FOG, 46, 175);
+// image-based light from the same dawn, so polished gold catches the sky
+if (renderer) {
+  const envScene = new THREE.Scene();
+  const envTex = canvasTex(16, 256, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h);
+    gr.addColorStop(0, '#3a2a6a'); gr.addColorStop(0.42, '#f6b46a'); gr.addColorStop(0.5, '#fff0c0');
+    gr.addColorStop(0.58, '#a0705a'); gr.addColorStop(1, '#2a1a24');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  });
+  envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.MeshBasicMaterial({ map: envTex, side: THREE.BackSide })));
+  const pm = new THREE.PMREMGenerator(renderer);
+  world.environment = pm.fromScene(envScene, 0.02).texture;
+  world.environmentIntensity = 0.9;
+}
+world.add(new THREE.HemisphereLight(0xffe2c4, 0x3a2d58, 1.0));
+const SUN = new THREE.DirectionalLight(0xffd29a, 2.8);
+SUN.position.set(-12, 24, 14); SUN.target.position.set(0, 0, -18);
+world.add(SUN, SUN.target);
+if (!CHEAP) {
+  SUN.castShadow = true; SUN.shadow.mapSize.set(1536, 1536);
+  Object.assign(SUN.shadow.camera, { left: -22, right: 22, top: 42, bottom: -42, near: 2, far: 120 });
+  SUN.shadow.bias = -0.0008; SUN.shadow.normalBias = 0.03;
+}
+const RIM = new THREE.DirectionalLight(0xff9a66, 1.3); RIM.position.set(0, 10, -80); world.add(RIM);
+function stonePaint(g, w, h) {
+  g.fillStyle = '#b89470'; g.fillRect(0, 0, w, h);
+  const rows = 8, rh = h / rows;
+  for (let r = 0; r < rows; r++) {
+    const off = (r % 2) * 0.5;
+    for (let c = -1; c < 5; c++) {
+      const x = (c + off) * (w / 4), sh = 0.86 + srand() * 0.22;
+      g.fillStyle = `rgb(${Math.round(214 * sh)},${Math.round(180 * sh)},${Math.round(136 * sh)})`;
+      g.fillRect(x + 3, r * rh + 3, w / 4 - 6, rh - 6);
+      g.fillStyle = 'rgba(255,240,210,0.18)'; g.fillRect(x + 3, r * rh + 3, w / 4 - 6, 4);
+      g.fillStyle = 'rgba(60,40,30,0.18)'; g.fillRect(x + 3, r * rh + rh - 8, w / 4 - 6, 5);
+    }
+  }
+  for (let i = 0; i < 2400; i++) { g.fillStyle = srand() < 0.5 ? 'rgba(70,50,40,0.14)' : 'rgba(255,245,225,0.12)'; g.fillRect(srand() * w, srand() * h, 2, 2); }
+  g.strokeStyle = 'rgba(70,50,40,0.25)';
+  for (let i = 0; i < 26; i++) { const x = srand() * w, y = srand() * h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (srand() - 0.5) * 30, y + srand() * 22); g.stroke(); }
+}
+const stoneTex = canvasTex(512, 512, stonePaint);
+stoneTex.wrapS = stoneTex.wrapT = THREE.RepeatWrapping; stoneTex.repeat.set(3.5, 30);
+if (renderer) stoneTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+const BR_NEAR = 12, BR_FAR = -94, BR_LEN = BR_NEAR - BR_FAR;
+const deck = new THREE.Mesh(new THREE.BoxGeometry(BWW * 2 + 0.6, 1.2, BR_LEN), new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.92, metalness: 0 }));
+deck.position.set(0, -0.6, (BR_NEAR + BR_FAR) / 2); deck.receiveShadow = true; world.add(deck);
+{ // parapets, merlons, lantern posts, pillars and lane inlays: one static mesh
+  const p = M();
+  for (const s of [-1, 1]) {
+    add(p, G.box, '#b08a62', 0, s * (BWW + 0.55), 0.35, (BR_NEAR + BR_FAR) / 2, 0.6, 0.7, BR_LEN);
+    for (let z = BR_NEAR; z > BR_FAR; z -= 2.4) add(p, G.box, '#c49a6c', 0, s * (BWW + 0.55), 0.95, z, 0.62, 0.5, 1.3);
+    for (let z = 4; z > BR_FAR + 8; z -= 11) {
+      add(p, G.box, '#4a3424', 0, s * (BWW + 0.55), 1.6, z, 0.16, 1.4, 0.16);
+      add(p, G.box, '#ffe08a', 2, s * (BWW + 0.55), 2.35, z, 0.3, 0.36, 0.3);
+      add(p, G.cone, '#3a2a20', 0, s * (BWW + 0.55), 2.7, z, 0.26, 0.3, 0.26);
+    }
+  }
+  for (let z = 0; z > BR_FAR; z -= 18) add(p, G.box, '#8d6c55', 0, 0, -6.5, z, BWW * 2 - 1, 11, 2.6);
+  for (const x of [-BWW / 3, BWW / 3]) for (let z = BR_NEAR; z > BR_FAR; z -= 2.2) add(p, G.box, '#ffd56a', 2, x, 0.012, z, 0.09, 0.02, 1.1);
+  add(p, G.box, '#ffd56a', 2, 0, 0.014, WZ(0.5), BWW * 2, 0.02, 0.07);
+  const m = new THREE.Mesh(build(p), MAT); m.castShadow = true; m.receiveShadow = true; world.add(m);
+}
+// lane tints and the glow under the squad's lane
+for (const [x, col] of [[-BWW * 2 / 3, 0x4a86ff], [BWW * 2 / 3, 0xffa040]]) {
+  const t = new THREE.Mesh(new THREE.PlaneGeometry(BWW * 2 / 3, BR_LEN), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.09, depthWrite: false }));
+  t.rotation.x = -Math.PI / 2; t.position.set(x, 0.006, (BR_NEAR + BR_FAR) / 2); world.add(t);
+}
+const laneGlow = new THREE.Mesh(new THREE.PlaneGeometry(BWW * 2 / 3, 66), new THREE.MeshBasicMaterial({ color: 0xffe6a0, transparent: true, opacity: 0.1, depthWrite: false, blending: THREE.AdditiveBlending }));
+laneGlow.rotation.x = -Math.PI / 2; laneGlow.position.set(0, 0.01, -31); world.add(laneGlow);
+const glowTex = canvasTex(64, 64, (g, w, h) => {
+  const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+function glow(x, y, z, size, color, opacity = 1) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  s.position.set(x, y, z); s.scale.set(size, size, 1); world.add(s); return s;
+}
+for (const s of [-1, 1]) for (let z = 4; z > BR_FAR + 8; z -= 11) glow(s * (BWW + 0.55), 2.35, z, 2.6, 0xffc060, 0.75);
+glow(0, 9, -150, 90, 0xffd08a, 0.9);   // the rising sun behind the keep
+// river, with a slow glinting current
+const riverTex = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#2a6670'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(190,240,240,${0.08 + srand() * 0.18})`; g.fillRect(srand() * w, srand() * h, 12 + srand() * 40, 2); }
+});
+riverTex.wrapS = riverTex.wrapT = THREE.RepeatWrapping; riverTex.repeat.set(6, 20);
+const river = new THREE.Mesh(new THREE.PlaneGeometry(260, 420), new THREE.MeshStandardMaterial({ map: riverTex, roughness: 0.18, metalness: 0.25, color: 0x8fc8c8 }));
+river.rotation.x = -Math.PI / 2; river.position.set(0, -12, -110); river.receiveShadow = true; world.add(river);
+{ // violet cliffs, faceted rock
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0x5b4378, roughness: 0.95, flatShading: true });
+  const rockMat2 = new THREE.MeshStandardMaterial({ color: 0x473463, roughness: 0.95, flatShading: true });
+  for (let i = 0; i < 34; i++) {
+    const geo = new THREE.IcosahedronGeometry(1, 1), a = geo.attributes.position;
+    for (let k = 0; k < a.count; k++) a.setXYZ(k, a.getX(k) * (0.75 + srand() * 0.5), a.getY(k) * (0.75 + srand() * 0.5), a.getZ(k) * (0.75 + srand() * 0.5));
+    geo.computeVertexNormals();
+    const side = i % 2 ? 1 : -1, far = Math.floor(i / 2);
+    const r = new THREE.Mesh(geo, srand() < 0.5 ? rockMat : rockMat2);
+    const sx = 6 + srand() * 10, sy = 10 + srand() * 22 + far * 1.2;
+    r.position.set(side * (17 + srand() * 18 + far * 1.4), -10 + sy * 0.35, 8 - far * 11 - srand() * 6);
+    r.scale.set(sx, sy, 6 + srand() * 8); r.rotation.y = srand() * 6;
+    r.receiveShadow = true; world.add(r);
+  }
+}
+{ // the orc keep where the bridge ends
+  const p = M(), dark = '#2a1a2e', dark2 = '#3a2438';
+  add(p, G.box, dark, 0, 0, 5, -100, 18, 10, 6);
+  for (const x of [-9, 9]) { add(p, G.cyl, dark2, 0, x, 8, -99, 2.4, 16, 2.4); add(p, G.cone, dark, 0, x, 18, -99, 3.2, 5, 3.2); }
+  for (const x of [-3.5, 3.5]) { add(p, G.cyl, dark2, 0, x, 11, -101, 2, 22, 2); add(p, G.cone, dark, 0, x, 25, -101, 2.6, 6, 2.6); }
+  for (let x = -8; x <= 8; x += 2) add(p, G.box, dark, 0, x, 10.6, -97.2, 1, 1.2, 0.8);
+  add(p, G.box, '#120a14', 0, 0, 2.6, -96.9, 5, 5.2, 0.4);
+  for (const [x, y] of [[-9, 10], [9, 10], [-3.5, 14], [3.5, 14], [-3.5, 19], [3.5, 19], [-6, 6], [6, 6]]) add(p, G.box, '#ff6a2a', 2, x, y, -96.8, 0.5, 1.0, 0.1);
+  world.add(new THREE.Mesh(build(p), MAT));
+  glow(0, 3, -96, 9, 0xff6a2a, 0.5);
+}
+const mist = [];
+for (let i = 0; i < 7; i++) mist.push(glow((i - 3) * 9, 1.5 + (i % 3), -48 - (i % 4) * 7, 26, 0xf0d8e8, 0.22));
+
+// -- per-frame: copy the simulation into the 3D scene
+const dummy = new THREE.Object3D(), FLASH = new THREE.Color(3, 3, 3), ONE = new THREE.Color(1, 1, 1);
+const FIRE = new THREE.Color(1.0, 0.45, 0.12), GOLDA = new THREE.Color(1.0, 0.86, 0.45);
+function put(m, i, x, y, z, ry, s, rz = 0, rx = 0, col = ONE) {
+  dummy.position.set(x, y, z); dummy.rotation.set(rx, ry, rz); dummy.scale.setScalar(s); dummy.updateMatrix();
+  m.setMatrixAt(i, dummy.matrix); m.setColorAt(i, col);
+}
+function flashMats(g, on) { for (const m of g.userData.mats) if (m.emissive) m.emissive.setScalar(on ? 0.9 : 0); }
+function renderWorld(t) {
+  if (!renderer) return;
+  const T = state;
+  const n = { grunt: 0, wolf: 0, brute: 0, thrower: 0, good: 0, bad: 0, cage: 0 };
+  TROLL.visible = false; OGRE.visible = false;
+  for (const e of T.ents) {
+    const x = WX(e.lx), z = WZ(e.d);
+    if (e.type === 'orc') {
+      const m = IM[e.kind]; if (n[e.kind] >= m.instanceMatrix.count) continue;
+      const ph = e.ph * (e.kind === 'wolf' ? 12 : 8);
+      const hop = e.held ? 0 : Math.abs(Math.sin(ph)) * (e.kind === 'wolf' ? 0.16 : 0.08);
+      const lean = e.kind === 'thrower' ? -e.wind * 0.35 : 0;
+      put(m, n[e.kind]++, x, hop, z, 0, MS * (e.kind === 'brute' ? 1.05 : 1), Math.sin(ph) * (e.held ? 0.15 : 0.07), lean, e.flash > 0 ? FLASH : ONE);
+    } else if (e.type === 'rune') {
+      const k = e.good ? 'good' : 'bad', m = IM[k]; if (n[k] >= m.instanceMatrix.count) continue;
+      put(m, n[k]++, x, 0, z, 0, MS * (e.hw > 0.2 ? 1.3 : 0.95), Math.sin(t * 2 + e.lx * 9) * 0.03, 0, e.flash > 0 ? FLASH : ONE);
+    } else if (e.type === 'cage') {
+      if (n.cage >= IM.cage.instanceMatrix.count) continue;
+      put(IM.cage, n.cage++, x + (e.flash > 0 ? Math.sin(t * 80) * 0.06 : 0), 0, z, 0, MS * 1.15, 0, 0, e.flash > 0 ? FLASH : ONE);
+    } else if (e.type === 'boss') {
+      const g = e.kind === 'troll' ? TROLL : OGRE;
+      g.visible = true; g.position.set(x, 0, z); g.rotation.z = Math.sin(t * 2.6) * 0.04;
+      g.userData.arm.rotation.x = -0.4 + Math.sin(t * 2.2) * 0.5;
+      flashMats(g, e.flash > 0);
+    }
+  }
+  for (const k in n) { IM[k].count = n[k]; IM[k].instanceMatrix.needsUpdate = true; if (IM[k].instanceColor) IM[k].instanceColor.needsUpdate = true; }
+  // the squad
+  const nd = drawn();
+  for (let i = 0; i < nd; i++) {
+    const s = slot(i, nd), age = t - T.born[i];
+    const drop = age < 0.35 ? (1 - age / 0.35) * 4 : 0;
+    put(IM.archer, i, WX(T.px + s.off), drop + Math.abs(Math.sin(t * 5 + i)) * 0.03, WZ(s.d), Math.PI + Math.sin(t * 3 + i) * 0.05, MS, 0, 0, T.fire > 0 ? GOLDA : ONE);
+  }
+  IM.archer.count = nd; IM.archer.instanceMatrix.needsUpdate = true; IM.archer.instanceColor.needsUpdate = true;
+  // knight
+  const kn = T.allies.find(a => a.type === 'knight');
+  KNIGHT.visible = !!kn;
+  if (kn) { KNIGHT.position.set(WX(kn.lx), 0, WZ(kn.d)); KNIGHT.rotation.y = Math.PI; KNIGHT.scale.setScalar(MS * 1.15); KNIGHT.userData.arm.rotation.x = -0.6 + Math.sin(kn.t * 9) * 0.9; }
+  // eagles
+  let ei = 0;
+  for (const al of T.allies) {
+    if (al.type !== 'eagle' || ei >= EAGLES.length) continue;
+    const g = EAGLES[ei++]; g.visible = true;
+    g.position.set(WX(al.lx), al.h, WZ(al.d)); g.rotation.y = Math.PI + (al.dive ? 0 : Math.sin(al.phase) * 0.6);
+    g.rotation.x = al.dive ? 0.6 : 0; g.scale.setScalar(MS * 1.3);
+    const f = Math.sin(t * 13 + ei) * 0.7; g.userData.lp.rotation.z = f; g.userData.rp.rotation.z = -f;
+  }
+  for (; ei < EAGLES.length; ei++) EAGLES[ei].visible = false;
+  // thrown axes
+  let ai = 0;
+  for (const ax of T.axes) { if (ai >= 40) break; put(IM.axe, ai++, WX(ax.lx), 1.2 + Math.sin(Math.min(1, 1 - ax.d / ax.d0) * Math.PI) * 2, WZ(ax.d), 0, MS * 1.4, 0, T.t * 14); }
+  IM.axe.count = ai; IM.axe.instanceMatrix.needsUpdate = true;
+  // arrows
+  let ri = 0;
+  for (const a of T.arrows) {
+    if (ri >= 1000) break;
+    dummy.position.set(WX(a.lx), 0.95 + Math.max(0, a.d) * 0.006, WZ(a.d)); dummy.rotation.set(0, -a.vlx * 0.5, 0); dummy.scale.setScalar(1); dummy.updateMatrix();
+    arrowMesh.setMatrixAt(ri, dummy.matrix); arrowMesh.setColorAt(ri, a.fire ? FIRE : GOLDA); ri++;
+  }
+  arrowMesh.count = ri; arrowMesh.instanceMatrix.needsUpdate = true; arrowMesh.instanceColor.needsUpdate = true;
+  // lane glow, mist, river, camera shake
+  const lane = T.px < -1 / 3 ? -1 : T.px > 1 / 3 ? 1 : 0;
+  laneGlow.position.x = lane * BWW * 2 / 3;
+  laneGlow.material.color.set(lane === -1 ? 0x6aa0ff : lane === 1 ? 0xffb050 : 0xffe6a0);
+  mist.forEach((s, i) => { s.position.x = ((i * 9 + t * 1.2) % 66) - 33; });
+  riverTex.offset.y = -t * 0.02;
+  camera.position.copy(CAM0);
+  if (T.shakeM > 0) camera.position.add(_v.set((fxr() - 0.5) * T.shakeM * 0.05, (fxr() - 0.5) * T.shakeM * 0.05, 0));
+  renderer.render(world, camera);
+}
+
+// ---- 2D drawing helpers for the HUD icons ---------------------------------------------
 function begin(x, y, k) { ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.lineWidth = 1.6; ctx.strokeStyle = OL; }
 function fs(fill) { ctx.fillStyle = fill; ctx.fill(); ctx.stroke(); }
 function poly(pts) { ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]); ctx.closePath(); }
 function shadow(rx) { ctx.fillStyle = 'rgba(30,15,45,0.35)'; ctx.beginPath(); ctx.ellipse(0, 0, rx, rx * 0.32, 0, 0, Math.PI * 2); ctx.fill(); }
-function flashOver(on) { if (on) { ctx.globalCompositeOperation = 'source-atop'; } }
-
-// Elf archer, seen from behind, bow raised up the bridge.
-function drawArcher(x, y, k, t, fire, bob) {
-  begin(x, y + (bob || 0), k);
-  shadow(8);
-  poly([-5, -12, -1, -12, -1, 0, -6, 0]); fs('#4a3226');
-  poly([1, -12, 5, -12, 6, 0, 1, 0]); fs('#4a3226');
-  // emerald cloak with a gold hem
-  poly([-8, -27, 8, -27, 10, -7, 0, -9, -10, -7]); fs('#1f7a62');
-  poly([0, -27, 8, -27, 10, -7, 0, -9]); ctx.fillStyle = '#165a49'; ctx.fill();
-  ctx.strokeStyle = '#ffd55a'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-10, -7); ctx.lineTo(0, -9); ctx.lineTo(10, -7); ctx.stroke();
-  ctx.strokeStyle = OL; ctx.lineWidth = 1.6;
-  // gold pauldrons
-  poly([-10, -27, -5, -30, -3, -25, -9, -22]); fs('#f2c23a');
-  poly([10, -27, 5, -30, 3, -25, 9, -22]); fs('#d39b1f');
-  // pale hair, pointed gold helm
-  poly([-3, -30, 3, -30, 4, -19, 0, -16, -4, -19]); fs('#f4ead2');
-  poly([-5, -30, -3, -37, 0, -43, 3, -37, 5, -30, 0, -28]); fs('#f7cf47');
-  poly([0, -43, 3, -37, 5, -30, 0, -28]); ctx.fillStyle = '#d6a128'; ctx.fill();
-  // longbow held high, string drawn
-  const pull = Math.sin(t * 9) * 1.2;
-  ctx.lineWidth = 2.4; ctx.strokeStyle = fire ? '#ff7a1c' : '#6e3f1e';
-  ctx.beginPath(); ctx.moveTo(-9, -52); ctx.quadraticCurveTo(-17, -36, -9, -18); ctx.stroke();
-  ctx.lineWidth = 0.8; ctx.strokeStyle = '#fff6d8';
-  ctx.beginPath(); ctx.moveTo(-9, -52); ctx.lineTo(-6 + pull, -35); ctx.lineTo(-9, -18); ctx.stroke();
-  ctx.fillStyle = '#ffd55a'; ctx.fillRect(-10.5, -54, 3, 3); ctx.fillRect(-10.5, -19, 3, 3);
-  if (fire) { ctx.fillStyle = 'rgba(255,140,40,0.85)'; poly([-12, -52, -9, -60, -6, -52]); ctx.fill(); }
-  ctx.restore();
-}
-// Elf knight, from behind: full gold plate, kite shield, sword raised, white plume.
-function drawKnight(x, y, k, t) {
-  begin(x, y, k);
-  shadow(12);
-  poly([-7, -16, -2, -16, -2, 0, -8, 0]); fs('#c9952a');
-  poly([2, -16, 7, -16, 8, 0, 2, 0]); fs('#b38323');
-  poly([-11, -36, 11, -36, 9, -14, -9, -14]); fs('#f2c23a');
-  poly([0, -36, 11, -36, 9, -14, 0, -14]); ctx.fillStyle = '#d09a22'; ctx.fill();
-  poly([-6, -36, 6, -36, 5, -46, 0, -50, -5, -46]); fs('#f7cf47');
-  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, -50); ctx.quadraticCurveTo(8 + Math.sin(t * 6) * 2, -58, 12, -46); ctx.stroke();
-  ctx.strokeStyle = OL; ctx.lineWidth = 1.6;
-  // kite shield on the left arm, emerald with a gold star of lines
-  poly([-24, -40, -10, -40, -10, -22, -17, -10, -24, -22]); fs('#1f7a62');
-  ctx.strokeStyle = '#ffd55a'; ctx.lineWidth = 1.4; ctx.beginPath();
-  ctx.moveTo(-17, -36); ctx.lineTo(-17, -16); ctx.moveTo(-22, -28); ctx.lineTo(-12, -28); ctx.stroke();
-  // sword raised on the right
-  const sw = Math.sin(t * 10) * 0.25;
-  ctx.save(); ctx.translate(12, -34); ctx.rotate(-0.3 + sw);
-  ctx.strokeStyle = OL; ctx.lineWidth = 1.6;
-  poly([-1.5, 0, 1.5, 0, 1.5, -26, 0, -30, -1.5, -26]); fs('#e8eef5');
-  poly([-5, 0, 5, 0, 5, 2, -5, 2]); fs('#ffd55a');
-  ctx.restore();
-  ctx.restore();
-}
-// Golden eagle seen from below as it flies: broad wings, white head.
-function drawEagle(x, y, k, t) {
-  begin(x, y, k);
-  const f = Math.sin(t * 12) * 6;
-  poly([0, -4, -10, -6 - f * 0.5, -22, -4 - f, -30, 2 - f, -24, 2 - f * 0.6, -26, 6 - f * 0.6, -18, 4, -8, 6]); fs('#8a5a2b');
-  poly([0, -4, 10, -6 - f * 0.5, 22, -4 - f, 30, 2 - f, 24, 2 - f * 0.6, 26, 6 - f * 0.6, 18, 4, 8, 6]); fs('#7a4d24');
-  poly([-4, -6, 4, -6, 5, 8, 0, 14, -5, 8]); fs('#6b4120');
-  poly([-3, -6, 3, -6, 2, -12, 0, -14, -2, -12]); fs('#f8f4e8');
-  poly([-1, -14, 1, -14, 0, -17]); fs('#ffc23a');
-  poly([-3, 12, 3, 12, 4, 18, -4, 18]); fs('#f8f4e8');
-  ctx.restore();
-}
-// Orc grunt, facing the squad: squat, wide, tusks, jagged cleaver.
-function drawGrunt(x, y, k, t, hurt) {
-  begin(x, y, k);
-  shadow(11);
-  const st = Math.sin(t * 10) * 2;
-  poly([-9, -10, -3, -10, -4 + st * 0.3, 0, -11 + st * 0.3, 0]); fs('#3d2a1c');
-  poly([3, -10, 9, -10, 11 - st * 0.3, 0, 4 - st * 0.3, 0]); fs('#3d2a1c');
-  poly([-13, -30, 13, -30, 11, -10, -11, -10]); fs(hurt ? '#ffffff' : '#5f8a2e');
-  poly([3, -30, 13, -30, 11, -10, 3, -10]); ctx.fillStyle = hurt ? '#ffffff' : '#466b1f'; ctx.fill();
-  poly([-11, -18, 11, -18, 11, -14, -11, -14]); fs('#5a3a22');
-  // head sunk between shoulders, iron cap with a spike
-  poly([-7, -30, 7, -30, 6, -38, -6, -38]); fs(hurt ? '#ffffff' : '#6d9a35');
-  poly([-8, -36, 8, -36, 5, -42, 0, -47, -5, -42]); fs('#4b4a52');
-  ctx.fillStyle = '#ff3b2f'; ctx.fillRect(-5, -35, 3, 2); ctx.fillRect(2, -35, 3, 2);
-  poly([-5, -31, -4, -35, -3, -31]); fs('#f6efdc'); poly([3, -31, 4, -35, 5, -31]); fs('#f6efdc');
-  // cleaver arm
-  poly([13, -28, 18, -32, 20, -26, 15, -22]); fs('#5f8a2e');
-  poly([17, -32, 24, -46, 28, -44, 27, -40, 29, -38, 22, -30]); fs('#9aa0a8');
-  ctx.restore();
-}
-// Wolf rider: a grey warg charging head-on, a small orc with a spear on its back.
-function drawWolf(x, y, k, t, hurt) {
-  begin(x, y, k);
-  shadow(14);
-  const g = Math.sin(t * 16) * 2;
-  poly([-12, -6, -8, -6, -9, 0 + g * 0.2, -13, 0]); fs('#4c4a52');
-  poly([8, -6, 12, -6, 13, 0 - g * 0.2, 9, 0]); fs('#4c4a52');
-  poly([-14, -20, 14, -20, 12, -6, -12, -6]); fs(hurt ? '#ffffff' : '#7b7883');
-  // head with ears and snout pointing at us
-  poly([-8, -18, -11, -27, -5, -22, 5, -22, 11, -27, 8, -18, 5, -8, 0, -6, -5, -8]); fs(hurt ? '#ffffff' : '#8d8a95');
-  ctx.fillStyle = '#ffd23a'; ctx.fillRect(-5, -17, 2.5, 2); ctx.fillRect(2.5, -17, 2.5, 2);
-  poly([-3, -9, 3, -9, 0, -5]); fs('#2a2228');
-  // rider
-  poly([-6, -22, 6, -22, 5, -34, -5, -34]); fs(hurt ? '#ffffff' : '#5f8a2e');
-  poly([-4, -34, 4, -34, 3, -40, -3, -40]); fs('#6d9a35');
-  ctx.fillStyle = '#ff3b2f'; ctx.fillRect(-2.5, -38, 2, 1.5); ctx.fillRect(0.5, -38, 2, 1.5);
-  ctx.strokeStyle = '#5a3a22'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-10, -20); ctx.lineTo(9, -50); ctx.stroke();
-  ctx.strokeStyle = OL; ctx.lineWidth = 1.6; poly([8, -48, 12, -56, 11, -47]); fs('#c8ccd2');
-  ctx.restore();
-}
-// Shield brute: a tall slab of a shield with an iron rim and a red fang sign; horned helm above.
-function drawBrute(x, y, k, t, hurt) {
-  begin(x, y, k);
-  shadow(15);
-  poly([-10, -10, -3, -10, -4, 0, -12, 0]); fs('#3d2a1c');
-  poly([3, -10, 10, -10, 12, 0, 4, 0]); fs('#3d2a1c');
-  poly([-15, -40, 15, -40, 13, -10, -13, -10]); fs(hurt ? '#ffffff' : '#4f7a26');
-  poly([-17, -40, -11, -44, -9, -38]); fs('#6d6c75'); poly([17, -40, 11, -44, 9, -38]); fs('#6d6c75');
-  poly([-7, -40, 7, -40, 6, -50, -6, -50]); fs('#5a8a2a');
-  poly([-8, -48, 8, -48, 7, -54, -7, -54]); fs('#3a3940');
-  poly([-8, -52, -14, -60, -6, -54]); fs('#e9e0c8'); poly([8, -52, 14, -60, 6, -54]); fs('#e9e0c8');
-  ctx.fillStyle = '#ff3b2f'; ctx.fillRect(-4, -47, 3, 2); ctx.fillRect(1, -47, 3, 2);
-  // the shield
-  poly([-15, -38, 15, -38, 15, -6, -15, -6]); fs(hurt ? '#ffffff' : '#5a3a22');
-  ctx.strokeStyle = '#8a8f98'; ctx.lineWidth = 2.4; ctx.strokeRect(-13.5, -36.5, 27, 29);
-  ctx.fillStyle = '#b02a20'; poly([-7, -32, 7, -32, 0, -12]); ctx.fill();
-  ctx.fillStyle = '#d6d0c0'; [[-11, -34], [11, -34], [-11, -9], [11, -9]].forEach(([a, b]) => ctx.fillRect(a - 1, b - 1, 2, 2));
-  ctx.restore();
-}
-// Axe thrower: lanky, topknot, an axe held high to throw, a bandolier of spares.
-function drawThrower(x, y, k, t, hurt, wind) {
-  begin(x, y, k);
-  shadow(9);
-  poly([-6, -12, -2, -12, -3, 0, -8, 0]); fs('#3d2a1c');
-  poly([2, -12, 6, -12, 7, 0, 3, 0]); fs('#3d2a1c');
-  poly([-8, -32, 8, -32, 7, -12, -7, -12]); fs(hurt ? '#ffffff' : '#7a9a32');
-  ctx.strokeStyle = '#5a3a22'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-7, -30); ctx.lineTo(7, -14); ctx.stroke();
-  ctx.strokeStyle = OL; ctx.lineWidth = 1.6;
-  poly([-5, -32, 5, -32, 4, -41, -4, -41]); fs(hurt ? '#ffffff' : '#86a83a');
-  poly([-1.5, -41, 1.5, -41, 3, -48, 0, -52, -3, -48]); fs('#2a1c18');
-  ctx.fillStyle = '#ff3b2f'; ctx.fillRect(-3.5, -38, 2.5, 1.8); ctx.fillRect(1, -38, 2.5, 1.8);
-  const a = -0.6 - (wind || 0) * 1.2;
-  ctx.save(); ctx.translate(7, -30); ctx.rotate(a);
-  poly([0, 0, 3, 0, 3, -16, 0, -16]); fs('#7a9a32');
-  ctx.strokeStyle = '#6e3f1e'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(1.5, -14); ctx.lineTo(1.5, -26); ctx.stroke();
-  ctx.strokeStyle = OL; ctx.lineWidth = 1.4; poly([1.5, -26, 9, -29, 9, -20, 1.5, -22]); fs('#b8bec8');
-  ctx.restore();
-  ctx.restore();
-}
-function drawAxe(x, y, k, t) {
-  begin(x, y, k); ctx.rotate(t * 14);
-  ctx.strokeStyle = '#6e3f1e'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(0, 6); ctx.lineTo(0, -6); ctx.stroke();
-  ctx.strokeStyle = OL; ctx.lineWidth = 1.4; poly([0, -6, 8, -9, 8, 0, 0, -2]); fs('#c8ccd2');
-  ctx.restore();
-}
-// Cave troll: huge, lumpy, slate-green, a tree-trunk club dragged behind.
-function drawTroll(x, y, k, t, hurt) {
-  begin(x, y, k);
-  shadow(26);
-  const st = Math.sin(t * 3) * 3;
-  poly([-18, -18, -6, -18, -7, 0 + st * 0.2, -20, 0]); fs('#4f5f5a');
-  poly([6, -18, 18, -18, 20, 0 - st * 0.2, 7, 0]); fs('#4f5f5a');
-  ctx.beginPath(); ctx.moveTo(-24, -20);
-  ctx.bezierCurveTo(-34, -40, -28, -66, -10, -70); ctx.bezierCurveTo(4, -76, 26, -68, 30, -48);
-  ctx.bezierCurveTo(34, -32, 26, -20, 22, -18); ctx.closePath(); fs(hurt ? '#ffffff' : '#6c827a');
-  ctx.fillStyle = hurt ? '#ffffff' : '#56695f';
-  ctx.beginPath(); ctx.moveTo(8, -72); ctx.bezierCurveTo(26, -68, 34, -44, 22, -18); ctx.lineTo(8, -20); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#4f7a3a'; ctx.beginPath(); ctx.ellipse(-12, -58, 8, 4, -0.3, 0, Math.PI * 2); ctx.fill();
-  // tiny head, underbite teeth
-  poly([-7, -70, 7, -70, 6, -80, -6, -80]); fs(hurt ? '#ffffff' : '#7a9088');
-  ctx.fillStyle = '#ffcf3a'; ctx.fillRect(-4.5, -77, 3, 2); ctx.fillRect(1.5, -77, 3, 2);
-  poly([-4, -71, -3, -74, -2, -71]); fs('#f2ead2'); poly([2, -71, 3, -74, 4, -71]); fs('#f2ead2');
-  // arms and the club
-  poly([-26, -56, -34, -40, -36, -22, -28, -24, -24, -44]); fs('#6c827a');
-  poly([26, -56, 36, -40, 38, -24, 30, -26, 24, -44]); fs('#6c827a');
-  ctx.save(); ctx.translate(34, -24); ctx.rotate(0.5 + Math.sin(t * 2) * 0.1);
-  poly([-4, 0, 4, 0, 9, 34, -7, 36]); fs('#6b4528');
-  ctx.fillStyle = '#4a2f1b'; ctx.fillRect(-3, 12, 8, 2); ctx.fillRect(-4, 22, 9, 2);
-  ctx.restore();
-  ctx.restore();
-}
-// Iron ogre: boxy, riveted iron plates, horned helm, a great hammer.
-function drawOgre(x, y, k, t, hurt) {
-  begin(x, y, k);
-  shadow(30);
-  const st = Math.sin(t * 2.5) * 3;
-  poly([-20, -22, -6, -22, -8, 0 + st * 0.2, -22, 0]); fs('#5a5c66');
-  poly([6, -22, 20, -22, 22, 0 - st * 0.2, 8, 0]); fs('#5a5c66');
-  poly([-30, -72, 30, -72, 26, -22, -26, -22]); fs(hurt ? '#ffffff' : '#a5633a');
-  // iron plates
-  const plate = (x0, y0, w, h, c) => { poly([x0, y0, x0 + w, y0, x0 + w, y0 + h, x0, y0 + h]); fs(hurt ? '#ffffff' : c);
-    ctx.fillStyle = '#e3e6ea'; ctx.fillRect(x0 + 1.5, y0 + 1.5, 2, 2); ctx.fillRect(x0 + w - 3.5, y0 + 1.5, 2, 2); };
-  plate(-24, -66, 22, 20, '#7e828c'); plate(2, -66, 22, 20, '#6a6e78'); plate(-20, -44, 40, 16, '#747882');
-  poly([-36, -74, -22, -80, -18, -66, -32, -60]); fs('#8a8e98'); poly([36, -74, 22, -80, 18, -66, 32, -60]); fs('#6a6e78');
-  poly([-10, -72, 10, -72, 9, -84, -9, -84]); fs(hurt ? '#ffffff' : '#b06e44');
-  poly([-11, -82, 11, -82, 9, -90, -9, -90]); fs('#5a5e68');
-  poly([-10, -88, -20, -100, -16, -86]); fs('#efe6cc'); poly([10, -88, 20, -100, 16, -86]); fs('#efe6cc');
-  ctx.fillStyle = '#ff3b2f'; ctx.fillRect(-6, -81, 4, 2.5); ctx.fillRect(2, -81, 4, 2.5);
-  // hammer
-  ctx.save(); ctx.translate(-34, -58); ctx.rotate(-0.25 + Math.sin(t * 2) * 0.12);
-  ctx.strokeStyle = '#4a2f1b'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, 30); ctx.lineTo(0, -16); ctx.stroke();
-  ctx.strokeStyle = OL; ctx.lineWidth = 1.6; poly([-12, -16, 12, -16, 12, -32, -12, -32]); fs('#5a5e68');
-  ctx.fillStyle = '#9a9ea8'; ctx.fillRect(-12, -26, 24, 3);
-  ctx.restore();
-  ctx.restore();
-}
-// Rune banner: pole, crossbar, cloth with a V-cut, a glowing rune and the value.
-function drawBanner(x, y, k, val, good, crack, t) {
-  begin(x, y, k);
-  shadow(14);
-  const cloth = good ? '#2f6fe0' : '#c0282a', dark = good ? '#1e4fa8' : '#8a1a1e';
-  ctx.strokeStyle = OL; ctx.lineWidth = 1.6;
-  poly([-2, 0, 2, 0, 2, -78, -2, -78]); fs('#6e4a2a');
-  poly([-24, -76, 24, -76, 24, -72, -24, -72]); fs('#ffd55a');
-  const wv = Math.sin(t * 4 + x) * 1.5;
-  poly([-22, -72, 22, -72, 22 + wv, -22, 0, -30, -22 + wv, -22]); fs(cloth);
-  poly([0, -72, 22, -72, 22 + wv, -22, 0, -30]); ctx.fillStyle = dark; ctx.fill();
-  ctx.strokeStyle = good ? '#9fd4ff' : '#ffb0a0'; ctx.lineWidth = 1.4; ctx.globalAlpha = 0.7;
-  ctx.beginPath(); ctx.moveTo(-10, -66); ctx.lineTo(0, -60); ctx.lineTo(10, -66); ctx.moveTo(0, -60); ctx.lineTo(0, -36);
-  ctx.moveTo(-8, -44); ctx.lineTo(8, -44); ctx.stroke(); ctx.globalAlpha = 1;
-  if (crack > 0) {
-    ctx.strokeStyle = 'rgba(20,10,20,0.75)'; ctx.lineWidth = 1.2; ctx.beginPath();
-    ctx.moveTo(-14, -70); ctx.lineTo(-6, -56); ctx.lineTo(-12, -44);
-    if (crack > 0.5) { ctx.moveTo(12, -70); ctx.lineTo(4, -52); ctx.lineTo(14, -36); }
-    ctx.stroke();
-  }
-  ctx.restore();
-  textO(val, x, y - 50 * k, Math.max(16, 24 * k), '#ffffff', OL);
-}
-// Reward icons for cages, drawn: fire bow, triple arrows, knight's shield, eagle wing, freed elves.
 function drawRewardIcon(x, y, k, kind, t) {
   begin(x, y, k);
   ctx.fillStyle = '#2a1a2e'; ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fill();
@@ -529,29 +761,6 @@ function drawRewardIcon(x, y, k, kind, t) {
   ctx.restore();
 }
 // Wood-and-iron cage with elf prisoners, a padlock and the counter plaque on top.
-function drawCage(x, y, k, count, reward, t, shakeA) {
-  begin(x + (shakeA ? Math.sin(t * 60) * shakeA : 0), y, k);
-  shadow(30);
-  poly([-30, -4, 30, -4, 30, 0, -30, 0]); fs('#5a3a22');
-  // prisoners behind the bars
-  for (const ox of [-14, 0, 14]) {
-    poly([ox - 5, -4, ox + 5, -4, ox + 4, -22, ox - 4, -22]); fs('#2f6a56');
-    poly([ox - 3.5, -22, ox + 3.5, -22, ox + 3, -30, ox - 3, -30]); fs('#e8d2b8');
-    poly([ox - 4, -28, ox + 4, -28, ox + 3, -33, ox - 3, -33]); fs('#f4e2a0');
-  }
-  ctx.strokeStyle = '#7d8590'; ctx.lineWidth = 2;
-  for (let bx = -24; bx <= 24; bx += 8) { ctx.beginPath(); ctx.moveTo(bx, -4); ctx.lineTo(bx, -42); ctx.stroke(); }
-  ctx.strokeStyle = OL; ctx.lineWidth = 1.6;
-  poly([-32, -42, 32, -42, 32, -48, -32, -48]); fs('#7a5232');
-  poly([-32, -48, -27, -48, -27, -2, -32, -2]); fs('#6b4528'); poly([27, -48, 32, -48, 32, -2, 27, -2]); fs('#5a3a22');
-  poly([-4, -22, 4, -22, 4, -14, -4, -14]); fs('#c99a2a');
-  // counter plaque
-  poly([-18, -64, 18, -64, 18, -48, -18, -48]); fs('#3a2418');
-  ctx.restore();
-  textO(String(count), x, y - 56 * k, Math.max(15, 15 * k), '#ffe28a', OL);
-  drawRewardIcon(x, y - 80 * k, k, reward, t);
-}
-
 // ---- Scenes ------------------------------------------------------------------------------
 let scene, state, sceneT = 0;
 let best = 0;
@@ -698,7 +907,7 @@ function freeCage(e) {
     case 'fire': state.fire++; label = state.fire > 1 ? `FIRE BOW ${state.fire}` : 'FIRE BOW'; break;
     case 'triple': state.triple++; label = state.triple > 1 ? 'FIVE ARROWS' : 'TRIPLE ARROWS'; break;
     case 'knight': state.allies.push({ type: 'knight', hp: tune.knightHp, max: tune.knightHp, lx: 0, d: -2, t: 0 }); label = 'ELF KNIGHT JOINS'; break;
-    case 'eagle': state.allies.push({ type: 'eagle', cd: 0.6, phase: rng() * 6, dive: null, x: CX, y: py(0) - 120 }); label = 'GREAT EAGLE JOINS'; break;
+    case 'eagle': state.allies.push({ type: 'eagle', cd: 0.6, phase: rng() * 6, dive: null, lx: state.px, d: 3, h: 5 }); label = 'GREAT EAGLE JOINS'; break;
   }
   // freed prisoners stream to the squad
   for (let i = 0; i < 10; i++) state.parts.push({ x: x + (fxr() - 0.5) * 40, y: y - 20 * k, tx: px(state.px, 0), ty: py(0) - 20, vx: 0, vy: 0, life: 0.6 + i * 0.03, max: 0.6 + i * 0.03, col: '#ffe48a', size: 3, kind: 'home', rot: 0 });
@@ -841,20 +1050,23 @@ function updatePlay(dt) {
       al.phase += dt * 2;
       if (!al.dive) {
         al.cd -= dt;
-        al.x += (px(T.px, 0) + Math.cos(al.phase) * 70 - al.x) * dt * 4;
-        al.y += (py(0) - 140 + Math.sin(al.phase * 1.3) * 20 - al.y) * dt * 4;
+        const k = Math.min(1, dt * 3);
+        al.lx += (T.px + Math.cos(al.phase) * 0.3 - al.lx) * k;
+        al.d += (7 + Math.sin(al.phase * 1.3) * 3 - al.d) * k;
+        al.h += (5.5 - al.h) * k;
         if (al.cd <= 0) {
           const foes = T.ents.filter(e => !e.dead && (e.type === 'orc' || e.type === 'boss') && e.d < 90);
           if (foes.length) {
             foes.sort((a, b) => (b.type === 'boss') - (a.type === 'boss') || a.d - b.d);
-            const tg = foes[0]; al.dive = { tg, t: 0, x0: al.x, y0: al.y }; sfx('eagle');
+            al.dive = { tg: foes[0], t: 0, lx0: al.lx, d0: al.d, h0: al.h }; sfx('eagle');
           } else al.cd = 0.3;
         }
       } else {
-        const dv = al.dive; dv.t += dt / 0.35;
-        const tx = px(dv.tg.lx, dv.tg.d), ty = py(dv.tg.d) - 20 * sAt(dv.tg.d);
-        al.x = dv.x0 + (tx - dv.x0) * Math.min(1, dv.t); al.y = dv.y0 + (ty - dv.y0) * Math.min(1, dv.t);
+        const dv = al.dive; dv.t += dt / 0.4;
+        const f = Math.min(1, dv.t);
+        al.lx = dv.lx0 + (dv.tg.lx - dv.lx0) * f; al.d = dv.d0 + (dv.tg.d - dv.d0) * f; al.h = dv.h0 + (1.2 - dv.h0) * f;
         if (dv.t >= 1) {
+          const tx = px(dv.tg.lx, dv.tg.d), ty = py(dv.tg.d) - 20 * sAt(dv.tg.d);
           for (const e of T.ents) {
             if (e.dead || (e.type !== 'orc' && e.type !== 'boss')) continue;
             if (Math.abs(e.lx - dv.tg.lx) < 0.16 + e.hw && Math.abs(e.d - dv.tg.d) < 7) {
@@ -943,46 +1155,34 @@ function updateFx(dt) {
   if (T.shakeT > 0) T.shakeT -= dt; else T.shakeM = 0;
 }
 
-// --- drawing the run ---
-function drawEnt(e, t) {
-  const x = px(e.lx, e.d), y = py(e.d), s = sAt(e.d);
-  const hurt = e.flash > 0;
-  if (e.type === 'orc') {
-    const k = s * KIND[e.kind].k;
-    const bob = Math.abs(Math.sin(e.ph * 8)) * -2 * s;
-    if (e.kind === 'grunt') drawGrunt(x, y + bob, k, e.ph, hurt);
-    else if (e.kind === 'wolf') drawWolf(x, y + bob, k, e.ph, hurt);
-    else if (e.kind === 'brute') drawBrute(x, y + bob, k, e.ph, hurt);
-    else drawThrower(x, y + bob, k, e.ph, hurt, e.wind);
-    if (e.max > 3 && e.hp < e.max) bar(x, y - 62 * k, 24 * k, e.hp / e.max, '#8fd04a');
-  } else if (e.type === 'rune') {
-    drawBanner(x, y, s * (e.hw > 0.2 ? 1.25 : 0.95), e.val, e.good, 1 - e.hp / e.max, t);
-    bar(x, y - 104 * s * (e.hw > 0.2 ? 1.25 : 0.95), 30 * s, e.hp / e.max, e.good ? '#7fc0ff' : '#ff6a5a');
-  } else if (e.type === 'cage') {
-    drawCage(x, y, s * 1.25, Math.max(0, Math.ceil(e.hp)), e.reward, t, hurt ? 1.2 : 0);
-  } else if (e.type === 'boss') {
-    if (e.kind === 'troll') drawTroll(x, y, s * 1.5, t, hurt); else drawOgre(x, y, s * 1.5, t, hurt);
-  }
-}
+// --- the 2D layer over the 3D world: labels, bars, sparks, numbers, HUD ---
 function bar(x, y, w, f, col) {
   ctx.fillStyle = 'rgba(20,10,25,0.75)'; ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, 5);
   ctx.fillStyle = col; ctx.fillRect(x - w / 2, y, w * Math.max(0, f), 3);
 }
-function drawSquad(t) {
-  const T = state, nd = drawn();
-  const order = [];
-  for (let i = 0; i < nd; i++) order.push(i);
-  order.sort((a, b) => slot(a, nd).d - slot(b, nd).d);
-  // front rows (d near 0) are far from camera relative to back rows (d negative): draw front first
-  order.reverse();
-  for (const i of order) {
-    const s = slot(i, nd), age = t - T.born[i];
-    const drop = age < 0.35 ? -(1 - age / 0.35) * 90 : 0;
-    const x = px(T.px + s.off, s.d), y = py(s.d);
-    drawArcher(x, y + drop, sAt(s.d) * 0.85, t + i * 0.37, T.fire > 0, Math.sin(t * 6 + i) * 0.6);
+function drawLabels(t) {
+  const T = state;
+  for (const e of T.ents) {
+    if (e.type === 'rune') {
+      const big = e.hw > 0.2, s = sAt(e.d);
+      const [x, y] = sp(e.lx, e.d, 2.5 * MS * (big ? 1.3 : 0.95));
+      textO(e.val, x, y, Math.max(16, (big ? 40 : 32) * s), '#ffffff', e.good ? '#0e2a6a' : '#4a0a0e');
+      const [, yb] = sp(e.lx, e.d, 3.7 * MS * (big ? 1.3 : 0.95));
+      bar(x, yb, Math.max(22, 50 * s), e.hp / e.max, e.good ? '#7fc0ff' : '#ff6a5a');
+    } else if (e.type === 'cage') {
+      const s = sAt(e.d), [x, y] = sp(e.lx, e.d, 2.6 * MS * 1.15);
+      textO(String(Math.max(0, Math.ceil(e.hp))), x, y, Math.max(16, 30 * s), '#ffe28a', '#2a1406');
+      drawRewardIcon(x, y - Math.max(22, 40 * s), Math.max(0.8, 1.4 * s), e.reward, t);
+    } else if (e.type === 'orc' && e.max > 3 && e.hp < e.max) {
+      const [x, y] = sp(e.lx, e.d, 2.0 * MS);
+      bar(x, y, Math.max(14, 30 * sAt(e.d)), e.hp / e.max, '#8fd04a');
+    }
   }
-  // squad count badge
-  const bx = px(T.px, 0), byy = py(0) - 66;
+  const kn = T.allies.find(a => a.type === 'knight');
+  if (kn) { const [x, y] = sp(kn.lx, kn.d, 2.6 * MS * 1.15); bar(x, y, 34, kn.hp / kn.max, '#ffd55a'); }
+}
+function drawBadge() {
+  const T = state, [bx, by0] = sp(T.px, 0, 2.1 * MS), byy = by0 - 18;
   const pulse = 1 + Math.abs(T.badge) * 0.35;
   ctx.save(); ctx.translate(bx, byy); ctx.scale(pulse, pulse);
   ctx.lineWidth = 2.5; ctx.strokeStyle = OL;
@@ -991,18 +1191,6 @@ function drawSquad(t) {
   ctx.strokeStyle = '#ffe9a0'; ctx.lineWidth = 1.2; poly([-22, -12, 22, -12, 22, 4, 0, 14, -22, 4]); ctx.stroke();
   ctx.restore();
   textO(String(Math.round(T.shown)), bx, byy - 2, 20 * pulse, '#ffffff');
-}
-function drawArrows() {
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-  for (const a of state.arrows) {
-    const s = sAt(a.d), x = px(a.lx, a.d), y = py(a.d) - 26 * s;
-    const tail = Math.max(-8, a.d - 7), xs = px(a.lx - a.vlx * 0.05, tail), ys = py(tail) - 26 * sAt(tail);
-    ctx.strokeStyle = a.fire ? 'rgba(255,130,40,0.55)' : 'rgba(255,215,110,0.45)'; ctx.lineWidth = 3 * s;
-    ctx.beginPath(); ctx.moveTo(xs, ys); ctx.lineTo(x, y); ctx.stroke();
-    ctx.strokeStyle = a.fire ? '#ffd07a' : '#fff4c8'; ctx.lineWidth = 1.3 * s + 0.4;
-    ctx.beginPath(); ctx.moveTo(px(a.lx, a.d - 2.5), py(a.d - 2.5) - 26 * sAt(a.d - 2.5)); ctx.lineTo(x, y); ctx.stroke();
-  }
-  ctx.restore();
 }
 function drawFx() {
   for (const p of state.parts) {
@@ -1047,7 +1235,6 @@ function drawHud(t) {
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, 80);
   textO(`${T.score}`, 16, 24, 24, '#ffe9b0', '#1a0f1e', 'left');
   text(`BEST ${Math.max(best, T.score)}`, 16, 50, 15, '#e8cfa0', 'left', 'bold');
-  // run clock to the final boss
   const ogreLeft = tune.ogreAt - T.t;
   const label = ogreLeft > 0 ? `OGRE IN ${fmt(ogreLeft)}` : 'SLAY THE OGRE';
   textO(label, CX, 22, 18, ogreLeft > 0 ? '#ffffff' : '#ff8a6a');
@@ -1057,14 +1244,12 @@ function drawHud(t) {
   const tm = tune.trollAt / tune.ogreAt;
   ctx.fillStyle = '#ff6a50'; ctx.fillRect(CX - 90 + 180 * tm - 1.5, 37, 3, 14); ctx.fillRect(CX + 88.5, 37, 3, 14);
   iconButton(BTN.pause.x, BTN.pause.y, 'pause'); iconButton(BTN.mute.x, BTN.mute.y, 'mute');
-  // upgrades held
   let ux = 26; const uy = 88;
   const icons = [];
   if (T.fire) icons.push(['fire', T.fire]); if (T.triple) icons.push(['triple', T.triple]);
   const eg = T.allies.filter(a => a.type === 'eagle').length; if (eg) icons.push(['eagle', eg]);
   if (T.allies.some(a => a.type === 'knight')) icons.push(['knight', 1]);
   for (const [k, n] of icons) { drawRewardIcon(ux, uy, 0.9, k, t); if (n > 1) textO(`x${n}`, ux + 14, uy + 10, 13, '#ffffff'); ux += 36; }
-  // boss bars
   let by = 112;
   for (const e of T.ents) {
     if (e.type !== 'boss') continue;
@@ -1074,7 +1259,6 @@ function drawHud(t) {
     ctx.strokeStyle = '#ffd55a'; ctx.lineWidth = 1.5; ctx.strokeRect(CX - 140, by + 10, 280, 12);
     by += 40;
   }
-  // centre banner messages
   if (T.banner) {
     const a = Math.min(1, T.banner.t * 3);
     ctx.globalAlpha = a;
@@ -1084,91 +1268,72 @@ function drawHud(t) {
     ctx.fillStyle = 'rgba(255,213,90,0.7)'; ctx.fillRect(60, 306, W - 120, 2); ctx.fillRect(60, 352, W - 120, 2);
     textO(T.banner.txt, CX, 330, 26, T.banner.col); ctx.globalAlpha = 1;
   }
-  // drag hint until the player moves
   if (!T.moved && T.t < 12) {
-    const a = 0.6 + Math.sin(t * 5) * 0.4, hx = CX + Math.sin(t * 2.4) * 60, hy = 905;
+    const a = 0.6 + Math.sin(t * 5) * 0.4, hx = CX + Math.sin(t * 2.4) * 60, hy = 925;
     ctx.globalAlpha = a; ctx.fillStyle = '#ffe9b0';
     poly([hx - 40, hy, hx - 28, hy - 9, hx - 28, hy + 9]); ctx.fill(); poly([hx + 40, hy, hx + 28, hy - 9, hx + 28, hy + 9]); ctx.fill();
     textO('DRAG', hx, hy, 18, '#ffe9b0'); ctx.globalAlpha = 1;
   }
 }
-function drawWorld(t) {
-  const T = state;
+function drawOverlayPlay(t) {
   ctx.save();
-  if (T.shakeM > 0) ctx.translate((fxr() - 0.5) * T.shakeM * 2, (fxr() - 0.5) * T.shakeM * 2);
-  ctx.drawImage(bg, 0, 0, W, H);
-  // drifting mist
-  ctx.fillStyle = 'rgba(230,210,240,0.10)';
-  for (let i = 0; i < 4; i++) { const x = ((t * 12 + i * 160) % (W + 200)) - 100; ctx.beginPath(); ctx.ellipse(x, 215 + i * 9, 110, 12, 0, 0, Math.PI * 2); ctx.fill(); }
-  // lane glow where the squad stands
-  const lane = T.px < -1 / 3 ? -1 : T.px > 1 / 3 ? 1 : 0;
-  const a0 = lane === -1 ? -1 : lane === 0 ? -1 / 3 : 1 / 3, a1 = a0 + 2 / 3;
-  ctx.fillStyle = lane === -1 ? 'rgba(90,150,255,0.10)' : lane === 1 ? 'rgba(255,190,80,0.10)' : 'rgba(255,230,160,0.07)';
-  poly([px(a0, -3), py(-3), px(a0, 110), py(110), px(a1, 110), py(110), px(a1, -3), py(-3)]); ctx.fill();
-  // entities far to near
-  const list = T.ents.slice().sort((a, b) => b.d - a.d);
-  const knight = T.allies.find(a => a.type === 'knight');
-  for (const e of list) drawEnt(e, t);
-  if (knight) { drawKnight(px(knight.lx, knight.d), py(knight.d), sAt(knight.d) * 1.1, knight.t); bar(px(knight.lx, knight.d), py(knight.d) - 70 * sAt(knight.d), 30, knight.hp / knight.max, '#ffd55a'); }
-  for (const ax of T.axes) drawAxe(px(ax.lx, ax.d), py(ax.d) - 30 * sAt(ax.d), sAt(ax.d) * 1.1, T.t);
-  drawArrows();
-  drawSquad(t);
-  for (const al of T.allies) if (al.type === 'eagle') drawEagle(al.x, al.y, al.dive ? 1.1 : 0.9, t);
-  drawFx();
+  if (state.shakeM > 0) ctx.translate((fxr() - 0.5) * state.shakeM * 1.2, (fxr() - 0.5) * state.shakeM * 1.2);
+  drawLabels(t); drawBadge(); drawFx();
   ctx.restore();
-  // vignette
-  const v = ctx.createRadialGradient(CX, H * 0.55, H * 0.35, CX, H * 0.55, H * 0.75);
-  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(10,5,20,0.45)');
+  const v = ctx.createRadialGradient(CX, H * 0.55, H * 0.35, CX, H * 0.55, H * 0.78);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(10,5,20,0.4)');
   ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
 }
 function panel(y0, h) {
   ctx.fillStyle = 'rgba(16,9,28,0.82)'; ctx.strokeStyle = '#ffd55a'; ctx.lineWidth = 2.5;
   ctx.beginPath(); ctx.roundRect ? ctx.roundRect(40, y0, W - 80, h, 16) : ctx.rect(40, y0, W - 80, h); ctx.fill(); ctx.stroke();
 }
+// A still scene for the title and the figures sheet: the same world, nothing moving forward.
+function stage(kind) {
+  reset();
+  const T = state;
+  if (kind === 'title') {
+    T.archers = T.shown = 24;
+    for (let i = 0; i < 16; i++) { spawnOrc('grunt', ((i * 37) % 9 - 4) * 0.06); const e = T.ents[T.ents.length - 1]; e.d = 34 + (i % 5) * 6 + Math.floor(i / 5) * 3; }
+    spawnBoss('troll'); T.ents[T.ents.length - 1].d = 72; T.banner = null; T.shakeM = T.shakeT = 0;
+    T.fig = null;
+  } else {
+    T.archers = T.shown = 1; T.px = -0.6;
+    const at = (o, lx, d) => { o.lx = lx; o.d = d; return o; };
+    T.allies.push({ type: 'knight', hp: 1, max: 1, lx: 0, d: 1, t: 0 });
+    T.allies.push({ type: 'eagle', cd: 99, phase: 0, dive: null, lx: 0.62, d: 1, h: 1.6 });
+    for (const [k, lx] of [['grunt', -0.62], ['wolf', 0], ['brute', 0.62]]) { spawnOrc(k, lx); at(T.ents[T.ents.length - 1], lx, 13); }
+    spawnOrc('thrower', -0.62); at(T.ents[T.ents.length - 1], -0.62, 26);
+    T.axes.push({ lx: 0, d: 26, tlx: 0, l0: 0, d0: 52 });
+    T.ents.push({ type: 'rune', val: '+2', good: true, lx: 0.45, hw: 0.14, dep: 1.2, d: 26, hp: 5, max: 5, flash: 0 });
+    T.ents.push({ type: 'rune', val: '-3', good: false, lx: 0.8, hw: 0.14, dep: 1.2, d: 26, hp: 3, max: 5, flash: 0 });
+    T.ents.push({ type: 'cage', reward: 'knight', lx: 0.1, hw: 0.26, dep: 2, d: 44, hp: 12, max: 12, flash: 0 });
+    spawnBoss('troll'); at(T.ents[T.ents.length - 1], -0.55, 66);
+    spawnBoss('ogre'); at(T.ents[T.ents.length - 1], 0.55, 66);
+    T.banner = null; T.shakeM = T.shakeT = 0;
+    T.fig = [['Elf archer', -0.6, 1], ['Elf knight', 0, 1], ['Great eagle', 0.62, 1], ['Orc grunt', -0.62, 13], ['Wolf rider', 0, 13],
+      ['Shield brute', 0.62, 13], ['Thrower', -0.62, 26], ['Axe', 0, 26], ['Runes', 0.62, 26],
+      ['Cage (frees a knight)', 0.1, 44], ['Cave troll', -0.55, 66], ['Iron ogre', 0.55, 66]];
+  }
+}
 
 const scenes = {
   figures: {
-    update(dt) { state.t += dt; },
+    update(dt) { state.t += dt; for (const e of state.ents) if (e.ph !== undefined) e.ph += dt * 0.3; },
     draw() {
-      ctx.drawImage(bg, 0, 0, W, H);
-      ctx.fillStyle = 'rgba(16,9,28,0.55)'; ctx.fillRect(0, 0, W, H);
       const t = state.t;
-      const cells = [
-        ['Elf archer', (x, y) => drawArcher(x, y, 2, t, false)],
-        ['Fire-bow archer', (x, y) => drawArcher(x, y, 2, t, true)],
-        ['Elf knight', (x, y) => drawKnight(x, y, 1.6, t)],
-        ['Great eagle', (x, y) => drawEagle(x, y - 40, 2, t)],
-        ['Orc grunt', (x, y) => drawGrunt(x, y, 1.8, t)],
-        ['Wolf rider', (x, y) => drawWolf(x, y, 1.6, t)],
-        ['Shield brute', (x, y) => drawBrute(x, y, 1.5, t)],
-        ['Axe thrower', (x, y) => drawThrower(x, y, 1.6, t, false, 0.5)],
-        ['Thrown axe', (x, y) => drawAxe(x, y - 40, 2.4, 0.3)],
-        ['Cave troll (boss)', (x, y) => drawTroll(x, y, 1.05, t)],
-        ['Iron ogre (boss)', (x, y) => drawOgre(x, y, 0.95, t)],
-        ['Rune banners', (x, y) => { drawBanner(x - 30, y, 1, '+2', true, 0, t); drawBanner(x + 30, y, 1, '-3', false, 0.6, t); }],
-        ['Cage (frees a knight)', (x, y) => drawCage(x, y, 1.15, 12, 'knight', t, 0)],
-        ['Cage rewards', (x, y) => { ['fire', 'triple', 'eagle', 'elves'].forEach((k, i) => drawRewardIcon(x - 54 + i * 36, y - 30, 1.1, k, t)); }],
-      ];
+      drawLabels(t);
       textO('The Dawn Bridge: figures', CX, 30, 22, '#ffe9b0');
-      cells.forEach(([name, fn], i) => {
-        const cx = 95 + (i % 3) * 175, cy = 175 + Math.floor(i / 3) * 175;
-        fn(cx, cy);
-        text(name, cx, cy + 22, 15, '#ffffff', 'center', 'bold');
-      });
+      for (const [name, lx, d] of state.fig || []) { const [x, y] = sp(lx, d); textO(name, x, y + 16, 15, '#ffffff'); }
     },
   },
   title: {
     update(dt) {
-      state.t += dt;
+      state.t += dt; for (const e of state.ents) if (e.ph !== undefined) e.ph += dt * 0.4;
       if (pressed('Enter') || pressed('Space') || (tap && !inBtn(tap, BTN.mute))) { reset(); scene = 'play'; sceneT = 0; }
     },
     draw() {
       const t = state.t;
-      ctx.drawImage(bg, 0, 0, W, H);
-      // a small horde far up the bridge, a proud squad near
-      for (let i = 0; i < 14; i++) { const d = 40 + (i % 5) * 9 + Math.floor(i / 5) * 4, lx = ((i * 37) % 9 - 4) * 0.06; drawGrunt(px(lx, d), py(d), sAt(d) * 0.95, t + i); }
-      drawTroll(px(0, 70), py(70), sAt(70) * 1.5, t);
-      for (let i = 0; i < 24; i++) { const s = slot(i, 24); drawArcher(px(s.off, s.d + 1), py(s.d + 1), sAt(s.d + 1) * 0.85, t + i * 0.37, false, Math.sin(t * 6 + i) * 0.6); }
       ctx.fillStyle = 'rgba(16,9,28,0.55)'; ctx.fillRect(0, 300, W, 280);
       textO('ARCHERS', CX, 360, 64, '#ffd55a', '#2a1406');
       textO('of the Dawn Bridge', CX, 418, 30, '#fff2cc', '#2a1406');
@@ -1185,7 +1350,7 @@ const scenes = {
       if (tap && inBtn(tap, BTN.mute)) drag.dx = 0;
       updatePlay(dt);
     },
-    draw() { drawWorld(state.t); drawHud(state.t); },
+    draw() { drawOverlayPlay(state.t); drawHud(state.t); },
   },
   pause: {
     update() { if (pressed('KeyP') || pressed('Escape') || pressed('Enter') || (tap && !inBtn(tap, BTN.mute))) { scene = 'play'; drag.dx = 0; } },
@@ -1208,7 +1373,7 @@ const scenes = {
       textO(`Score ${state.score}`, CX, 482, 28, '#ffe9b0');
       text(state.score >= best && state.score > 0 ? 'New best!' : `Best ${best}`, CX, 518, 17, '#ffd55a', 'center', 'bold');
       text(`Reached ${fmt(state.t)} of ${fmt(tune.ogreAt)}`, CX, 546, 15, '#e8cfa0', 'center', 'bold');
-      ctx.globalAlpha = 0.65 + Math.sin(clock.now() * 4) * 0.35; textO('TAP or R to try again', CX, 594, 22, '#ffffff'); ctx.globalAlpha = 1;
+      ctx.globalAlpha = 0.65 + Math.sin(sceneT * 4) * 0.35; textO('TAP or R to try again', CX, 594, 22, '#ffffff'); ctx.globalAlpha = 1;
     },
   },
   results: {
@@ -1225,7 +1390,7 @@ const scenes = {
       text(`Survivors ${state.archers} x 10 added`, CX, 456, 15, '#e8cfa0', 'center', 'bold');
       textO(`Score ${state.score}`, CX, 500, 30, '#ffe9b0');
       text(state.score >= best ? 'New best!' : `Best ${best}`, CX, 538, 17, '#ffd55a', 'center', 'bold');
-      ctx.globalAlpha = 0.65 + Math.sin(clock.now() * 4) * 0.35; textO('TAP or ENTER to play again', CX, 600, 22, '#ffffff'); ctx.globalAlpha = 1;
+      ctx.globalAlpha = 0.65 + Math.sin(sceneT * 4) * 0.35; textO('TAP or ENTER to play again', CX, 600, 22, '#ffffff'); ctx.globalAlpha = 1;
     },
   },
 };
@@ -1244,7 +1409,12 @@ function tick() {
   ALPHA = acc / STEP;
   drawFrame();
 }
-function drawFrame() { ctx.setTransform(VIEW.r, 0, 0, VIEW.r, 0, 0); clear('#120c20'); scenes[scene].draw(); }
+function drawFrame() {
+  renderWorld(state.t);
+  ctx.setTransform(VIEW.r, 0, 0, VIEW.r, 0, 0); ctx.clearRect(0, 0, W, H);
+  if (!renderer) { clear('#2a1c3e'); text('This device cannot show 3D (WebGL is off)', CX, H / 2, 18, '#ffffff', 'center', 'bold'); }
+  scenes[scene].draw();
+}
 function frame() { tick(); requestAnimationFrame(frame); }
 function timer() { if (document.visibilityState === 'visible' && clock.now() - last > 0.1) tick(); }
 
@@ -1262,8 +1432,8 @@ window.game = {
 };
 
 addEventListener('resize', fit); fit();
-reset();
 scene = params.get('scene') || 'title';
+if (scene === 'figures') stage('figures'); else if (scene === 'title') stage('title'); else reset();
 last = clock.now();
 if (params.get('manual') === '1') drawFrame();
 else { requestAnimationFrame(frame); setInterval(timer, 50); }

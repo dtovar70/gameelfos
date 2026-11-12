@@ -18,7 +18,7 @@ window.CONFIG = {
   arrowSpeed: { value: 165, min: 60, max: 400, step: 5 },      // d per second
   arrowDamage: { value: 1, min: 0.25, max: 10, step: 0.25 },   // damage per arrow
   arrowsPerSecondCap: { value: 160, min: 30, max: 600, step: 10 }, // drawn arrows; extra damage is folded in
-  formationSpacing: { value: 0.05, min: 0.02, max: 0.12, step: 0.005 }, // lx between archers
+  formationSpacing: { value: 0.075, min: 0.03, max: 0.15, step: 0.005 }, // lx between archers
 
   // ---- The run ----
   trollAt: { value: 45, min: 10, max: 120, step: 1 },          // seconds: the Cave Troll walks in

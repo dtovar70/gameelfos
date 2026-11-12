@@ -25,6 +25,9 @@ Quiero que sea muy llamativo y adictivo. Más adelante irá a Play Store.
 6. Controls: tu eliges
 After the questions: vamos a empezar hacerlo y despues vamos mejorando y despues vamos agregando
 niveles, esos nuevos niveles seran con mas tiempo mas enemigos y mas elementos que vayamos agregando
+After play: okey me gusta bastante la idea pero ahora quiero que le agreguemos graficos que se vea mejor mas real como haemos esto ? pero la tematica si esta bastante excelente
+After play: Pasar a 3D (chosen over AI 2D images and improving the drawn art)
+After play: la IA me hizo esas imagenes en 3 de de modelos de orgos y elfos gratuitos si te sirve como base avisame (two AI concept images: a gold-and-green elf knight with silver braided hair, a grey-green orc in spiked steel plate with an axe and a wooden shield)
 
 **Pitch:** A golden elf archer squad holds a stone bridge: slide between rune banners that grow your army, cages that free heroes, and an endless orc tide that must never reach you.
 
@@ -40,8 +43,8 @@ niveles, esos nuevos niveles seran con mas tiempo mas enemigos y mas elementos q
 
 ## Look and references
 - Look *(provisional)*: bright, glossy mobile-ad fantasy. Mood: epic and sunny, a golden army against a green tide. Shapes: elves slim and tall with pointed helms and long bows; orcs squat, hunched and wide with tusks and jagged blades; trolls huge and lumpy; ogre boxy, plated in iron. Palette: gold and white for the player (brightest), sickly green and dark brown for orcs, warm sandstone bridge, deep teal river and misty violet cliffs behind (held darker and narrower), rune blue (+) and blood red (−), ember orange for fire. Shadows cool violet, light warm gold. Detail goes on the squad, the boss and the number pops, and is kept out of the background. Rules: drawn canvas shapes with a dark soft outline, two-tone cel shading plus glow. Signature: every arrow leaves a thin golden light-trail, and the squad's growth flashes as a rising ring of gold motes.
-- References: hybrid-casual "crowd count" mobile ads (the + / − gates, the swelling crowd); Vampire Survivors (auto-fire, horde pressure, power you can see).
-- View: 2.5D (2D layers with depth) · Camera: fixed, tilted top-down looking up the bridge; things come from the far end and grow as they near. Portrait 9:16, letterboxed on desktop.
+- References: the person's two AI concept images (elf: ornate gold plate over an emerald tabard, silver braided hair; orc: grey-green skin, spiked steel pauldrons and breastplate, fur trim, wooden shield) for the palette and armour; hybrid-casual "crowd count" mobile ads (the + / − gates, the swelling crowd); Vampire Survivors (auto-fire, horde pressure, power you can see).
+- View: 3D (three.js, real light, soft shadows, fog, metallic gold reflecting the dawn sky; figures modelled in code from 3D parts, ready to swap for real models later) · Camera: fixed, tilted top-down looking up the bridge; things come from the far end and grow as they near. Portrait 9:16, letterboxed on desktop. HUD, numbers and sparks on a 2D layer over the 3D.
 - Every figure drawn: no emoji, no plain circles.
 
 ## First minute
@@ -76,7 +79,7 @@ Calm growth for ~20 s; the first real pressure at 30–40 s, a thick wave plus t
 - levels with more time, enemies and elements · later
 
 ## Keep
--
+- la tematica si esta bastante excelente; me gusta bastante la idea *(you said)*
 
 ## Avoid
 - Tolkien names, places and characters; original fantasy only
