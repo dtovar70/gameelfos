@@ -1,0 +1,26 @@
+L1	pass	evidence/figures.png	gold-and-emerald elves, squat green orcs, lumpy troll, plated ogre, sandstone bridge, teal river, violet cliffs, outlined two-tone figures, golden arrow trails (index.html:995)
+L2	pass	evidence/play.png	+/- rune gates and a growing squad badge; auto-fire against a horde (index.html:657)
+L3	pass	evidence/play.png	fixed tilted view up the bridge, things scale as they near, portrait 540x960 letterboxed
+L4	pass	evidence/figures.png	every unit, enemy, banner, cage and icon drawn in canvas paths with its own outline
+F1	pass	index.html:772	three lanes on the bridge; keys and drag move the squad (774); every archer fires on its own
+F2	pass	index.html:652	banner rows with +1 +2 +3 -1 -3 x2 early, larger later; squad grows and shrinks with pops and motes
+F3	pass	index.html:532	wood-and-iron cages with a counter plaque; rewards fire bow, triple arrows, knight, eagle, freed elves (index.html:690)
+F4	pass	evidence/figures.png	grunt, wolf rider, shield brute, axe thrower each drawn and behaving differently; troll and ogre bosses with HUD health bars
+F5	pass	evidence/play.png	sparks and shards (index.html:591), number pops (603), shake on boss hits (828), gold motes on growth (617)
+F6	pass	index.html:1053	run clock and progress bar, squad badge, score, best kept in localStorage (558); win and lose screens restart on a tap
+F7	pass	config.js:9	every timing, rate, hp, rune and cage value in CONFIG with value/min/max/step
+S1	pass	index.html:708	breaking a banner adds, removes or multiplies archers
+S2	pass	index.html:779	endless horde with rising rate and surges; troll at 45 s, ogre at 80 s (790)
+S3	pass	index.html:690	cages free elves, upgrades, knight and eagle allies
+M1	pass	evidence/play.png	run starts with 3 archers at the near end, firing at once
+M2	pass	index.html:660	first banner row is +2 and -1 in the left lane while the horde trickles in
+M3	pass	index.html:1087	DRAG hint with two drawn chevrons pulses until the player first moves
+M4	pass	index.html:610	new archers drop in from above with a gold ring of motes and a big +N pop
+M5	pass	index.html:674	first cage at 4 s has counter 12 and frees the elf knight; hits spark and shake the cage
+M6	pass	index.html:779	horde rate climbs every second; the centre needs the squad back by about 20 s
+M7	not_assessed	-	whether the hook pays off is a feel, only play can tell
+C1	pass	index.html:786	first surge at 30 s, wolf riders from 28 s
+C2	pass	index.html:790	troll at 45 s, ogre at 80 s (791)
+C3	pass	index.html:898	reaching orcs cost archers by strength; a boss at the line ends the run (903)
+C4	pass	index.html:1163	over screen restarts on a tap, R or Enter
+C5	not_assessed	-	later levels are out of scope for this slice (grow it)

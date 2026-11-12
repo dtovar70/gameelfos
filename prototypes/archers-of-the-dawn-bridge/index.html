@@ -1,0 +1,1272 @@
+<!doctype html>
+<!-- PROTOTYPE - NOT FOR PRODUCTION -->
+<!-- Question: is the grow-or-defend choice between three lanes tense and fun for a 90-second run? -->
+<!-- Date: 2026-11-12 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#1a1230">
+<title>Archers of the Dawn Bridge</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #120c20; overflow: hidden; touch-action: none;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  body { font-variant-numeric: tabular-nums; }
+  canvas { display: block; margin: 0 auto; touch-action: none; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<script src="config.js"></script>
+<script>
+'use strict';
+// Archers of the Dawn Bridge: a portrait crowd shooter. One squad of elf archers on a stone
+// bridge; three lanes: rune banners (left) change the squad's size, the orc horde (centre)
+// must never reach the line, cages (right) free allies and upgrades.
+
+// ---- Built to be checked ----------------------------------------------------------------
+const params = new URLSearchParams(location.search);
+const tune = new Proxy({}, { get: (_, k) => CONFIG[k].value }); // live: tune.speed is CONFIG.speed.value
+const STEP = 1 / 60;            // simulation step in seconds; motion is per second, never per frame
+const W = 540, H = 960;         // logical size: portrait 9:16, letterboxed on wide screens
+const PIXEL = false;
+const FONT = 'Georgia, "Palatino Linotype", "Book Antiqua", serif';
+const TITLE = 'Archers of the Dawn Bridge';
+const CONTROLS = ['Drag, or Left / Right arrows: move the squad', 'Arrows fire on their own',
+  'P: pause   M: mute'];
+const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 }; // a check may inject one
+const CHEAP = params.get('render') === 'cheap';
+let seed;
+function rng() { // mulberry32; every gameplay random call reads this, never Math.random
+  seed = (seed + 0x6D2B79F5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+let fxSeed = 99; // effects only (sparks, motes): kept apart so effects never shift gameplay rolls
+function fxr() {
+  fxSeed = (fxSeed + 0x6D2B79F5) | 0;
+  let t = Math.imul(fxSeed ^ (fxSeed >>> 15), fxSeed | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const events = [];
+
+// ---- Screen ---------------------------------------------------------------------------
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+let VIEW = { s: 1, r: 1, left: 0, top: 0 };
+const bg = document.createElement('canvas');
+function fit() {
+  const k = Math.min(innerWidth / W, innerHeight / H);
+  const s = k;
+  const r = Math.min(s * (devicePixelRatio || 1), 3);
+  canvas.width = Math.round(W * r); canvas.height = Math.round(H * r);
+  canvas.style.width = Math.round(W * s) + 'px'; canvas.style.height = Math.round(H * s) + 'px';
+  canvas.style.marginTop = Math.max(0, Math.floor((innerHeight - H * s) / 2)) + 'px';
+  ctx.setTransform(r, 0, 0, r, 0, 0); ctx.imageSmoothingEnabled = true;
+  VIEW = { s, r };
+  bg.width = canvas.width; bg.height = canvas.height;
+  const b = bg.getContext('2d'); b.setTransform(r, 0, 0, r, 0, 0); drawBackground(b);
+}
+function clear(c) { ctx.fillStyle = c; ctx.fillRect(0, 0, W, H); }
+function text(s, x, y, size, c, align = 'center', weight = '') {
+  ctx.fillStyle = c; ctx.font = `${weight} ${size}px ${FONT}`; ctx.textAlign = align;
+  ctx.textBaseline = 'middle'; ctx.fillText(s, x, y);
+}
+function textO(s, x, y, size, c, outline = '#1a0f1e', align = 'center', weight = 'bold') {
+  ctx.font = `${weight} ${size}px ${FONT}`; ctx.textAlign = align; ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(2, size * 0.16); ctx.strokeStyle = outline;
+  ctx.strokeText(s, x, y); ctx.fillStyle = c; ctx.fillText(s, x, y);
+}
+
+// ---- Input: keys by position (event.code), OS key repeat ignored ------------------------
+const down = new Set(), hit = new Set();
+const pressed = code => hit.has(code);
+addEventListener('keydown', e => {
+  startAudio();
+  if (!e.repeat) { down.add(e.code); hit.add(e.code); }
+  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+});
+addEventListener('keyup', e => down.delete(e.code));
+addEventListener('blur', () => down.clear());
+// Touch and mouse: drag anywhere moves the squad; a tap acts on menus and buttons.
+const drag = { on: false, id: null, lastX: 0, dx: 0 };
+let tap = null; // {x, y} in logical px, consumed by the step
+function toLogical(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H };
+}
+canvas.addEventListener('pointerdown', e => {
+  startAudio(); e.preventDefault();
+  const p = toLogical(e);
+  tap = p; drag.on = true; drag.id = e.pointerId; drag.lastX = p.x;
+  try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* older browsers */ }
+});
+canvas.addEventListener('pointermove', e => {
+  if (!drag.on || e.pointerId !== drag.id) return;
+  const p = toLogical(e); drag.dx += p.x - drag.lastX; drag.lastX = p.x;
+});
+const endDrag = e => { if (e.pointerId === drag.id) drag.on = false; };
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+
+// ---- Audio: started on first input, mute on M --------------------------------------------
+let audio = null, muted = false;
+function startAudio() {
+  if (!audio) {
+    try {
+      const ac = window.GAME_AUDIO || new (window.AudioContext || window.webkitAudioContext)();
+      const out = ac.createGain(); out.gain.value = muted ? 0 : tune.volume;
+      out.connect(ac.destination); audio = { ac, out };
+    } catch (_) { return; }
+  }
+  if (audio.ac.state === 'suspended') audio.ac.resume();
+}
+function setMuted(m) { muted = m; if (audio) audio.out.gain.value = m ? 0 : tune.volume; }
+addEventListener('tune', () => setMuted(muted));
+function tone(freq, dur, type = 'square', vol = 0.3, slide = 0) {
+  if (!audio || muted) return;
+  const t = audio.ac.currentTime, o = audio.ac.createOscillator(), g = audio.ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq * slide), t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g).connect(audio.out); o.start(t); o.stop(t + dur);
+}
+const sndGate = {};
+function sfx(name) { // rate-limited so a big army sounds like a volley, not a buzz
+  const now = audio ? audio.ac.currentTime : 0;
+  if (sndGate[name] && now - sndGate[name] < ({ bow: 0.07, hit: 0.05, kill: 0.06 }[name] || 0)) return;
+  sndGate[name] = now;
+  switch (name) {
+    case 'bow': tone(900 + fxr() * 500, 0.06, 'triangle', 0.05, 0.6); break;
+    case 'hit': tone(220 + fxr() * 80, 0.05, 'square', 0.04, 0.5); break;
+    case 'kill': tone(160, 0.09, 'sawtooth', 0.06, 0.4); break;
+    case 'good': [660, 880, 1320].forEach((f, i) => setTimeout(() => tone(f, 0.12, 'triangle', 0.14), i * 55)); break;
+    case 'bad': tone(300, 0.35, 'sawtooth', 0.14, 0.35); break;
+    case 'cage': [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.16, 'square', 0.1), i * 70)); break;
+    case 'loss': tone(120, 0.18, 'square', 0.12, 0.5); break;
+    case 'roar': tone(70, 0.9, 'sawtooth', 0.22, 0.6); tone(55, 0.9, 'square', 0.12, 0.7); break;
+    case 'boss': tone(90, 0.12, 'square', 0.07, 0.6); break;
+    case 'bossdie': [392, 330, 262, 196, 131].forEach((f, i) => setTimeout(() => tone(f, 0.25, 'sawtooth', 0.14), i * 80)); break;
+    case 'win': [523, 659, 784, 1047, 1319].forEach((f, i) => setTimeout(() => tone(f, 0.3, 'triangle', 0.16), i * 120)); break;
+    case 'lose': [392, 349, 311, 262].forEach((f, i) => setTimeout(() => tone(f, 0.35, 'sawtooth', 0.14), i * 160)); break;
+    case 'axe': tone(500, 0.1, 'triangle', 0.05, 1.8); break;
+    case 'eagle': tone(1800, 0.25, 'sine', 0.08, 0.5); break;
+  }
+}
+
+// ---- The bridge in perspective ---------------------------------------------------------
+// lx: -1 (left edge) .. +1 (right edge). d: depth, 0 = the squad's line, far = up the screen.
+const CX = W / 2, HY = -60, NY = 800, FOC = 50, BW = 238;
+function sAt(d) { return FOC / (FOC + d); }
+function px(lx, d) { return CX + lx * BW * sAt(d); }
+function py(d) { return HY + (NY - HY) * sAt(d); }
+const LANE = { left: -2 / 3, centre: 0, right: 2 / 3 };
+const OL = '#1c1022'; // the soft dark outline on every figure
+
+function drawBackground(b) {
+  // Dawn sky
+  let g = b.createLinearGradient(0, 0, 0, 240);
+  g.addColorStop(0, '#2a1c4e'); g.addColorStop(0.35, '#6e3a6c'); g.addColorStop(0.7, '#d77c5c');
+  g.addColorStop(1, '#f5c56c');
+  b.fillStyle = g; b.fillRect(0, 0, W, H);
+  // Sun behind the enemy keep
+  g = b.createRadialGradient(CX, 150, 5, CX, 150, 220);
+  g.addColorStop(0, 'rgba(255,236,170,0.95)'); g.addColorStop(0.25, 'rgba(255,190,110,0.45)');
+  g.addColorStop(1, 'rgba(255,150,90,0)');
+  b.fillStyle = g; b.fillRect(0, 0, W, 400);
+  // Cliffs, three violet layers held in a narrow value range
+  const cliff = (col, pts) => { b.fillStyle = col; b.beginPath(); b.moveTo(pts[0][0], pts[0][1]);
+    for (const p of pts) b.lineTo(p[0], p[1]); b.closePath(); b.fill(); };
+  cliff('#5b4378', [[0, 120], [40, 96], [80, 128], [120, 104], [175, 150], [200, 175], [0, 260]]);
+  cliff('#5b4378', [[W, 118], [W - 50, 92], [W - 95, 126], [W - 130, 108], [W - 180, 155], [W - 205, 178], [W, 260]]);
+  cliff('#473463', [[0, 170], [30, 150], [70, 175], [110, 168], [150, 200], [170, 240], [120, 420], [0, 520]]);
+  cliff('#473463', [[W, 165], [W - 35, 148], [W - 75, 172], [W - 115, 165], [W - 152, 205], [W - 172, 245], [W - 120, 420], [W, 520]]);
+  // Far waterfalls
+  b.fillStyle = 'rgba(200,230,255,0.25)';
+  b.fillRect(52, 175, 7, 220); b.fillRect(W - 66, 172, 6, 230);
+  // River below
+  g = b.createLinearGradient(0, 170, 0, H);
+  g.addColorStop(0, '#2c6c74'); g.addColorStop(1, '#0e2f3a');
+  b.fillStyle = g;
+  b.beginPath(); b.moveTo(0, 520); b.lineTo(120, 420); b.lineTo(170, 240); b.lineTo(200, 190);
+  b.lineTo(W - 200, 190); b.lineTo(W - 172, 245); b.lineTo(W - 120, 420); b.lineTo(W, 520);
+  b.lineTo(W, H); b.lineTo(0, H); b.closePath(); b.fill();
+  b.strokeStyle = 'rgba(180,240,240,0.18)'; b.lineWidth = 2;
+  for (let i = 0; i < 26; i++) {
+    const y = 260 + i * 27, x = (i * 97) % W;
+    b.beginPath(); b.moveTo(x, y); b.lineTo(x + 30 + (i % 3) * 12, y); b.stroke();
+  }
+  // The enemy keep at the end of the bridge: dark towers, ember windows
+  b.fillStyle = '#2a1a2e';
+  b.beginPath();
+  b.moveTo(CX - 70, 168); b.lineTo(CX - 70, 112); b.lineTo(CX - 60, 100); b.lineTo(CX - 50, 112);
+  b.lineTo(CX - 50, 124); b.lineTo(CX - 26, 124); b.lineTo(CX - 26, 88); b.lineTo(CX - 14, 70);
+  b.lineTo(CX - 2, 88); b.lineTo(CX - 2, 104); b.lineTo(CX + 2, 104); b.lineTo(CX + 2, 88);
+  b.lineTo(CX + 14, 70); b.lineTo(CX + 26, 88); b.lineTo(CX + 26, 124); b.lineTo(CX + 50, 124);
+  b.lineTo(CX + 50, 112); b.lineTo(CX + 60, 100); b.lineTo(CX + 70, 112); b.lineTo(CX + 70, 168);
+  b.closePath(); b.fill();
+  b.fillStyle = '#ff6a2a';
+  [[-60, 120], [60, 120], [-14, 96], [14, 96], [-38, 140], [38, 140]].forEach(([x, y]) => b.fillRect(CX + x - 2, y, 4, 7));
+  b.fillStyle = '#120a14';
+  b.beginPath(); b.moveTo(CX - 16, 168); b.lineTo(CX - 16, 148); b.quadraticCurveTo(CX, 134, CX + 16, 148);
+  b.lineTo(CX + 16, 168); b.closePath(); b.fill();
+  // Bridge deck
+  const far = 150, near = -14;
+  g = b.createLinearGradient(0, py(far), 0, H);
+  g.addColorStop(0, '#9b7f74'); g.addColorStop(0.35, '#c9a57a'); g.addColorStop(1, '#e2bf8a');
+  b.fillStyle = g;
+  b.beginPath(); b.moveTo(px(-1, near), py(near)); b.lineTo(px(-1, far), py(far));
+  b.lineTo(px(1, far), py(far)); b.lineTo(px(1, near), py(near)); b.closePath(); b.fill();
+  // Lane tints: runes blue, cages amber, the horde's road darker
+  const laneFill = (a, z, col) => { b.fillStyle = col; b.beginPath(); b.moveTo(px(a, near), py(near));
+    b.lineTo(px(a, far), py(far)); b.lineTo(px(z, far), py(far)); b.lineTo(px(z, near), py(near)); b.closePath(); b.fill(); };
+  laneFill(-1, -1 / 3, 'rgba(70,130,255,0.10)');
+  laneFill(-1 / 3, 1 / 3, 'rgba(70,30,30,0.10)');
+  laneFill(1 / 3, 1, 'rgba(255,170,60,0.10)');
+  // Stone joints
+  b.strokeStyle = 'rgba(110,78,58,0.35)'; b.lineWidth = 1;
+  let row = 0;
+  for (let d = near; d < far; d += 3 + d * 0.06, row++) {
+    b.beginPath(); b.moveTo(px(-1, d), py(d)); b.lineTo(px(1, d), py(d)); b.stroke();
+    const d2 = d + 3 + d * 0.06;
+    for (let lx = -1 + (row % 2 ? 0.125 : 0); lx < 1; lx += 0.25) {
+      b.beginPath(); b.moveTo(px(lx, d), py(d)); b.lineTo(px(lx, d2), py(d2)); b.stroke();
+    }
+  }
+  // Lane dividers: rune-gold inlay
+  b.strokeStyle = 'rgba(255,220,130,0.55)'; b.lineWidth = 2;
+  for (const lx of [-1 / 3, 1 / 3]) {
+    for (let d = near; d < far; d += 6) {
+      b.beginPath(); b.moveTo(px(lx, d), py(d)); b.lineTo(px(lx, d + 3), py(d + 3)); b.stroke();
+    }
+  }
+  // Parapets with lanterns
+  for (const side of [-1, 1]) {
+    const e = side * 1.0, e2 = side * 1.1;
+    b.fillStyle = '#b38c63';
+    b.beginPath(); b.moveTo(px(e, near), py(near));
+    for (let d = near; d <= far; d += 2) b.lineTo(px(e, d), py(d) - 16 * sAt(d));
+    b.lineTo(px(e, far), py(far)); b.closePath(); b.fill();
+    b.fillStyle = '#8a6748';
+    b.beginPath(); b.moveTo(px(e, near), py(near) - 16 * sAt(near));
+    for (let d = near; d <= far; d += 2) b.lineTo(px(e, d), py(d) - 16 * sAt(d));
+    for (let d = far; d >= near; d -= 2) b.lineTo(px(e2, d), py(d) - 16 * sAt(d));
+    b.closePath(); b.fill();
+    for (let d = 2; d < far; d += 12) {
+      const s = sAt(d), x = px(side * 1.03, d), y = py(d) - 16 * s;
+      const lg = b.createRadialGradient(x, y - 14 * s, 1, x, y - 14 * s, 26 * s);
+      lg.addColorStop(0, 'rgba(255,220,120,0.7)'); lg.addColorStop(1, 'rgba(255,200,100,0)');
+      b.fillStyle = lg; b.fillRect(x - 30 * s, y - 44 * s, 60 * s, 60 * s);
+      b.fillStyle = '#5a3f2c'; b.fillRect(x - 2 * s, y - 14 * s, 4 * s, 14 * s);
+      b.fillStyle = '#ffe28a'; b.fillRect(x - 3.5 * s, y - 20 * s, 7 * s, 7 * s);
+    }
+  }
+  // Mist where the horde comes from
+  g = b.createLinearGradient(0, 150, 0, 290);
+  g.addColorStop(0, 'rgba(210,180,220,0.0)'); g.addColorStop(0.4, 'rgba(210,180,220,0.45)');
+  g.addColorStop(1, 'rgba(210,180,220,0)');
+  b.fillStyle = g; b.fillRect(0, 150, W, 140);
+  // Squad's line: a golden rune ward across the bridge
+  b.strokeStyle = 'rgba(255,215,110,0.6)'; b.lineWidth = 3; b.setLineDash([10, 8]);
+  b.beginPath(); b.moveTo(px(-1, 0.5), py(0.5)); b.lineTo(px(1, 0.5), py(0.5)); b.stroke();
+  b.setLineDash([]);
+}
+
+// ---- Figures: each drawn in code, feet at (0,0), facing as they stand on the bridge -------
+function begin(x, y, k) { ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.lineWidth = 1.6; ctx.strokeStyle = OL; }
+function fs(fill) { ctx.fillStyle = fill; ctx.fill(); ctx.stroke(); }
+function poly(pts) { ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]); ctx.closePath(); }
+function shadow(rx) { ctx.fillStyle = 'rgba(30,15,45,0.35)'; ctx.beginPath(); ctx.ellipse(0, 0, rx, rx * 0.32, 0, 0, Math.PI * 2); ctx.fill(); }
+function flashOver(on) { if (on) { ctx.globalCompositeOperation = 'source-atop'; } }
+
+// Elf archer, seen from behind, bow raised up the bridge.
+function drawArcher(x, y, k, t, fire, bob) {
+  begin(x, y + (bob || 0), k);
+  shadow(8);
+  poly([-5, -12, -1, -12, -1, 0, -6, 0]); fs('#4a3226');
+  poly([1, -12, 5, -12, 6, 0, 1, 0]); fs('#4a3226');
+  // emerald cloak with a gold hem
+  poly([-8, -27, 8, -27, 10, -7, 0, -9, -10, -7]); fs('#1f7a62');
+  poly([0, -27, 8, -27, 10, -7, 0, -9]); ctx.fillStyle = '#165a49'; ctx.fill();
+  ctx.strokeStyle = '#ffd55a'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-10, -7); ctx.lineTo(0, -9); ctx.lineTo(10, -7); ctx.stroke();
+  ctx.strokeStyle = OL; ctx.lineWidth = 1.6;
+  // gold pauldrons
+  poly([-10, -27, -5, -30, -3, -25, -9, -22]); fs('#f2c23a');
+  poly([10, -27, 5, -30, 3, -25, 9, -22]); fs('#d39b1f');
+  // pale hair, pointed gold helm
+  poly([-3, -30, 3, -30, 4, -19, 0, -16, -4, -19]); fs('#f4ead2');
+  poly([-5, -30, -3, -37, 0, -43, 3, -37, 5, -30, 0, -28]); fs('#f7cf47');
+  poly([0, -43, 3, -37, 5, -30, 0, -28]); ctx.fillStyle = '#d6a128'; ctx.fill();
+  // longbow held high, string drawn
+  const pull = Math.sin(t * 9) * 1.2;
+  ctx.lineWidth = 2.4; ctx.strokeStyle = fire ? '#ff7a1c' : '#6e3f1e';
+  ctx.beginPath(); ctx.moveTo(-9, -52); ctx.quadraticCurveTo(-17, -36, -9, -18); ctx.stroke();
+  ctx.lineWidth = 0.8; ctx.strokeStyle = '#fff6d8';
+  ctx.beginPath(); ctx.moveTo(-9, -52); ctx.lineTo(-6 + pull, -35); ctx.lineTo(-9, -18); ctx.stroke();
+  ctx.fillStyle = '#ffd55a'; ctx.fillRect(-10.5, -54, 3, 3); ctx.fillRect(-10.5, -19, 3, 3);
+  if (fire) { ctx.fillStyle = 'rgba(255,140,40,0.85)'; poly([-12, -52, -9, -60, -6, -52]); ctx.fill(); }
+  ctx.restore();
+}
+// Elf knight, from behind: full gold plate, kite shield, sword raised, white plume.
+function drawKnight(x, y, k, t) {
+  begin(x, y, k);
+  shadow(12);
+  poly([-7, -16, -2, -16, -2, 0, -8, 0]); fs('#c9952a');
+  poly([2, -16, 7, -16, 8, 0, 2, 0]); fs('#b38323');
+  poly([-11, -36, 11, -36, 9, -14, -9, -14]); fs('#f2c23a');
+  poly([0, -36, 11, -36, 9, -14, 0, -14]); ctx.fillStyle = '#d09a22'; ctx.fill();
+  poly([-6, -36, 6, -36, 5, -46, 0, -50, -5, -46]); fs('#f7cf47');
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, -50); ctx.quadraticCurveTo(8 + Math.sin(t * 6) * 2, -58, 12, -46); ctx.stroke();
+  ctx.strokeStyle = OL; ctx.lineWidth = 1.6;
+  // kite shield on the left arm, emerald with a gold star of lines
+  poly([-24, -40, -10, -40, -10, -22, -17, -10, -24, -22]); fs('#1f7a62');
+  ctx.strokeStyle = '#ffd55a'; ctx.lineWidth = 1.4; ctx.beginPath();
+  ctx.moveTo(-17, -36); ctx.lineTo(-17, -16); ctx.moveTo(-22, -28); ctx.lineTo(-12, -28); ctx.stroke();
+  // sword raised on the right
+  const sw = Math.sin(t * 10) * 0.25;
+  ctx.save(); ctx.translate(12, -34); ctx.rotate(-0.3 + sw);
+  ctx.strokeStyle = OL; ctx.lineWidth = 1.6;
+  poly([-1.5, 0, 1.5, 0, 1.5, -26, 0, -30, -1.5, -26]); fs('#e8eef5');
+  poly([-5, 0, 5, 0, 5, 2, -5, 2]); fs('#ffd55a');
+  ctx.restore();
+  ctx.restore();
+}
+// Golden eagle seen from below as it flies: broad wings, white head.
+function drawEagle(x, y, k, t) {
+  begin(x, y, k);
+  const f = Math.sin(t * 12) * 6;
+  poly([0, -4, -10, -6 - f * 0.5, -22, -4 - f, -30, 2 - f, -24, 2 - f * 0.6, -26, 6 - f * 0.6, -18, 4, -8, 6]); fs('#8a5a2b');
+  poly([0, -4, 10, -6 - f * 0.5, 22, -4 - f, 30, 2 - f, 24, 2 - f * 0.6, 26, 6 - f * 0.6, 18, 4, 8, 6]); fs('#7a4d24');
+  poly([-4, -6, 4, -6, 5, 8, 0, 14, -5, 8]); fs('#6b4120');
+  poly([-3, -6, 3, -6, 2, -12, 0, -14, -2, -12]); fs('#f8f4e8');
+  poly([-1, -14, 1, -14, 0, -17]); fs('#ffc23a');
+  poly([-3, 12, 3, 12, 4, 18, -4, 18]); fs('#f8f4e8');
+  ctx.restore();
+}
+// Orc grunt, facing the squad: squat, wide, tusks, jagged cleaver.
+function drawGrunt(x, y, k, t, hurt) {
+  begin(x, y, k);
+  shadow(11);
+  const st = Math.sin(t * 10) * 2;
+  poly([-9, -10, -3, -10, -4 + st * 0.3, 0, -11 + st * 0.3, 0]); fs('#3d2a1c');
+  poly([3, -10, 9, -10, 11 - st * 0.3, 0, 4 - st * 0.3, 0]); fs('#3d2a1c');
+  poly([-13, -30, 13, -30, 11, -10, -11, -10]); fs(hurt ? '#ffffff' : '#5f8a2e');
+  poly([3, -30, 13, -30, 11, -10, 3, -10]); ctx.fillStyle = hurt ? '#ffffff' : '#466b1f'; ctx.fill();
+  poly([-11, -18, 11, -18, 11, -14, -11, -14]); fs('#5a3a22');
+  // head sunk between shoulders, iron cap with a spike
+  poly([-7, -30, 7, -30, 6, -38, -6, -38]); fs(hurt ? '#ffffff' : '#6d9a35');
+  poly([-8, -36, 8, -36, 5, -42, 0, -47, -5, -42]); fs('#4b4a52');
+  ctx.fillStyle = '#ff3b2f'; ctx.fillRect(-5, -35, 3, 2); ctx.fillRect(2, -35, 3, 2);
+  poly([-5, -31, -4, -35, -3, -31]); fs('#f6efdc'); poly([3, -31, 4, -35, 5, -31]); fs('#f6efdc');
+  // cleaver arm
+  poly([13, -28, 18, -32, 20, -26, 15, -22]); fs('#5f8a2e');
+  poly([17, -32, 24, -46, 28, -44, 27, -40, 29, -38, 22, -30]); fs('#9aa0a8');
+  ctx.restore();
+}
+// Wolf rider: a grey warg charging head-on, a small orc with a spear on its back.
+function drawWolf(x, y, k, t, hurt) {
+  begin(x, y, k);
+  shadow(14);
+  const g = Math.sin(t * 16) * 2;
+  poly([-12, -6, -8, -6, -9, 0 + g * 0.2, -13, 0]); fs('#4c4a52');
+  poly([8, -6, 12, -6, 13, 0 - g * 0.2, 9, 0]); fs('#4c4a52');
+  poly([-14, -20, 14, -20, 12, -6, -12, -6]); fs(hurt ? '#ffffff' : '#7b7883');
+  // head with ears and snout pointing at us
+  poly([-8, -18, -11, -27, -5, -22, 5, -22, 11, -27, 8, -18, 5, -8, 0, -6, -5, -8]); fs(hurt ? '#ffffff' : '#8d8a95');
+  ctx.fillStyle = '#ffd23a'; ctx.fillRect(-5, -17, 2.5, 2); ctx.fillRect(2.5, -17, 2.5, 2);
+  poly([-3, -9, 3, -9, 0, -5]); fs('#2a2228');
+  // rider
+  poly([-6, -22, 6, -22, 5, -34, -5, -34]); fs(hurt ? '#ffffff' : '#5f8a2e');
+  poly([-4, -34, 4, -34, 3, -40, -3, -40]); fs('#6d9a35');
+  ctx.fillStyle = '#ff3b2f'; ctx.fillRect(-2.5, -38, 2, 1.5); ctx.fillRect(0.5, -38, 2, 1.5);
+  ctx.strokeStyle = '#5a3a22'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-10, -20); ctx.lineTo(9, -50); ctx.stroke();
+  ctx.strokeStyle = OL; ctx.lineWidth = 1.6; poly([8, -48, 12, -56, 11, -47]); fs('#c8ccd2');
+  ctx.restore();
+}
+// Shield brute: a tall slab of a shield with an iron rim and a red fang sign; horned helm above.
+function drawBrute(x, y, k, t, hurt) {
+  begin(x, y, k);
+  shadow(15);
+  poly([-10, -10, -3, -10, -4, 0, -12, 0]); fs('#3d2a1c');
+  poly([3, -10, 10, -10, 12, 0, 4, 0]); fs('#3d2a1c');
+  poly([-15, -40, 15, -40, 13, -10, -13, -10]); fs(hurt ? '#ffffff' : '#4f7a26');
+  poly([-17, -40, -11, -44, -9, -38]); fs('#6d6c75'); poly([17, -40, 11, -44, 9, -38]); fs('#6d6c75');
+  poly([-7, -40, 7, -40, 6, -50, -6, -50]); fs('#5a8a2a');
+  poly([-8, -48, 8, -48, 7, -54, -7, -54]); fs('#3a3940');
+  poly([-8, -52, -14, -60, -6, -54]); fs('#e9e0c8'); poly([8, -52, 14, -60, 6, -54]); fs('#e9e0c8');
+  ctx.fillStyle = '#ff3b2f'; ctx.fillRect(-4, -47, 3, 2); ctx.fillRect(1, -47, 3, 2);
+  // the shield
+  poly([-15, -38, 15, -38, 15, -6, -15, -6]); fs(hurt ? '#ffffff' : '#5a3a22');
+  ctx.strokeStyle = '#8a8f98'; ctx.lineWidth = 2.4; ctx.strokeRect(-13.5, -36.5, 27, 29);
+  ctx.fillStyle = '#b02a20'; poly([-7, -32, 7, -32, 0, -12]); ctx.fill();
+  ctx.fillStyle = '#d6d0c0'; [[-11, -34], [11, -34], [-11, -9], [11, -9]].forEach(([a, b]) => ctx.fillRect(a - 1, b - 1, 2, 2));
+  ctx.restore();
+}
+// Axe thrower: lanky, topknot, an axe held high to throw, a bandolier of spares.
+function drawThrower(x, y, k, t, hurt, wind) {
+  begin(x, y, k);
+  shadow(9);
+  poly([-6, -12, -2, -12, -3, 0, -8, 0]); fs('#3d2a1c');
+  poly([2, -12, 6, -12, 7, 0, 3, 0]); fs('#3d2a1c');
+  poly([-8, -32, 8, -32, 7, -12, -7, -12]); fs(hurt ? '#ffffff' : '#7a9a32');
+  ctx.strokeStyle = '#5a3a22'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-7, -30); ctx.lineTo(7, -14); ctx.stroke();
+  ctx.strokeStyle = OL; ctx.lineWidth = 1.6;
+  poly([-5, -32, 5, -32, 4, -41, -4, -41]); fs(hurt ? '#ffffff' : '#86a83a');
+  poly([-1.5, -41, 1.5, -41, 3, -48, 0, -52, -3, -48]); fs('#2a1c18');
+  ctx.fillStyle = '#ff3b2f'; ctx.fillRect(-3.5, -38, 2.5, 1.8); ctx.fillRect(1, -38, 2.5, 1.8);
+  const a = -0.6 - (wind || 0) * 1.2;
+  ctx.save(); ctx.translate(7, -30); ctx.rotate(a);
+  poly([0, 0, 3, 0, 3, -16, 0, -16]); fs('#7a9a32');
+  ctx.strokeStyle = '#6e3f1e'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(1.5, -14); ctx.lineTo(1.5, -26); ctx.stroke();
+  ctx.strokeStyle = OL; ctx.lineWidth = 1.4; poly([1.5, -26, 9, -29, 9, -20, 1.5, -22]); fs('#b8bec8');
+  ctx.restore();
+  ctx.restore();
+}
+function drawAxe(x, y, k, t) {
+  begin(x, y, k); ctx.rotate(t * 14);
+  ctx.strokeStyle = '#6e3f1e'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(0, 6); ctx.lineTo(0, -6); ctx.stroke();
+  ctx.strokeStyle = OL; ctx.lineWidth = 1.4; poly([0, -6, 8, -9, 8, 0, 0, -2]); fs('#c8ccd2');
+  ctx.restore();
+}
+// Cave troll: huge, lumpy, slate-green, a tree-trunk club dragged behind.
+function drawTroll(x, y, k, t, hurt) {
+  begin(x, y, k);
+  shadow(26);
+  const st = Math.sin(t * 3) * 3;
+  poly([-18, -18, -6, -18, -7, 0 + st * 0.2, -20, 0]); fs('#4f5f5a');
+  poly([6, -18, 18, -18, 20, 0 - st * 0.2, 7, 0]); fs('#4f5f5a');
+  ctx.beginPath(); ctx.moveTo(-24, -20);
+  ctx.bezierCurveTo(-34, -40, -28, -66, -10, -70); ctx.bezierCurveTo(4, -76, 26, -68, 30, -48);
+  ctx.bezierCurveTo(34, -32, 26, -20, 22, -18); ctx.closePath(); fs(hurt ? '#ffffff' : '#6c827a');
+  ctx.fillStyle = hurt ? '#ffffff' : '#56695f';
+  ctx.beginPath(); ctx.moveTo(8, -72); ctx.bezierCurveTo(26, -68, 34, -44, 22, -18); ctx.lineTo(8, -20); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#4f7a3a'; ctx.beginPath(); ctx.ellipse(-12, -58, 8, 4, -0.3, 0, Math.PI * 2); ctx.fill();
+  // tiny head, underbite teeth
+  poly([-7, -70, 7, -70, 6, -80, -6, -80]); fs(hurt ? '#ffffff' : '#7a9088');
+  ctx.fillStyle = '#ffcf3a'; ctx.fillRect(-4.5, -77, 3, 2); ctx.fillRect(1.5, -77, 3, 2);
+  poly([-4, -71, -3, -74, -2, -71]); fs('#f2ead2'); poly([2, -71, 3, -74, 4, -71]); fs('#f2ead2');
+  // arms and the club
+  poly([-26, -56, -34, -40, -36, -22, -28, -24, -24, -44]); fs('#6c827a');
+  poly([26, -56, 36, -40, 38, -24, 30, -26, 24, -44]); fs('#6c827a');
+  ctx.save(); ctx.translate(34, -24); ctx.rotate(0.5 + Math.sin(t * 2) * 0.1);
+  poly([-4, 0, 4, 0, 9, 34, -7, 36]); fs('#6b4528');
+  ctx.fillStyle = '#4a2f1b'; ctx.fillRect(-3, 12, 8, 2); ctx.fillRect(-4, 22, 9, 2);
+  ctx.restore();
+  ctx.restore();
+}
+// Iron ogre: boxy, riveted iron plates, horned helm, a great hammer.
+function drawOgre(x, y, k, t, hurt) {
+  begin(x, y, k);
+  shadow(30);
+  const st = Math.sin(t * 2.5) * 3;
+  poly([-20, -22, -6, -22, -8, 0 + st * 0.2, -22, 0]); fs('#5a5c66');
+  poly([6, -22, 20, -22, 22, 0 - st * 0.2, 8, 0]); fs('#5a5c66');
+  poly([-30, -72, 30, -72, 26, -22, -26, -22]); fs(hurt ? '#ffffff' : '#a5633a');
+  // iron plates
+  const plate = (x0, y0, w, h, c) => { poly([x0, y0, x0 + w, y0, x0 + w, y0 + h, x0, y0 + h]); fs(hurt ? '#ffffff' : c);
+    ctx.fillStyle = '#e3e6ea'; ctx.fillRect(x0 + 1.5, y0 + 1.5, 2, 2); ctx.fillRect(x0 + w - 3.5, y0 + 1.5, 2, 2); };
+  plate(-24, -66, 22, 20, '#7e828c'); plate(2, -66, 22, 20, '#6a6e78'); plate(-20, -44, 40, 16, '#747882');
+  poly([-36, -74, -22, -80, -18, -66, -32, -60]); fs('#8a8e98'); poly([36, -74, 22, -80, 18, -66, 32, -60]); fs('#6a6e78');
+  poly([-10, -72, 10, -72, 9, -84, -9, -84]); fs(hurt ? '#ffffff' : '#b06e44');
+  poly([-11, -82, 11, -82, 9, -90, -9, -90]); fs('#5a5e68');
+  poly([-10, -88, -20, -100, -16, -86]); fs('#efe6cc'); poly([10, -88, 20, -100, 16, -86]); fs('#efe6cc');
+  ctx.fillStyle = '#ff3b2f'; ctx.fillRect(-6, -81, 4, 2.5); ctx.fillRect(2, -81, 4, 2.5);
+  // hammer
+  ctx.save(); ctx.translate(-34, -58); ctx.rotate(-0.25 + Math.sin(t * 2) * 0.12);
+  ctx.strokeStyle = '#4a2f1b'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, 30); ctx.lineTo(0, -16); ctx.stroke();
+  ctx.strokeStyle = OL; ctx.lineWidth = 1.6; poly([-12, -16, 12, -16, 12, -32, -12, -32]); fs('#5a5e68');
+  ctx.fillStyle = '#9a9ea8'; ctx.fillRect(-12, -26, 24, 3);
+  ctx.restore();
+  ctx.restore();
+}
+// Rune banner: pole, crossbar, cloth with a V-cut, a glowing rune and the value.
+function drawBanner(x, y, k, val, good, crack, t) {
+  begin(x, y, k);
+  shadow(14);
+  const cloth = good ? '#2f6fe0' : '#c0282a', dark = good ? '#1e4fa8' : '#8a1a1e';
+  ctx.strokeStyle = OL; ctx.lineWidth = 1.6;
+  poly([-2, 0, 2, 0, 2, -78, -2, -78]); fs('#6e4a2a');
+  poly([-24, -76, 24, -76, 24, -72, -24, -72]); fs('#ffd55a');
+  const wv = Math.sin(t * 4 + x) * 1.5;
+  poly([-22, -72, 22, -72, 22 + wv, -22, 0, -30, -22 + wv, -22]); fs(cloth);
+  poly([0, -72, 22, -72, 22 + wv, -22, 0, -30]); ctx.fillStyle = dark; ctx.fill();
+  ctx.strokeStyle = good ? '#9fd4ff' : '#ffb0a0'; ctx.lineWidth = 1.4; ctx.globalAlpha = 0.7;
+  ctx.beginPath(); ctx.moveTo(-10, -66); ctx.lineTo(0, -60); ctx.lineTo(10, -66); ctx.moveTo(0, -60); ctx.lineTo(0, -36);
+  ctx.moveTo(-8, -44); ctx.lineTo(8, -44); ctx.stroke(); ctx.globalAlpha = 1;
+  if (crack > 0) {
+    ctx.strokeStyle = 'rgba(20,10,20,0.75)'; ctx.lineWidth = 1.2; ctx.beginPath();
+    ctx.moveTo(-14, -70); ctx.lineTo(-6, -56); ctx.lineTo(-12, -44);
+    if (crack > 0.5) { ctx.moveTo(12, -70); ctx.lineTo(4, -52); ctx.lineTo(14, -36); }
+    ctx.stroke();
+  }
+  ctx.restore();
+  textO(val, x, y - 50 * k, Math.max(16, 24 * k), '#ffffff', OL);
+}
+// Reward icons for cages, drawn: fire bow, triple arrows, knight's shield, eagle wing, freed elves.
+function drawRewardIcon(x, y, k, kind, t) {
+  begin(x, y, k);
+  ctx.fillStyle = '#2a1a2e'; ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#ffd55a'; ctx.lineWidth = 2; ctx.stroke(); ctx.strokeStyle = OL; ctx.lineWidth = 1.2;
+  if (kind === 'fire') {
+    ctx.strokeStyle = '#ff8a2a'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(-3, -9); ctx.quadraticCurveTo(-9, 0, -3, 9); ctx.stroke();
+    ctx.fillStyle = '#ffcf3a'; poly([2, 6, 6, -2, 3, -1, 5, -9, 0, 0, 3, -1]); ctx.fill();
+  } else if (kind === 'triple') {
+    ctx.strokeStyle = '#ffe9a8'; ctx.lineWidth = 1.6;
+    for (const a of [-0.45, 0, 0.45]) { ctx.save(); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(0, 8); ctx.lineTo(0, -8); ctx.stroke();
+      ctx.fillStyle = '#ffe9a8'; poly([-2.5, -6, 0, -10, 2.5, -6]); ctx.fill(); ctx.restore(); }
+  } else if (kind === 'knight') {
+    poly([-7, -8, 7, -8, 7, 1, 0, 9, -7, 1]); fs('#1f7a62');
+    ctx.strokeStyle = '#ffd55a'; ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(0, 6); ctx.moveTo(-5, -2); ctx.lineTo(5, -2); ctx.stroke();
+  } else if (kind === 'eagle') {
+    poly([0, -2, -6, -5, -11, -2, -7, 1, -10, 3, -4, 3, 0, 6, 4, 3, 10, 3, 7, 1, 11, -2, 6, -5]); fs('#c58a3e');
+    poly([-1.5, -2, 1.5, -2, 0, -6]); fs('#f8f4e8');
+  } else {
+    for (const ox of [-5, 5]) { poly([ox - 3, 8, ox + 3, 8, ox + 2, 0, ox - 2, 0]); fs('#1f7a62');
+      poly([ox - 2.5, 0, ox + 2.5, 0, ox, -8]); fs('#f7cf47'); }
+  }
+  ctx.restore();
+}
+// Wood-and-iron cage with elf prisoners, a padlock and the counter plaque on top.
+function drawCage(x, y, k, count, reward, t, shakeA) {
+  begin(x + (shakeA ? Math.sin(t * 60) * shakeA : 0), y, k);
+  shadow(30);
+  poly([-30, -4, 30, -4, 30, 0, -30, 0]); fs('#5a3a22');
+  // prisoners behind the bars
+  for (const ox of [-14, 0, 14]) {
+    poly([ox - 5, -4, ox + 5, -4, ox + 4, -22, ox - 4, -22]); fs('#2f6a56');
+    poly([ox - 3.5, -22, ox + 3.5, -22, ox + 3, -30, ox - 3, -30]); fs('#e8d2b8');
+    poly([ox - 4, -28, ox + 4, -28, ox + 3, -33, ox - 3, -33]); fs('#f4e2a0');
+  }
+  ctx.strokeStyle = '#7d8590'; ctx.lineWidth = 2;
+  for (let bx = -24; bx <= 24; bx += 8) { ctx.beginPath(); ctx.moveTo(bx, -4); ctx.lineTo(bx, -42); ctx.stroke(); }
+  ctx.strokeStyle = OL; ctx.lineWidth = 1.6;
+  poly([-32, -42, 32, -42, 32, -48, -32, -48]); fs('#7a5232');
+  poly([-32, -48, -27, -48, -27, -2, -32, -2]); fs('#6b4528'); poly([27, -48, 32, -48, 32, -2, 27, -2]); fs('#5a3a22');
+  poly([-4, -22, 4, -22, 4, -14, -4, -14]); fs('#c99a2a');
+  // counter plaque
+  poly([-18, -64, 18, -64, 18, -48, -18, -48]); fs('#3a2418');
+  ctx.restore();
+  textO(String(count), x, y - 56 * k, Math.max(15, 15 * k), '#ffe28a', OL);
+  drawRewardIcon(x, y - 80 * k, k, reward, t);
+}
+
+// ---- Scenes ------------------------------------------------------------------------------
+let scene, state, sceneT = 0;
+let best = 0;
+try { best = Number(localStorage.getItem('adb-best')) || 0; } catch (_) { best = 0; }
+const KIND = {
+  grunt: { hw: 0.055, dep: 1.4, str: 1, pts: 10, k: 0.95 },
+  wolf: { hw: 0.07, dep: 1.6, str: 2, pts: 15, k: 0.95 },
+  brute: { hw: 0.085, dep: 1.6, str: 3, pts: 30, k: 1.0 },
+  thrower: { hw: 0.055, dep: 1.4, str: 1, pts: 20, k: 0.95 },
+};
+function reset() {
+  seed = Number(params.get('seed')) || CONFIG.seed;
+  fxSeed = 99;
+  state = {
+    t: 0, score: 0, gained: '', px: 0, archers: tune.startArchers, peak: tune.startArchers,
+    shown: tune.startArchers, born: [], kills: 0, ents: [], arrows: [], axes: [], allies: [],
+    parts: [], pops: [], fire: 0, triple: 0, fireAcc: 0, hordeAcc: 0,
+    nextRune: 0.6, runeRows: 0, nextCage: tune.cageFirstAt, cages: 0, nextWave: tune.waveFirstAt, waves: 0,
+    trollIn: false, ogreIn: false, shakeT: 0, shakeM: 0, stop: 0, moved: false, badge: 0,
+    end: null, reason: '', banner: null, bossHit: 0, lost: 0,
+  };
+  for (let i = 0; i < 64; i++) state.born[i] = -10;
+}
+function onBest() { if (state.score > best) { best = state.score; try { localStorage.setItem('adb-best', String(best)); } catch (_) { /* private mode */ } } }
+
+// --- formation ---
+function cols(n) { return n <= 3 ? n : n <= 8 ? 4 : n <= 15 ? 5 : n <= 24 ? 6 : n <= 40 ? 7 : 8; }
+function slot(i, n) {
+  const c = Math.max(1, cols(n)), row = Math.floor(i / c), inRow = Math.min(c, n - row * c), ci = i - row * c;
+  const sp = tune.formationSpacing;
+  return { off: (ci - (inRow - 1) / 2) * sp + (row % 2 ? sp * 0.25 : 0), d: -row * 0.95 };
+}
+function drawn() { return Math.min(64, Math.max(0, Math.floor(state.archers))); }
+function squadHalfWidth() { return (Math.max(1, Math.min(cols(drawn()), drawn())) - 1) / 2 * tune.formationSpacing + 0.03; }
+
+// --- effects ---
+function burst(x, y, n, col, spd = 160, life = 0.45, size = 2.5, kind = 'spark') {
+  for (let i = 0; i < n && state.parts.length < 700; i++) {
+    const a = fxr() * Math.PI * 2, v = spd * (0.35 + fxr() * 0.8);
+    state.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - spd * 0.25, life: life * (0.6 + fxr() * 0.6), max: life, col, size, kind, rot: fxr() * 6 });
+  }
+}
+function motes(x, y, n) {
+  for (let i = 0; i < n && state.parts.length < 700; i++) {
+    state.parts.push({ x: x + (fxr() - 0.5) * 60, y: y + (fxr() - 0.5) * 10, vx: (fxr() - 0.5) * 30, vy: -60 - fxr() * 90, life: 0.9, max: 0.9, col: '#ffe48a', size: 2.2, kind: 'mote', rot: 0 });
+  }
+  state.parts.push({ x, y, vx: 0, vy: 0, life: 0.5, max: 0.5, col: '#ffd55a', size: 10, kind: 'ring', rot: 0 });
+}
+function pop(x, y, txt, col, size = 18, life = 0.8) {
+  if (state.pops.length > 90) state.pops.shift();
+  state.pops.push({ x, y, txt, col, size, life, max: life, vy: -55 });
+}
+function shake(m, t = 0.25) { state.shakeM = Math.max(state.shakeM, m * tune.shake); state.shakeT = Math.max(state.shakeT, t); }
+
+// --- squad size changes ---
+function setArchers(n, why) {
+  const before = drawn(), was = state.archers;
+  state.archers = Math.max(0, Math.min(tune.maxArchers, Math.round(n)));
+  state.peak = Math.max(state.peak, state.archers);
+  const now = drawn();
+  for (let i = before; i < now; i++) state.born[i] = state.t;
+  const fy = py(0);
+  if (state.archers > was) { motes(px(state.px, 0), fy - 20, Math.min(40, 8 + (state.archers - was))); state.badge = 1; }
+  if (state.archers < was) {
+    for (let i = now; i < before; i++) {
+      const s = slot(i, Math.max(before, 1));
+      burst(px(state.px + s.off, s.d), py(s.d) - 16, 5, '#ff6a50', 120, 0.4);
+    }
+    state.badge = -1; state.lost += was - state.archers;
+  }
+  if (state.archers <= 0 && !state.end) lose(why || 'Your squad fell');
+}
+
+// --- spawning ---
+function spawnOrc(kind, lx) {
+  const K = KIND[kind], hpMul = 1 + state.t * tune.hpGrowth;
+  const base = { grunt: tune.gruntHp, wolf: tune.wolfHp, brute: tune.bruteHp, thrower: tune.throwerHp }[kind];
+  const spd = { grunt: tune.gruntSpeed, wolf: tune.wolfSpeed, brute: tune.bruteSpeed, thrower: tune.throwerSpeed }[kind];
+  const hp = Math.ceil(base * hpMul);
+  state.ents.push({ type: 'orc', kind, lx, d: tune.spawnD + rng() * 6, hp, max: hp, speed: spd * (0.9 + rng() * 0.2),
+    hw: K.hw, dep: K.dep, str: K.str, flash: 0, ph: rng() * 6, cd: tune.axeEvery * (0.5 + rng()), wind: 0, held: false });
+}
+function hordeSpread() {
+  const a = Math.min(1, state.t / 40);
+  return tune.hordeSpreadStart + (tune.hordeSpreadEnd - tune.hordeSpreadStart) * a;
+}
+function pickKind() {
+  const t = state.t, w = [['grunt', 10]];
+  if (t >= tune.throwerFrom) w.push(['thrower', 1.4]);
+  if (t >= tune.wolfFrom) w.push(['wolf', 3]);
+  if (t >= tune.bruteFrom) w.push(['brute', 1.6]);
+  let sum = 0; for (const [, v] of w) sum += v;
+  let r = rng() * sum; for (const [k, v] of w) { r -= v; if (r <= 0) return k; }
+  return 'grunt';
+}
+function runeValue(good) {
+  const t = state.t;
+  const goods = t < 25 ? ['+1', '+2', '+3', '+2', 'x2'] : t < 55 ? ['+2', '+5', '+5', '+8', 'x2', 'x2'] : ['+5', '+10', '+15', 'x2', 'x2', 'x3'];
+  const bads = t < 25 ? ['-1', '-3', '-1'] : t < 55 ? ['-3', '-5', '-8'] : ['-10', '-15', '-20'];
+  const pool = good ? goods : bads;
+  return pool[Math.floor(rng() * pool.length)];
+}
+function spawnRuneRow() {
+  state.runeRows++;
+  let vals;
+  if (state.runeRows === 1) vals = ['+2', '-1'];               // the first minute's taught choice
+  else if (rng() < tune.runePairChance) { const g = runeValue(true), b = runeValue(false); vals = rng() < 0.5 ? [g, b] : [b, g]; }
+  else vals = [runeValue(rng() < 0.62)];
+  const hpBase = tune.runeHpBase + state.t * tune.runeHpGrowth;
+  vals.forEach((v, i) => {
+    const lx = vals.length === 1 ? LANE.left : LANE.left + (i === 0 ? -0.165 : 0.165);
+    const hw = vals.length === 1 ? 0.24 : 0.14;
+    const hp = Math.ceil(hpBase * (v[0] === 'x' ? tune.runeMultHp : 1) * (0.85 + rng() * 0.3));
+    state.ents.push({ type: 'rune', val: v, good: v[0] !== '-', lx, hw, dep: 1.2, d: tune.spawnD, hp, max: hp, flash: 0 });
+  });
+}
+function spawnCage() {
+  const n = state.cages++;
+  let reward;
+  if (n === 0) reward = 'knight';
+  else if (n === 1) reward = 'elves';
+  else { const pool = ['elves', 'elves', 'fire', 'triple', 'knight', 'eagle', 'fire']; reward = pool[Math.floor(rng() * pool.length)]; }
+  const hp = Math.round(tune.cageHpBase + n * tune.cageHpGrowth + state.t * 0.4);
+  state.ents.push({ type: 'cage', reward, lx: LANE.right, hw: 0.26, dep: 2, d: tune.spawnD, hp, max: hp, flash: 0 });
+}
+function spawnBoss(kind) {
+  const hp = kind === 'troll' ? tune.trollHp : tune.ogreHp;
+  state.ents.push({ type: 'boss', kind, lx: 0, hw: kind === 'troll' ? 0.27 : 0.3, dep: 4, d: tune.spawnD, hp, max: hp,
+    speed: kind === 'troll' ? tune.trollSpeed : tune.ogreSpeed, flash: 0 });
+  state.banner = { txt: kind === 'troll' ? 'A CAVE TROLL APPROACHES' : 'THE IRON OGRE COMES', t: 2.2, col: '#ff6a50' };
+  sfx('roar'); shake(6, 0.6);
+  events.push({ boss: kind, t: state.t });
+}
+
+// --- rewards ---
+function freeCage(e) {
+  const x = px(e.lx, e.d), y = py(e.d), k = sAt(e.d);
+  burst(x, y - 30 * k, 26, '#a0703a', 200, 0.6, 3, 'shard');
+  burst(x, y - 30 * k, 14, '#c8ccd2', 220, 0.5, 2, 'shard');
+  sfx('cage'); shake(2.5, 0.2);
+  let label = '';
+  switch (e.reward) {
+    case 'elves': { const n = Math.round(tune.cageElves + state.t * tune.cageElvesGrowth); setArchers(state.archers + n); label = `+${n} ELVES FREED`; pop(x, y - 70 * k, `+${n}`, '#ffe28a', 34, 1.1); break; }
+    case 'fire': state.fire++; label = state.fire > 1 ? `FIRE BOW ${state.fire}` : 'FIRE BOW'; break;
+    case 'triple': state.triple++; label = state.triple > 1 ? 'FIVE ARROWS' : 'TRIPLE ARROWS'; break;
+    case 'knight': state.allies.push({ type: 'knight', hp: tune.knightHp, max: tune.knightHp, lx: 0, d: -2, t: 0 }); label = 'ELF KNIGHT JOINS'; break;
+    case 'eagle': state.allies.push({ type: 'eagle', cd: 0.6, phase: rng() * 6, dive: null, x: CX, y: py(0) - 120 }); label = 'GREAT EAGLE JOINS'; break;
+  }
+  // freed prisoners stream to the squad
+  for (let i = 0; i < 10; i++) state.parts.push({ x: x + (fxr() - 0.5) * 40, y: y - 20 * k, tx: px(state.px, 0), ty: py(0) - 20, vx: 0, vy: 0, life: 0.6 + i * 0.03, max: 0.6 + i * 0.03, col: '#ffe48a', size: 3, kind: 'home', rot: 0 });
+  state.banner = { txt: label, t: 1.6, col: '#ffe28a' };
+  events.push({ cage: e.reward, t: state.t });
+}
+function breakRune(e) {
+  const x = px(e.lx, e.d), y = py(e.d), k = sAt(e.d);
+  const n = Number(e.val.slice(1)), op = e.val[0];
+  const was = state.archers;
+  const next = op === '+' ? was + n : op === '-' ? was - n : was * n;
+  burst(x, y - 50 * k, 24, e.good ? '#7fc0ff' : '#ff5a4a', 230, 0.55, 3, 'shard');
+  pop(x, y - 60 * k, e.val, e.good ? '#9fd4ff' : '#ff6a5a', 40, 1.1);
+  if (e.good) { sfx('good'); } else { sfx('bad'); shake(4, 0.3); }
+  setArchers(next, 'A cursed rune broke your squad');
+  if (state.archers !== was) pop(px(state.px, 0), py(0) - 70, (state.archers > was ? '+' : '') + (state.archers - was), state.archers > was ? '#ffe28a' : '#ff6a5a', 30, 1);
+  events.push({ rune: e.val, t: state.t });
+}
+function killEnt(e) {
+  e.dead = true;
+  const x = px(e.lx, e.d), y = py(e.d), k = sAt(e.d);
+  if (e.type === 'orc') {
+    state.kills++; state.score += KIND[e.kind].pts;
+    burst(x, y - 20 * k, 7, '#8fd04a', 140, 0.4, 2.4, 'blob');
+    burst(x, y - 20 * k, 4, '#fff1b0', 200, 0.25);
+    pop(x, y - 40 * k, `+${KIND[e.kind].pts}`, '#d8ff8a', 13, 0.6);
+    sfx('kill');
+  } else if (e.type === 'rune') breakRune(e);
+  else if (e.type === 'cage') freeCage(e);
+  else if (e.type === 'boss') {
+    const pts = e.kind === 'troll' ? 1000 : 3000;
+    state.score += pts; state.kills++;
+    burst(x, y - 60 * k, 70, '#8fd04a', 320, 0.9, 4, 'blob');
+    burst(x, y - 60 * k, 50, '#ffe28a', 380, 0.8, 3);
+    pop(x, y - 110 * k, `+${pts}`, '#ffe28a', 42, 1.4);
+    shake(10, 0.6); state.stop = tune.hitStop; sfx('bossdie');
+    state.banner = { txt: e.kind === 'troll' ? 'THE TROLL FALLS' : 'THE IRON OGRE FALLS', t: 2, col: '#ffe28a' };
+    if (e.kind === 'ogre') win();
+  }
+}
+
+// --- end of run ---
+function lose(why) {
+  if (state.end) return;
+  state.end = { win: false, t: 1.4 }; state.reason = why;
+  state.gained = `Peak army ${state.peak}  |  ${state.kills} foes slain`;
+  sfx('lose'); shake(8, 0.5); onBest();
+  events.push({ lose: why, t: state.t });
+}
+function win() {
+  if (state.end) return;
+  state.score += state.archers * 10;
+  state.end = { win: true, t: 2.0 }; state.reason = 'The bridge holds';
+  state.gained = `Peak army ${state.peak}  |  ${state.kills} foes slain`;
+  sfx('win'); onBest();
+  events.push({ win: true, t: state.t });
+}
+
+// --- the play step ---
+function updatePlay(dt) {
+  const T = state;
+  if (T.stop > 0) { T.stop -= dt; return; }
+  if (T.end) {
+    T.end.t -= dt; updateFx(dt); T.shown = T.archers;
+    for (const e of T.ents) if (e.flash > 0) e.flash -= dt;
+    if (T.end.t <= 0) { scene = T.end.win ? 'results' : 'over'; sceneT = 0; }
+    return;
+  }
+  T.t += dt;
+  // movement
+  const dir = ((down.has('ArrowRight') || down.has('KeyD')) ? 1 : 0) - ((down.has('ArrowLeft') || down.has('KeyA')) ? 1 : 0);
+  if (dir) { T.px += dir * tune.moveSpeed * dt; T.moved = true; }
+  if (drag.dx) { T.px += drag.dx / BW * tune.dragGain; drag.dx = 0; T.moved = true; }
+  T.px = Math.max(-0.84, Math.min(0.84, T.px));
+
+  // director: horde, waves, runes, cages, bosses
+  const bossUp = T.ents.some(e => e.type === 'boss');
+  const rate = Math.min(tune.hordeMax, tune.hordeBase + tune.hordeGrowth * T.t) * (bossUp ? tune.hordeBossFactor : 1);
+  T.hordeAcc += rate * dt;
+  const spread = hordeSpread();
+  while (T.hordeAcc >= 1) { T.hordeAcc -= 1; spawnOrc(pickKind(), (rng() * 2 - 1) * spread); }
+  if (T.t >= T.nextWave) {
+    const n = tune.waveSize + T.waves * tune.waveGrowth; T.waves++; T.nextWave += tune.waveEvery;
+    for (let i = 0; i < n; i++) { spawnOrc(i % 5 === 4 && T.t > tune.wolfFrom ? 'wolf' : 'grunt', (rng() * 2 - 1) * spread); T.ents[T.ents.length - 1].d += i * 0.9; }
+    T.banner = { txt: 'THE HORDE SURGES', t: 1.4, col: '#ff8a6a' };
+  }
+  if (T.t >= T.nextRune) { spawnRuneRow(); T.nextRune += tune.runeEvery; }
+  if (T.t >= T.nextCage) { spawnCage(); T.nextCage += tune.cageEvery; }
+  if (!T.trollIn && T.t >= tune.trollAt) { T.trollIn = true; spawnBoss('troll'); }
+  if (!T.ogreIn && T.t >= tune.ogreAt) { T.ogreIn = true; spawnBoss('ogre'); }
+
+  // the squad fires
+  const n = T.archers, nd = drawn();
+  if (n > 0) {
+    const per = 1 + 2 * Math.min(2, T.triple);
+    T.fireAcc += n / tune.fireInterval * dt;
+    let shots = Math.floor(T.fireAcc); T.fireAcc -= shots;
+    const cap = Math.max(1, Math.round(tune.arrowsPerSecondCap * dt));
+    const fold = shots > cap ? shots / cap : 1;
+    shots = Math.min(shots, cap);
+    const dmg = (tune.arrowDamage + T.fire * tune.fireBonus) * fold;
+    for (let i = 0; i < shots; i++) {
+      const s = slot(Math.floor(rng() * Math.min(nd, 24)), nd);
+      for (let j = 0; j < per; j++) {
+        const spreadV = per === 1 ? 0 : (j - (per - 1) / 2) * 0.13;
+        T.arrows.push({ lx: T.px + s.off + (rng() - 0.5) * 0.01, d: s.d + 0.5, pd: s.d + 0.5, vlx: spreadV, dmg, fire: T.fire > 0 });
+      }
+    }
+    if (shots) sfx('bow');
+  }
+  // arrows fly and hit the first thing in their path
+  const live = T.ents;
+  for (const a of T.arrows) {
+    a.pd = a.d; a.d += tune.arrowSpeed * dt; a.lx += a.vlx * dt;
+    let best = null;
+    for (const e of live) {
+      if (e.dead || e.hp <= 0) continue;
+      if (Math.abs(a.lx - e.lx) > e.hw) continue;
+      if (a.pd <= e.d + e.dep && a.d >= e.d - e.dep && (!best || e.d < best.d)) best = e;
+    }
+    if (best) {
+      a.dead = true; best.hp -= a.dmg; best.flash = 0.06;
+      const x = px(a.lx, best.d), y = py(best.d) - (best.type === 'boss' ? 50 : 22) * sAt(best.d);
+      if (fxr() < 0.5) burst(x, y, a.fire ? 4 : 3, a.fire ? '#ff9a3a' : '#fff1b0', 150, 0.22, 2);
+      if (best.type === 'boss') {
+        T.bossHit += a.dmg; sfx('boss');
+        if (T.bossHit >= 6) { pop(x + (fxr() - 0.5) * 40, y, String(Math.round(T.bossHit)), '#ffffff', 16, 0.5); T.bossHit = 0; shake(1.2, 0.08); }
+      } else if (best.type === 'cage' || best.type === 'rune') sfx('hit');
+      if (best.hp <= 0) killEnt(best);
+    }
+    if (a.d > tune.spawnD + 12 || a.lx < -1.05 || a.lx > 1.05) a.dead = true;
+  }
+  T.arrows = T.arrows.filter(a => !a.dead);
+
+  // allies
+  const knight = T.allies.find(a => a.type === 'knight');
+  for (const al of T.allies) {
+    if (al.type === 'knight') { al.t += dt; al.d += (tune.knightD - al.d) * Math.min(1, dt * 3); al.lx += (0 - al.lx) * dt * 3; }
+    if (al.type === 'eagle') {
+      al.phase += dt * 2;
+      if (!al.dive) {
+        al.cd -= dt;
+        al.x += (px(T.px, 0) + Math.cos(al.phase) * 70 - al.x) * dt * 4;
+        al.y += (py(0) - 140 + Math.sin(al.phase * 1.3) * 20 - al.y) * dt * 4;
+        if (al.cd <= 0) {
+          const foes = T.ents.filter(e => !e.dead && (e.type === 'orc' || e.type === 'boss') && e.d < 90);
+          if (foes.length) {
+            foes.sort((a, b) => (b.type === 'boss') - (a.type === 'boss') || a.d - b.d);
+            const tg = foes[0]; al.dive = { tg, t: 0, x0: al.x, y0: al.y }; sfx('eagle');
+          } else al.cd = 0.3;
+        }
+      } else {
+        const dv = al.dive; dv.t += dt / 0.35;
+        const tx = px(dv.tg.lx, dv.tg.d), ty = py(dv.tg.d) - 20 * sAt(dv.tg.d);
+        al.x = dv.x0 + (tx - dv.x0) * Math.min(1, dv.t); al.y = dv.y0 + (ty - dv.y0) * Math.min(1, dv.t);
+        if (dv.t >= 1) {
+          for (const e of T.ents) {
+            if (e.dead || (e.type !== 'orc' && e.type !== 'boss')) continue;
+            if (Math.abs(e.lx - dv.tg.lx) < 0.16 + e.hw && Math.abs(e.d - dv.tg.d) < 7) {
+              e.hp -= tune.eagleDamage; e.flash = 0.08; if (e.hp <= 0) killEnt(e);
+            }
+          }
+          burst(tx, ty, 16, '#ffe9a8', 220, 0.4, 2.5); pop(tx, ty - 20, String(tune.eagleDamage), '#ffe9a8', 18, 0.6);
+          al.dive = null; al.cd = tune.eagleEvery;
+        }
+      }
+    }
+  }
+
+  // everything walks toward the squad
+  for (const e of T.ents) {
+    if (e.dead) continue;
+    if (e.flash > 0) e.flash -= dt;
+    if (e.type === 'rune') e.d -= tune.runeSpeed * dt;
+    else if (e.type === 'cage') e.d -= tune.cageSpeed * dt;
+    else if (e.type === 'orc') {
+      e.ph += dt;
+      let spd = e.speed;
+      if (e.kind === 'thrower' && e.d <= tune.throwerStopD) {
+        spd = 0; e.cd -= dt; e.wind = Math.max(0, 1 - e.cd / 0.5);
+        if (e.cd <= 0) { e.cd = tune.axeEvery; T.axes.push({ lx: e.lx, d: e.d, tlx: T.px, l0: e.lx, d0: e.d }); sfx('axe'); }
+      }
+      e.held = false;
+      if (knight && Math.abs(e.lx) < 0.34 && e.d <= knight.d + 1.6 && e.d > knight.d - 1) {
+        spd = 0; e.held = true; e.d = knight.d + 1.6;
+        e.hp -= tune.knightDps * dt; knight.hp -= e.str * 2 * dt;
+        if (fxr() < 0.08) burst(px(e.lx, e.d), py(e.d) - 20, 3, '#fff1b0', 120, 0.2);
+        if (e.hp <= 0) killEnt(e);
+      }
+      e.d -= spd * dt;
+      e.lx += Math.sin(e.ph * 2) * 0.02 * dt;
+      if (e.d <= 0 && !e.dead) {
+        e.dead = true;
+        burst(px(e.lx, 0), py(0) - 20, 12, '#ff5a40', 200, 0.4);
+        pop(px(T.px, 0), py(0) - 60, `-${e.str}`, '#ff5a4a', 26, 0.8);
+        sfx('loss'); shake(3, 0.2);
+        setArchers(T.archers - e.str, 'The horde broke through');
+      }
+    } else if (e.type === 'boss') {
+      e.d -= e.speed * dt;
+      if (knight && e.d <= knight.d + 3) { knight.hp = 0; e.hp -= 40; burst(px(0, knight.d), py(knight.d) - 30, 30, '#ffd55a', 260, 0.6); }
+      if (e.d <= tune.bossLine) { lose(e.kind === 'troll' ? 'The Troll reached the line' : 'The Iron Ogre reached the line'); }
+    }
+    if ((e.type === 'rune' || e.type === 'cage') && e.d < -3) e.dead = true;
+  }
+  if (knight && knight.hp <= 0) {
+    burst(px(knight.lx, knight.d), py(knight.d) - 25, 24, '#ffd55a', 220, 0.6, 3, 'shard');
+    T.allies = T.allies.filter(a => a !== knight);
+    T.banner = { txt: 'THE KNIGHT HAS FALLEN', t: 1.2, col: '#ffb0a0' };
+  }
+  // thrown axes: dodge them by moving
+  for (const ax of T.axes) {
+    ax.d -= tune.axeSpeed * dt;
+    const f = 1 - Math.max(0, ax.d) / ax.d0;
+    ax.lx = ax.l0 + (ax.tlx - ax.l0) * f;
+    if (ax.d <= 0) {
+      ax.dead = true;
+      if (Math.abs(ax.lx - T.px) <= squadHalfWidth() + 0.03) {
+        pop(px(T.px, 0), py(0) - 60, '-1', '#ff5a4a', 24, 0.7); sfx('loss'); setArchers(T.archers - 1, 'Felled by orc axes');
+      } else burst(px(ax.lx, 0), py(0), 6, '#c8ccd2', 120, 0.3);
+    }
+  }
+  T.axes = T.axes.filter(a => !a.dead);
+  T.ents = T.ents.filter(e => !e.dead);
+  if (T.banner) { T.banner.t -= dt; if (T.banner.t <= 0) T.banner = null; }
+  T.shown += (T.archers - T.shown) * Math.min(1, dt * 10);
+  T.badge *= Math.pow(0.02, dt);
+  updateFx(dt);
+}
+function updateFx(dt) {
+  const T = state;
+  for (const p of T.parts) {
+    p.life -= dt;
+    if (p.kind === 'home') { const f = 1 - p.life / p.max; p.x += (p.tx - p.x) * f * 0.25; p.y += (p.ty - p.y) * f * 0.25 - 2; continue; }
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.kind !== 'mote') p.vy += 420 * dt; else p.vx *= 0.98;
+    p.rot += dt * 8;
+  }
+  T.parts = T.parts.filter(p => p.life > 0);
+  for (const q of T.pops) { q.life -= dt; q.y += q.vy * dt; q.vy *= Math.pow(0.15, dt); }
+  T.pops = T.pops.filter(q => q.life > 0);
+  if (T.shakeT > 0) T.shakeT -= dt; else T.shakeM = 0;
+}
+
+// --- drawing the run ---
+function drawEnt(e, t) {
+  const x = px(e.lx, e.d), y = py(e.d), s = sAt(e.d);
+  const hurt = e.flash > 0;
+  if (e.type === 'orc') {
+    const k = s * KIND[e.kind].k;
+    const bob = Math.abs(Math.sin(e.ph * 8)) * -2 * s;
+    if (e.kind === 'grunt') drawGrunt(x, y + bob, k, e.ph, hurt);
+    else if (e.kind === 'wolf') drawWolf(x, y + bob, k, e.ph, hurt);
+    else if (e.kind === 'brute') drawBrute(x, y + bob, k, e.ph, hurt);
+    else drawThrower(x, y + bob, k, e.ph, hurt, e.wind);
+    if (e.max > 3 && e.hp < e.max) bar(x, y - 62 * k, 24 * k, e.hp / e.max, '#8fd04a');
+  } else if (e.type === 'rune') {
+    drawBanner(x, y, s * (e.hw > 0.2 ? 1.25 : 0.95), e.val, e.good, 1 - e.hp / e.max, t);
+    bar(x, y - 104 * s * (e.hw > 0.2 ? 1.25 : 0.95), 30 * s, e.hp / e.max, e.good ? '#7fc0ff' : '#ff6a5a');
+  } else if (e.type === 'cage') {
+    drawCage(x, y, s * 1.25, Math.max(0, Math.ceil(e.hp)), e.reward, t, hurt ? 1.2 : 0);
+  } else if (e.type === 'boss') {
+    if (e.kind === 'troll') drawTroll(x, y, s * 1.5, t, hurt); else drawOgre(x, y, s * 1.5, t, hurt);
+  }
+}
+function bar(x, y, w, f, col) {
+  ctx.fillStyle = 'rgba(20,10,25,0.75)'; ctx.fillRect(x - w / 2 - 1, y - 1, w + 2, 5);
+  ctx.fillStyle = col; ctx.fillRect(x - w / 2, y, w * Math.max(0, f), 3);
+}
+function drawSquad(t) {
+  const T = state, nd = drawn();
+  const order = [];
+  for (let i = 0; i < nd; i++) order.push(i);
+  order.sort((a, b) => slot(a, nd).d - slot(b, nd).d);
+  // front rows (d near 0) are far from camera relative to back rows (d negative): draw front first
+  order.reverse();
+  for (const i of order) {
+    const s = slot(i, nd), age = t - T.born[i];
+    const drop = age < 0.35 ? -(1 - age / 0.35) * 90 : 0;
+    const x = px(T.px + s.off, s.d), y = py(s.d);
+    drawArcher(x, y + drop, sAt(s.d) * 0.85, t + i * 0.37, T.fire > 0, Math.sin(t * 6 + i) * 0.6);
+  }
+  // squad count badge
+  const bx = px(T.px, 0), byy = py(0) - 66;
+  const pulse = 1 + Math.abs(T.badge) * 0.35;
+  ctx.save(); ctx.translate(bx, byy); ctx.scale(pulse, pulse);
+  ctx.lineWidth = 2.5; ctx.strokeStyle = OL;
+  poly([-26, -16, 26, -16, 26, 6, 0, 18, -26, 6]);
+  ctx.fillStyle = T.badge < -0.1 ? '#a8302a' : '#c99a2a'; ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#ffe9a0'; ctx.lineWidth = 1.2; poly([-22, -12, 22, -12, 22, 4, 0, 14, -22, 4]); ctx.stroke();
+  ctx.restore();
+  textO(String(Math.round(T.shown)), bx, byy - 2, 20 * pulse, '#ffffff');
+}
+function drawArrows() {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  for (const a of state.arrows) {
+    const s = sAt(a.d), x = px(a.lx, a.d), y = py(a.d) - 26 * s;
+    const tail = Math.max(-8, a.d - 7), xs = px(a.lx - a.vlx * 0.05, tail), ys = py(tail) - 26 * sAt(tail);
+    ctx.strokeStyle = a.fire ? 'rgba(255,130,40,0.55)' : 'rgba(255,215,110,0.45)'; ctx.lineWidth = 3 * s;
+    ctx.beginPath(); ctx.moveTo(xs, ys); ctx.lineTo(x, y); ctx.stroke();
+    ctx.strokeStyle = a.fire ? '#ffd07a' : '#fff4c8'; ctx.lineWidth = 1.3 * s + 0.4;
+    ctx.beginPath(); ctx.moveTo(px(a.lx, a.d - 2.5), py(a.d - 2.5) - 26 * sAt(a.d - 2.5)); ctx.lineTo(x, y); ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawFx() {
+  for (const p of state.parts) {
+    const a = Math.max(0, p.life / p.max);
+    ctx.globalAlpha = Math.min(1, a * 1.5);
+    if (p.kind === 'ring') {
+      ctx.strokeStyle = p.col; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(p.x, p.y, (1 - a) * 90 + 10, ((1 - a) * 90 + 10) * 0.35, 0, 0, Math.PI * 2); ctx.stroke();
+    } else if (p.kind === 'shard') {
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.col; ctx.fillRect(-p.size, -p.size * 0.5, p.size * 2, p.size); ctx.restore();
+    } else if (p.kind === 'spark') {
+      ctx.strokeStyle = p.col; ctx.lineWidth = p.size * 0.7; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.03, p.y - p.vy * 0.03); ctx.stroke();
+    } else {
+      ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (p.kind === 'mote' ? a + 0.3 : 1), 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+  for (const q of state.pops) {
+    const a = q.life / q.max, grow = a > 0.85 ? 1 + (a - 0.85) * 3 : 1;
+    ctx.globalAlpha = Math.min(1, a * 2);
+    textO(q.txt, q.x, q.y, q.size * grow, q.col);
+  }
+  ctx.globalAlpha = 1;
+}
+function iconButton(x, y, kind) {
+  ctx.fillStyle = 'rgba(20,12,30,0.65)'; ctx.strokeStyle = '#ffd55a'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - 18, y - 18, 36, 36, 8) : ctx.rect(x - 18, y - 18, 36, 36); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ffe9b0';
+  if (kind === 'pause') { ctx.fillRect(x - 7, y - 9, 5, 18); ctx.fillRect(x + 2, y - 9, 5, 18); }
+  else {
+    poly([x - 10, y - 4, x - 5, y - 4, x + 2, y - 10, x + 2, y + 10, x - 5, y + 4, x - 10, y + 4]); ctx.fill();
+    ctx.strokeStyle = '#ffe9b0'; ctx.lineWidth = 2;
+    if (muted) { ctx.beginPath(); ctx.moveTo(x + 5, y - 6); ctx.lineTo(x + 12, y + 6); ctx.moveTo(x + 12, y - 6); ctx.lineTo(x + 5, y + 6); ctx.stroke(); }
+    else { ctx.beginPath(); ctx.arc(x + 4, y, 6, -0.9, 0.9); ctx.stroke(); }
+  }
+}
+const BTN = { pause: { x: W - 30, y: 34 }, mute: { x: W - 74, y: 34 } };
+function inBtn(p, b) { return p && Math.abs(p.x - b.x) < 22 && Math.abs(p.y - b.y) < 22; }
+function fmt(s) { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+function drawHud(t) {
+  const T = state;
+  const g = ctx.createLinearGradient(0, 0, 0, 74); g.addColorStop(0, 'rgba(18,10,30,0.85)'); g.addColorStop(1, 'rgba(18,10,30,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, 80);
+  textO(`${T.score}`, 16, 24, 24, '#ffe9b0', '#1a0f1e', 'left');
+  text(`BEST ${Math.max(best, T.score)}`, 16, 50, 15, '#e8cfa0', 'left', 'bold');
+  // run clock to the final boss
+  const ogreLeft = tune.ogreAt - T.t;
+  const label = ogreLeft > 0 ? `OGRE IN ${fmt(ogreLeft)}` : 'SLAY THE OGRE';
+  textO(label, CX, 22, 18, ogreLeft > 0 ? '#ffffff' : '#ff8a6a');
+  const f = Math.min(1, T.t / tune.ogreAt);
+  ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(CX - 90, 40, 180, 8);
+  ctx.fillStyle = '#ffd55a'; ctx.fillRect(CX - 90, 40, 180 * f, 8);
+  const tm = tune.trollAt / tune.ogreAt;
+  ctx.fillStyle = '#ff6a50'; ctx.fillRect(CX - 90 + 180 * tm - 1.5, 37, 3, 14); ctx.fillRect(CX + 88.5, 37, 3, 14);
+  iconButton(BTN.pause.x, BTN.pause.y, 'pause'); iconButton(BTN.mute.x, BTN.mute.y, 'mute');
+  // upgrades held
+  let ux = 26; const uy = 88;
+  const icons = [];
+  if (T.fire) icons.push(['fire', T.fire]); if (T.triple) icons.push(['triple', T.triple]);
+  const eg = T.allies.filter(a => a.type === 'eagle').length; if (eg) icons.push(['eagle', eg]);
+  if (T.allies.some(a => a.type === 'knight')) icons.push(['knight', 1]);
+  for (const [k, n] of icons) { drawRewardIcon(ux, uy, 0.9, k, t); if (n > 1) textO(`x${n}`, ux + 14, uy + 10, 13, '#ffffff'); ux += 36; }
+  // boss bars
+  let by = 112;
+  for (const e of T.ents) {
+    if (e.type !== 'boss') continue;
+    textO(e.kind === 'troll' ? 'CAVE TROLL' : 'IRON OGRE', CX, by, 15, '#ffd0c0');
+    ctx.fillStyle = 'rgba(20,10,25,0.8)'; ctx.fillRect(CX - 140, by + 10, 280, 12);
+    ctx.fillStyle = '#d0302a'; ctx.fillRect(CX - 139, by + 11, 278 * Math.max(0, e.hp / e.max), 10);
+    ctx.strokeStyle = '#ffd55a'; ctx.lineWidth = 1.5; ctx.strokeRect(CX - 140, by + 10, 280, 12);
+    by += 40;
+  }
+  // centre banner messages
+  if (T.banner) {
+    const a = Math.min(1, T.banner.t * 3);
+    ctx.globalAlpha = a;
+    const rg = ctx.createLinearGradient(0, 0, W, 0);
+    rg.addColorStop(0, 'rgba(16,9,28,0)'); rg.addColorStop(0.2, 'rgba(16,9,28,0.85)'); rg.addColorStop(0.8, 'rgba(16,9,28,0.85)'); rg.addColorStop(1, 'rgba(16,9,28,0)');
+    ctx.fillStyle = rg; ctx.fillRect(0, 306, W, 48);
+    ctx.fillStyle = 'rgba(255,213,90,0.7)'; ctx.fillRect(60, 306, W - 120, 2); ctx.fillRect(60, 352, W - 120, 2);
+    textO(T.banner.txt, CX, 330, 26, T.banner.col); ctx.globalAlpha = 1;
+  }
+  // drag hint until the player moves
+  if (!T.moved && T.t < 12) {
+    const a = 0.6 + Math.sin(t * 5) * 0.4, hx = CX + Math.sin(t * 2.4) * 60, hy = 905;
+    ctx.globalAlpha = a; ctx.fillStyle = '#ffe9b0';
+    poly([hx - 40, hy, hx - 28, hy - 9, hx - 28, hy + 9]); ctx.fill(); poly([hx + 40, hy, hx + 28, hy - 9, hx + 28, hy + 9]); ctx.fill();
+    textO('DRAG', hx, hy, 18, '#ffe9b0'); ctx.globalAlpha = 1;
+  }
+}
+function drawWorld(t) {
+  const T = state;
+  ctx.save();
+  if (T.shakeM > 0) ctx.translate((fxr() - 0.5) * T.shakeM * 2, (fxr() - 0.5) * T.shakeM * 2);
+  ctx.drawImage(bg, 0, 0, W, H);
+  // drifting mist
+  ctx.fillStyle = 'rgba(230,210,240,0.10)';
+  for (let i = 0; i < 4; i++) { const x = ((t * 12 + i * 160) % (W + 200)) - 100; ctx.beginPath(); ctx.ellipse(x, 215 + i * 9, 110, 12, 0, 0, Math.PI * 2); ctx.fill(); }
+  // lane glow where the squad stands
+  const lane = T.px < -1 / 3 ? -1 : T.px > 1 / 3 ? 1 : 0;
+  const a0 = lane === -1 ? -1 : lane === 0 ? -1 / 3 : 1 / 3, a1 = a0 + 2 / 3;
+  ctx.fillStyle = lane === -1 ? 'rgba(90,150,255,0.10)' : lane === 1 ? 'rgba(255,190,80,0.10)' : 'rgba(255,230,160,0.07)';
+  poly([px(a0, -3), py(-3), px(a0, 110), py(110), px(a1, 110), py(110), px(a1, -3), py(-3)]); ctx.fill();
+  // entities far to near
+  const list = T.ents.slice().sort((a, b) => b.d - a.d);
+  const knight = T.allies.find(a => a.type === 'knight');
+  for (const e of list) drawEnt(e, t);
+  if (knight) { drawKnight(px(knight.lx, knight.d), py(knight.d), sAt(knight.d) * 1.1, knight.t); bar(px(knight.lx, knight.d), py(knight.d) - 70 * sAt(knight.d), 30, knight.hp / knight.max, '#ffd55a'); }
+  for (const ax of T.axes) drawAxe(px(ax.lx, ax.d), py(ax.d) - 30 * sAt(ax.d), sAt(ax.d) * 1.1, T.t);
+  drawArrows();
+  drawSquad(t);
+  for (const al of T.allies) if (al.type === 'eagle') drawEagle(al.x, al.y, al.dive ? 1.1 : 0.9, t);
+  drawFx();
+  ctx.restore();
+  // vignette
+  const v = ctx.createRadialGradient(CX, H * 0.55, H * 0.35, CX, H * 0.55, H * 0.75);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(10,5,20,0.45)');
+  ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+}
+function panel(y0, h) {
+  ctx.fillStyle = 'rgba(16,9,28,0.82)'; ctx.strokeStyle = '#ffd55a'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(40, y0, W - 80, h, 16) : ctx.rect(40, y0, W - 80, h); ctx.fill(); ctx.stroke();
+}
+
+const scenes = {
+  figures: {
+    update(dt) { state.t += dt; },
+    draw() {
+      ctx.drawImage(bg, 0, 0, W, H);
+      ctx.fillStyle = 'rgba(16,9,28,0.55)'; ctx.fillRect(0, 0, W, H);
+      const t = state.t;
+      const cells = [
+        ['Elf archer', (x, y) => drawArcher(x, y, 2, t, false)],
+        ['Fire-bow archer', (x, y) => drawArcher(x, y, 2, t, true)],
+        ['Elf knight', (x, y) => drawKnight(x, y, 1.6, t)],
+        ['Great eagle', (x, y) => drawEagle(x, y - 40, 2, t)],
+        ['Orc grunt', (x, y) => drawGrunt(x, y, 1.8, t)],
+        ['Wolf rider', (x, y) => drawWolf(x, y, 1.6, t)],
+        ['Shield brute', (x, y) => drawBrute(x, y, 1.5, t)],
+        ['Axe thrower', (x, y) => drawThrower(x, y, 1.6, t, false, 0.5)],
+        ['Thrown axe', (x, y) => drawAxe(x, y - 40, 2.4, 0.3)],
+        ['Cave troll (boss)', (x, y) => drawTroll(x, y, 1.05, t)],
+        ['Iron ogre (boss)', (x, y) => drawOgre(x, y, 0.95, t)],
+        ['Rune banners', (x, y) => { drawBanner(x - 30, y, 1, '+2', true, 0, t); drawBanner(x + 30, y, 1, '-3', false, 0.6, t); }],
+        ['Cage (frees a knight)', (x, y) => drawCage(x, y, 1.15, 12, 'knight', t, 0)],
+        ['Cage rewards', (x, y) => { ['fire', 'triple', 'eagle', 'elves'].forEach((k, i) => drawRewardIcon(x - 54 + i * 36, y - 30, 1.1, k, t)); }],
+      ];
+      textO('The Dawn Bridge: figures', CX, 30, 22, '#ffe9b0');
+      cells.forEach(([name, fn], i) => {
+        const cx = 95 + (i % 3) * 175, cy = 175 + Math.floor(i / 3) * 175;
+        fn(cx, cy);
+        text(name, cx, cy + 22, 15, '#ffffff', 'center', 'bold');
+      });
+    },
+  },
+  title: {
+    update(dt) {
+      state.t += dt;
+      if (pressed('Enter') || pressed('Space') || (tap && !inBtn(tap, BTN.mute))) { reset(); scene = 'play'; sceneT = 0; }
+    },
+    draw() {
+      const t = state.t;
+      ctx.drawImage(bg, 0, 0, W, H);
+      // a small horde far up the bridge, a proud squad near
+      for (let i = 0; i < 14; i++) { const d = 40 + (i % 5) * 9 + Math.floor(i / 5) * 4, lx = ((i * 37) % 9 - 4) * 0.06; drawGrunt(px(lx, d), py(d), sAt(d) * 0.95, t + i); }
+      drawTroll(px(0, 70), py(70), sAt(70) * 1.5, t);
+      for (let i = 0; i < 24; i++) { const s = slot(i, 24); drawArcher(px(s.off, s.d + 1), py(s.d + 1), sAt(s.d + 1) * 0.85, t + i * 0.37, false, Math.sin(t * 6 + i) * 0.6); }
+      ctx.fillStyle = 'rgba(16,9,28,0.55)'; ctx.fillRect(0, 300, W, 280);
+      textO('ARCHERS', CX, 360, 64, '#ffd55a', '#2a1406');
+      textO('of the Dawn Bridge', CX, 418, 30, '#fff2cc', '#2a1406');
+      CONTROLS.forEach((c, i) => text(c, CX, 470 + i * 26, 17, '#f2e2c4', 'center', 'bold'));
+      if (best) text(`Best ${best}`, CX, 560, 16, '#ffd55a', 'center', 'bold');
+      const a = 0.65 + Math.sin(t * 4) * 0.35; ctx.globalAlpha = a;
+      textO('TAP or ENTER to begin', CX, 640, 26, '#ffffff'); ctx.globalAlpha = 1;
+      iconButton(BTN.mute.x, BTN.mute.y, 'mute');
+    },
+  },
+  play: {
+    update(dt) {
+      if (pressed('KeyP') || pressed('Escape') || inBtn(tap, BTN.pause)) { scene = 'pause'; drag.dx = 0; return; }
+      if (tap && inBtn(tap, BTN.mute)) drag.dx = 0;
+      updatePlay(dt);
+    },
+    draw() { drawWorld(state.t); drawHud(state.t); },
+  },
+  pause: {
+    update() { if (pressed('KeyP') || pressed('Escape') || pressed('Enter') || (tap && !inBtn(tap, BTN.mute))) { scene = 'play'; drag.dx = 0; } },
+    draw() {
+      scenes.play.draw(); ctx.fillStyle = 'rgba(10,5,20,0.55)'; ctx.fillRect(0, 0, W, H);
+      textO('PAUSED', CX, H / 2 - 20, 48, '#ffe9b0'); text('Tap or P to resume', CX, H / 2 + 30, 18, '#f2e2c4', 'center', 'bold');
+    },
+  },
+  over: {
+    update(dt) {
+      sceneT += dt; updateFx(dt);
+      if (sceneT > 0.6 && (pressed('KeyR') || pressed('Enter') || pressed('Space') || (tap && !inBtn(tap, BTN.mute)))) { reset(); scene = 'play'; sceneT = 0; }
+    },
+    draw() {
+      scenes.play.draw(); ctx.fillStyle = 'rgba(40,5,10,0.45)'; ctx.fillRect(0, 0, W, H);
+      panel(300, 330);
+      textO('DEFEATED', CX, 350, 46, '#ff6a50');
+      text(state.reason, CX, 400, 19, '#f2e2c4', 'center', 'bold');
+      text(state.gained, CX, 432, 16, '#e8cfa0', 'center', 'bold');
+      textO(`Score ${state.score}`, CX, 482, 28, '#ffe9b0');
+      text(state.score >= best && state.score > 0 ? 'New best!' : `Best ${best}`, CX, 518, 17, '#ffd55a', 'center', 'bold');
+      text(`Reached ${fmt(state.t)} of ${fmt(tune.ogreAt)}`, CX, 546, 15, '#e8cfa0', 'center', 'bold');
+      ctx.globalAlpha = 0.65 + Math.sin(clock.now() * 4) * 0.35; textO('TAP or R to try again', CX, 594, 22, '#ffffff'); ctx.globalAlpha = 1;
+    },
+  },
+  results: {
+    update(dt) {
+      sceneT += dt; updateFx(dt);
+      if (sceneT > 0.6 && (pressed('Enter') || pressed('Space') || pressed('KeyR') || (tap && !inBtn(tap, BTN.mute)))) { reset(); scene = 'play'; sceneT = 0; }
+    },
+    draw() {
+      scenes.play.draw(); ctx.fillStyle = 'rgba(30,20,5,0.35)'; ctx.fillRect(0, 0, W, H);
+      panel(290, 350);
+      textO('VICTORY', CX, 344, 52, '#ffd55a', '#2a1406');
+      text(state.reason, CX, 396, 20, '#f2e2c4', 'center', 'bold');
+      text(state.gained, CX, 428, 16, '#e8cfa0', 'center', 'bold');
+      text(`Survivors ${state.archers} x 10 added`, CX, 456, 15, '#e8cfa0', 'center', 'bold');
+      textO(`Score ${state.score}`, CX, 500, 30, '#ffe9b0');
+      text(state.score >= best ? 'New best!' : `Best ${best}`, CX, 538, 17, '#ffd55a', 'center', 'bold');
+      ctx.globalAlpha = 0.65 + Math.sin(clock.now() * 4) * 0.35; textO('TAP or ENTER to play again', CX, 600, 22, '#ffffff'); ctx.globalAlpha = 1;
+    },
+  },
+};
+
+// ---- Loop: fixed step, frame time clamped ---------------------------------------------
+function step() {
+  if (pressed('KeyM') || inBtn(tap, BTN.mute)) { startAudio(); setMuted(!muted); hit.delete('KeyM'); }
+  if (scene !== 'play') drag.dx = 0;
+  scenes[scene].update(STEP); hit.clear(); tap = null;
+}
+let last, acc = 0, ALPHA = 1;
+function tick() {
+  const now = clock.now();
+  acc += Math.min(now - last, 0.25); last = now;
+  while (acc >= STEP) { step(); acc -= STEP; }
+  ALPHA = acc / STEP;
+  drawFrame();
+}
+function drawFrame() { ctx.setTransform(VIEW.r, 0, 0, VIEW.r, 0, 0); clear('#120c20'); scenes[scene].draw(); }
+function frame() { tick(); requestAnimationFrame(frame); }
+function timer() { if (document.visibilityState === 'visible' && clock.now() - last > 0.1) tick(); }
+
+// ---- What a check can read and drive (?manual=1 stops the loop; players never see it) ----
+window.game = {
+  get scene() { return scene; },
+  get state() { return state; },
+  press(code) { hit.add(code); },
+  hold(code, on) { on ? down.add(code) : down.delete(code); },
+  get events() { return events; },
+  step(n = 1, draw = true, alpha = 1) {
+    for (let i = 0; i < n; i++) step();
+    if (draw) { ALPHA = alpha; drawFrame(); }
+  },
+};
+
+addEventListener('resize', fit); fit();
+reset();
+scene = params.get('scene') || 'title';
+last = clock.now();
+if (params.get('manual') === '1') drawFrame();
+else { requestAnimationFrame(frame); setInterval(timer, 50); }
+</script>
+</body>
+</html>

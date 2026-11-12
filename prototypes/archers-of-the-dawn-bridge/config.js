@@ -1,0 +1,86 @@
+// PROTOTYPE - NOT FOR PRODUCTION
+// Question: is the grow-or-defend choice between three lanes tense and fun for a 90-second run?
+// Date: 2026-11-12
+// Every tuning value lives here, each with value, min, max and step. The game reads them live
+// through tune.<name> (index.html); the tweak panel, an add-on, writes them back here.
+// Units: "d" is depth along the bridge (0 = the squad's line, 100 = where things appear);
+// "lx" is across the bridge (-1 left edge, 0 centre, +1 right edge; each lane is 2/3 wide).
+window.CONFIG = {
+  seed: 1, // every gameplay random call reads rng(), seeded from this (or ?seed= in the address)
+  volume: { value: 0.5, min: 0, max: 1, step: 0.05 },
+
+  // ---- The squad ----
+  startArchers: { value: 3, min: 1, max: 30, step: 1 },        // archers at the start of a run
+  maxArchers: { value: 999, min: 50, max: 5000, step: 10 },    // hard cap on the squad
+  moveSpeed: { value: 2.4, min: 0.5, max: 6, step: 0.1 },      // lx per second with keys
+  dragGain: { value: 1.15, min: 0.3, max: 3, step: 0.05 },     // lx moved per bridge half-width dragged
+  fireInterval: { value: 0.55, min: 0.15, max: 2, step: 0.05 },// seconds between shots, per archer
+  arrowSpeed: { value: 165, min: 60, max: 400, step: 5 },      // d per second
+  arrowDamage: { value: 1, min: 0.25, max: 10, step: 0.25 },   // damage per arrow
+  arrowsPerSecondCap: { value: 160, min: 30, max: 600, step: 10 }, // drawn arrows; extra damage is folded in
+  formationSpacing: { value: 0.05, min: 0.02, max: 0.12, step: 0.005 }, // lx between archers
+
+  // ---- The run ----
+  trollAt: { value: 45, min: 10, max: 120, step: 1 },          // seconds: the Cave Troll walks in
+  ogreAt: { value: 80, min: 20, max: 180, step: 1 },           // seconds: the Iron Ogre, final boss
+  spawnD: { value: 108, min: 60, max: 150, step: 1 },          // d where everything appears
+
+  // ---- The horde (centre lane) ----
+  hordeBase: { value: 0.7, min: 0, max: 5, step: 0.05 },       // orcs per second at 0 s
+  hordeGrowth: { value: 0.1, min: 0, max: 0.5, step: 0.01 },   // extra orcs per second, per second
+  hordeMax: { value: 9, min: 1, max: 30, step: 0.5 },          // orcs per second, at most
+  hordeBossFactor: { value: 0.5, min: 0, max: 1, step: 0.05 }, // horde rate while a boss walks
+  waveEvery: { value: 15, min: 5, max: 60, step: 1 },          // seconds between surge waves
+  waveFirstAt: { value: 30, min: 5, max: 90, step: 1 },        // seconds: first surge (the "real trouble")
+  waveSize: { value: 12, min: 0, max: 60, step: 1 },           // orcs in the first surge
+  waveGrowth: { value: 6, min: 0, max: 30, step: 1 },          // extra orcs per later surge
+  hordeSpreadStart: { value: 0.1, min: 0, max: 0.3, step: 0.01 }, // lx half-spread of orcs at 0 s
+  hordeSpreadEnd: { value: 0.27, min: 0.05, max: 0.32, step: 0.01 }, // lx half-spread from 40 s
+  hpGrowth: { value: 0.012, min: 0, max: 0.05, step: 0.001 },  // orc hp multiplier gain per second
+  gruntHp: { value: 2, min: 1, max: 20, step: 1 },
+  gruntSpeed: { value: 9, min: 2, max: 30, step: 0.5 },        // d per second
+  wolfFrom: { value: 28, min: 0, max: 90, step: 1 },           // seconds: wolf riders join
+  wolfHp: { value: 2, min: 1, max: 20, step: 1 },
+  wolfSpeed: { value: 19, min: 5, max: 40, step: 0.5 },
+  bruteFrom: { value: 38, min: 0, max: 90, step: 1 },          // seconds: shield brutes join
+  bruteHp: { value: 12, min: 2, max: 60, step: 1 },
+  bruteSpeed: { value: 5.5, min: 1, max: 20, step: 0.5 },
+  throwerFrom: { value: 18, min: 0, max: 90, step: 1 },        // seconds: axe throwers join
+  throwerHp: { value: 4, min: 1, max: 30, step: 1 },
+  throwerSpeed: { value: 8, min: 2, max: 20, step: 0.5 },
+  throwerStopD: { value: 42, min: 10, max: 90, step: 1 },      // d where throwers plant their feet
+  axeEvery: { value: 2.8, min: 0.5, max: 10, step: 0.1 },      // seconds between axes, per thrower
+  axeSpeed: { value: 42, min: 10, max: 120, step: 1 },         // d per second
+  trollHp: { value: 650, min: 50, max: 5000, step: 10 },
+  trollSpeed: { value: 3.0, min: 0.5, max: 10, step: 0.1 },
+  ogreHp: { value: 2400, min: 100, max: 20000, step: 50 },
+  ogreSpeed: { value: 2.3, min: 0.5, max: 10, step: 0.1 },
+  bossLine: { value: 2, min: 0, max: 10, step: 0.5 },          // d: a boss here ends the run
+
+  // ---- Rune banners (left lane) ----
+  runeEvery: { value: 2.3, min: 0.5, max: 8, step: 0.1 },      // seconds between banner rows
+  runeSpeed: { value: 11, min: 3, max: 30, step: 0.5 },        // d per second
+  runeHpBase: { value: 3, min: 1, max: 30, step: 1 },          // arrows to break a banner at 0 s
+  runeHpGrowth: { value: 0.24, min: 0, max: 2, step: 0.02 },   // extra arrows per second of run
+  runeMultHp: { value: 1.7, min: 1, max: 4, step: 0.1 },       // x2 / x3 banners are this much tougher
+  runePairChance: { value: 0.6, min: 0, max: 1, step: 0.05 },  // chance a row holds two banners
+
+  // ---- Cages (right lane) ----
+  cageEvery: { value: 6.5, min: 2, max: 20, step: 0.5 },       // seconds between cages
+  cageFirstAt: { value: 4, min: 0, max: 30, step: 0.5 },       // seconds: the first cage
+  cageSpeed: { value: 8, min: 2, max: 30, step: 0.5 },         // d per second
+  cageHpBase: { value: 12, min: 2, max: 100, step: 1 },        // the first cage's counter
+  cageHpGrowth: { value: 7, min: 0, max: 50, step: 1 },        // counter gained per later cage
+  cageElves: { value: 5, min: 1, max: 30, step: 1 },           // prisoners freed by an elf cage at 0 s
+  cageElvesGrowth: { value: 0.18, min: 0, max: 2, step: 0.02 },// extra prisoners per second of run
+  fireBonus: { value: 1, min: 0, max: 5, step: 0.25 },         // damage added per fire bow
+  knightHp: { value: 40, min: 5, max: 200, step: 5 },
+  knightDps: { value: 10, min: 1, max: 60, step: 1 },          // damage per second to orcs he holds
+  knightD: { value: 6, min: 2, max: 30, step: 0.5 },           // d where the knight stands
+  eagleEvery: { value: 1.8, min: 0.3, max: 6, step: 0.1 },     // seconds between dives, per eagle
+  eagleDamage: { value: 10, min: 1, max: 100, step: 1 },       // per dive, to everything it lands on
+
+  // ---- Feel ----
+  shake: { value: 1, min: 0, max: 3, step: 0.1 },              // screen shake strength
+  hitStop: { value: 0.12, min: 0, max: 0.5, step: 0.01 },      // seconds frozen on a boss kill
+};

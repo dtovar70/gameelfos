@@ -1,0 +1,145 @@
+# The one-shot's small check (check-run/1).
+# Written by one-shot-check.sh --record: the results are /prototype's reading of
+# evidence/self-check.tsv; never edited by hand.
+kind: check-run/1
+engine: web
+browser: "HeadlessChrome/149.0.7827.55"
+time: "2026-11-12 15:50:59"
+checks:
+  - id: boots
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: shot
+    result: pass
+    evidence:
+      - "evidence/play.png"
+  - id: outlines
+    result: pass
+    evidence:
+      - "evidence/figures.png"
+  - id: brief-words
+    result: pass
+    evidence:
+      - "evidence/brief-words.tsv"
+  - id: emoji
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: nearest-game
+    result: pass
+    evidence:
+      - "evidence/nearest-game.txt"
+brief_checklist:
+  - id: L1
+    result: pass
+    evidence: "evidence/figures.png"
+    item: "Look *(provisional)*: bright, glossy mobile-ad fantasy. Mood: epic and sunny, a golden army against a green tide. Shapes: elves slim and tall with pointed helms and long bows; orcs squat, hunched and wide with tusks and jagged blades; trolls huge and lumpy; ogre boxy, plated in iron. Palette: gold and white for the player (brightest), sickly green and dark brown for orcs, warm sandstone bridge, deep teal river and misty violet cliffs behind (held darker and narrower), rune blue (+) and blood red (−), ember orange for fire. Shadows cool violet, light warm gold. Detail goes on the squad, the boss and the number pops, and is kept out of the background. Rules: drawn canvas shapes with a dark soft outline, two-tone cel shading plus glow. Signature: every arrow leaves a thin golden light-trail, and the squad's growth flashes as a rising ring of gold motes."
+  - id: L2
+    result: pass
+    evidence: "evidence/play.png"
+    item: "References: hybrid-casual \"crowd count\" mobile ads (the + / − gates, the swelling crowd); Vampire Survivors (auto-fire, horde pressure, power you can see)."
+  - id: L3
+    result: pass
+    evidence: "evidence/play.png"
+    item: "View: 2.5D (2D layers with depth) · Camera: fixed, tilted top-down looking up the bridge; things come from the far end and grow as they near. Portrait 9:16, letterboxed on desktop."
+  - id: L4
+    result: pass
+    evidence: "evidence/figures.png"
+    item: "Every figure drawn: no emoji, no plain circles."
+  - id: F1
+    result: pass
+    evidence: "index.html:772"
+    item: "Portrait 3-lane bridge; squad slides by drag/keys and auto-fires (arrows from each archer)"
+  - id: F2
+    result: pass
+    evidence: "index.html:652"
+    item: "Left lane: rune banner rows (+1, +2, −1, −3, x2) with floating numbers; squad grows/shrinks visibly"
+  - id: F3
+    result: pass
+    evidence: "index.html:532"
+    item: "Right lane: wood-and-iron cages with countdowns that free: fire bow, triple arrows, knight elf, eagle"
+  - id: F4
+    result: pass
+    evidence: "evidence/figures.png"
+    item: "Centre: endless orc horde; 4 kinds, each different (grunt, fast wolf rider, shield brute, orc thrower who hits archers) + Troll mid-boss and Armored Ogre final boss with health bars"
+  - id: F5
+    result: pass
+    evidence: "evidence/play.png"
+    item: "Juice: sparks, hit flashes, number pops, screen shake on boss hits, gold motes on growth"
+  - id: F6
+    result: pass
+    evidence: "index.html:1053"
+    item: "Timer, squad count, score, best score kept between visits; win/lose screen with one-tap restart"
+  - id: F7
+    result: pass
+    evidence: "config.js:9"
+    item: "Every tuning value in config.js (timings, spawn rates, rune values, cage counts)"
+  - id: S1
+    result: pass
+    evidence: "index.html:708"
+    item: "rune banners that add/remove archers · in the slice"
+  - id: S2
+    result: pass
+    evidence: "index.html:779"
+    item: "the orc horde with bosses · in the slice"
+  - id: S3
+    result: pass
+    evidence: "index.html:690"
+    item: "prisoner cages with allies and upgrades · in the slice"
+  - id: M1
+    result: pass
+    evidence: "evidence/play.png"
+    item: "The squad of 3 archers stands at the near end of the bridge, already firing."
+  - id: M2
+    result: pass
+    evidence: "index.html:660"
+    item: "A rune banner row \"+2 | −1\" slides down the left lane; a few slow orcs trickle down the centre."
+  - id: M3
+    result: pass
+    evidence: "index.html:1087"
+    item: "A drag hint pulses."
+  - id: M4
+    result: pass
+    evidence: "index.html:610"
+    item: "The player slides left, shreds \"+2\" and sees 2 new archers drop in with a gold ring and a big \"+2\"."
+  - id: M5
+    result: pass
+    evidence: "index.html:674"
+    item: "A cage \"12\" appears on the right; sliding over, the count ticks down with sparks, and it bursts open to free a knight elf."
+  - id: M6
+    result: pass
+    evidence: "index.html:779"
+    item: "Around 20 s the horde thickens and the player must snap back to centre: the doubled volley mows the line in a spray of numbers."
+  - id: M7
+    result: not_run
+    mark: not assessed
+    why: "whether the hook pays off is a feel, only play can tell"
+    item: "The hook pays off there."
+  - id: C1
+    result: pass
+    evidence: "index.html:786"
+    item: "Calm growth for ~20 s; the first real pressure at 30–40 s, a thick wave plus the first fast wolf riders."
+  - id: C2
+    result: pass
+    evidence: "index.html:790"
+    item: "The Troll mid-boss walks in at ~45 s and the Armored Ogre final boss at ~80 s *(provisional)*."
+  - id: C3
+    result: pass
+    evidence: "index.html:898"
+    item: "Each orc that reaches the squad line kills archers equal to its strength; squad at 0, or any boss reaching the line, ends the run *(guessed)*."
+  - id: C4
+    result: pass
+    evidence: "index.html:1163"
+    item: "A loss restarts with one tap."
+  - id: C5
+    result: not_run
+    mark: not assessed
+    why: "later levels are out of scope for this slice (grow it)"
+    item: "Later levels: longer, more enemies, new elements."
+measures:
+  - id: step-time
+    value: 1.500
+    unit: ms
+    by: browser
+    detail: "mean 0.040 ms, slowest 1.500 ms, 458 steps"

@@ -1,0 +1,62 @@
+time	2026-11-12 15:50:59
+keep	lines	0	pinned	0
+briefword	survivors	shown	evidence/play.png
+checklist	L1	unlisted	-	Look *(provisional)*: bright, glossy mobile-ad fantasy. Mood: epic and sunny, a golden army against a green tide. Shapes: elves slim and tall with pointed helms and long bows; orcs squat, hunched and wide with tusks and jagged blades; trolls huge and lumpy; ogre boxy, plated in iron. Palette: gold and white for the player (brightest), sickly green and dark brown for orcs, warm sandstone bridge, deep teal river and misty violet cliffs behind (held darker and narrower), rune blue (+) and blood red (−), ember orange for fire. Shadows cool violet, light warm gold. Detail goes on the squad, the boss and the number pops, and is kept out of the background. Rules: drawn canvas shapes with a dark soft outline, two-tone cel shading plus glow. Signature: every arrow leaves a thin golden light-trail, and the squad's growth flashes as a rising ring of gold motes.	
+checklist	L2	unlisted	-	References: hybrid-casual "crowd count" mobile ads (the + / − gates, the swelling crowd); Vampire Survivors (auto-fire, horde pressure, power you can see).	
+checklist	L3	unlisted	-	View: 2.5D (2D layers with depth) · Camera: fixed, tilted top-down looking up the bridge; things come from the far end and grow as they near. Portrait 9:16, letterboxed on desktop.	
+checklist	L4	unlisted	-	Every figure drawn: no emoji, no plain circles.	
+checklist	F1	unlisted	-	Portrait 3-lane bridge; squad slides by drag/keys and auto-fires (arrows from each archer)	
+checklist	F2	unlisted	-	Left lane: rune banner rows (+1, +2, −1, −3, x2) with floating numbers; squad grows/shrinks visibly	
+checklist	F3	unlisted	-	Right lane: wood-and-iron cages with countdowns that free: fire bow, triple arrows, knight elf, eagle	
+checklist	F4	unlisted	-	Centre: endless orc horde; 4 kinds, each different (grunt, fast wolf rider, shield brute, orc thrower who hits archers) + Troll mid-boss and Armored Ogre final boss with health bars	
+checklist	F5	unlisted	-	Juice: sparks, hit flashes, number pops, screen shake on boss hits, gold motes on growth	
+checklist	F6	unlisted	-	Timer, squad count, score, best score kept between visits; win/lose screen with one-tap restart	
+checklist	F7	unlisted	-	Every tuning value in config.js (timings, spawn rates, rune values, cage counts)	
+checklist	S1	unlisted	-	rune banners that add/remove archers · in the slice	
+checklist	S2	unlisted	-	the orc horde with bosses · in the slice	
+checklist	S3	unlisted	-	prisoner cages with allies and upgrades · in the slice	
+checklist	M1	unlisted	-	The squad of 3 archers stands at the near end of the bridge, already firing.	
+checklist	M2	unlisted	-	A rune banner row "+2 | −1" slides down the left lane; a few slow orcs trickle down the centre.	
+checklist	M3	unlisted	-	A drag hint pulses.	
+checklist	M4	unlisted	-	The player slides left, shreds "+2" and sees 2 new archers drop in with a gold ring and a big "+2".	
+checklist	M5	unlisted	-	A cage "12" appears on the right; sliding over, the count ticks down with sparks, and it bursts open to free a knight elf.	
+checklist	M6	unlisted	-	Around 20 s the horde thickens and the player must snap back to centre: the doubled volley mows the line in a spray of numbers.	
+checklist	M7	unlisted	-	The hook pays off there.	
+checklist	C1	unlisted	-	Calm growth for ~20 s; the first real pressure at 30–40 s, a thick wave plus the first fast wolf riders.	
+checklist	C2	unlisted	-	The Troll mid-boss walks in at ~45 s and the Armored Ogre final boss at ~80 s *(provisional)*.	
+checklist	C3	unlisted	-	Each orc that reaches the squad line kills archers equal to its strength; squad at 0, or any boss reaching the line, ends the run *(guessed)*.	
+checklist	C4	unlisted	-	A loss restarts with one tap.	
+checklist	C5	unlisted	-	Later levels: longer, more enemies, new elements.	
+browser	HeadlessChrome/149.0.7827.55
+scene	play	0	title
+scene	play	1	play
+digits	log	bold 16px Georgia, "Palatino Linotype", "Book Antiqua", serif	tabular	0
+digits	log	bold 20px Georgia, "Palatino Linotype", "Book Antiqua", serif	tabular	0
+digits	log	bold 24px Georgia, "Palatino Linotype", "Book Antiqua", serif	tabular	0
+digits	log	bold 15px Georgia, "Palatino Linotype", "Book Antiqua", serif	tabular	0
+digits	log	bold 18px Georgia, "Palatino Linotype", "Book Antiqua", serif	tabular	0
+digits	log	bold 20.99px Georgia, "Palatino Linotype", "Book Antiqua", serif	tabular	0
+digits	log	bold 40px Georgia, "Palatino Linotype", "Book Antiqua", serif	tabular	0
+digits	log	bold 30px Georgia, "Palatino Linotype", "Book Antiqua", serif	tabular	0
+digits	log	bold 20.0198px Georgia, "Palatino Linotype", "Book Antiqua", serif	tabular	0
+digits	log	bold 20.3061px Georgia, "Palatino Linotype", "Book Antiqua", serif	tabular	0
+digits	log	bold 20.0061px Georgia, "Palatino Linotype", "Book Antiqua", serif	tabular	0
+digits	log	bold 20.0001px Georgia, "Palatino Linotype", "Book Antiqua", serif	tabular	0
+measure	step-time	play	0.040	1.500	458
+lane	play	stop	7.6	213
+uncaught	play	0
+text	play	canvas	586,144,598,153	18.0	14.92	inside	-1
+text	play	canvas	603,144,620,153	18.0	16.03	inside	+2
+text	play	canvas	575,181,592,190	18.0	16.35	inside	+2
+text	play	canvas	599,181,612,190	18.0	11.91	inside	-1
+text	play	canvas	589,236,606,245	18.0	17.22	inside	+2
+text	play	canvas	578,327,590,336	18.0	15.50	inside	-1
+text	play	canvas	785,542,795,553	21.4	18.57	inside	4
+text	play	canvas	450,9,462,23	25.9	15.50	inside	0
+text	play	canvas	450,32,495,40	15.8	10.09	inside	BEST 0
+text	play	canvas	587,10,693,20	20.3	18.51	inside	OGRE IN 1:13
+text	play	canvas	532,238,748,256	27.0	14.13	inside	ELF KNIGHT JOINS
+screen	play	drawn
+shot	play	prototypes/archers-of-the-dawn-bridge/evidence/play.png
+responds	changed	4
+overlap	play	+2	ELF KNIGHT JOINS

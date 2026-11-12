@@ -1,0 +1,101 @@
+# Game Brief: Archers of the Dawn Bridge
+
+## In your words
+Juego de acción vertical para móvil (pantalla en vertical), estilo crowd shooter.
+Tema: fantasía épica. Eres un arquero elfo con armadura dorada y élfica sobre un puente
+de piedra en un reino de fantasía. Tu escuadrón dispara flechas automáticamente hacia arriba
+y tú te mueves de izquierda a derecha para elegir a qué carril apuntar.
+Tres carriles:
+- Izquierdo: una fila de estandartes/runas con valores (+1, +2, -1, -3, x2). Al romperlos con
+  flechas sumas o restas arqueros a tu escuadrón. Los negativos castigan apuntar sin pensar.
+- Centro: una horda interminable de orcos que avanza sin parar hacia ti. Cada cierto tiempo
+  aparece un jefe (troll gigante, ogro con armadura) con barra de vida. Si te alcanzan, pierdes.
+- Derecho: jaulas de madera y hierro con elfos prisioneros. Cada jaula tiene un contador que baja
+  con cada flecha; al llegar a 0 se abre y libera aliados o mejoras (arco de fuego, flechas triples,
+  un caballero elfo, un águila).
+La tensión central: crecer (izquierda/derecha) o defenderte (centro) mientras la horda avanza.
+Muchos números flotantes, chispas, partículas, sensación de ejército creciendo. Partidas de 1-2 min.
+Nada de nombres ni lugares de Tolkien; fantasía original.
+Quiero que sea muy llamativo y adictivo. Más adelante irá a Play Store.
+1. Run: tu eliges
+2. Between runs: cada partida empieza de cero
+3. Feel: marea de muchos orcos debiles
+4. Look: tu eliges
+5. Challenge: tu eliges
+6. Controls: tu eliges
+After the questions: vamos a empezar hacerlo y despues vamos mejorando y despues vamos agregando
+niveles, esos nuevos niveles seran con mas tiempo mas enemigos y mas elementos que vayamos agregando
+
+**Pitch:** A golden elf archer squad holds a stone bridge: slide between rune banners that grow your army, cages that free heroes, and an endless orc tide that must never reach you.
+
+**Genre:** crowd shooter / auto-shooter lane runner (survivors-like horde + arcade growth)
+
+**Controls:** drag (finger or mouse) anywhere to slide the squad left/right; arrow keys / A-D too. Arrows fire on their own, straight up from each archer *(provisional)*
+
+**Question:** is the grow-or-defend choice between three lanes tense and fun for a 90-second run?
+
+**Hooks:** three lanes, one squad: where you stand decides whether you grow (runes), gain power (cages) or survive (horde). The army visibly multiplies on screen.
+
+**Intent:** payoff builds (you said: "sensación de ejército creciendo")
+
+## Look and references
+- Look *(provisional)*: bright, glossy mobile-ad fantasy. Mood: epic and sunny, a golden army against a green tide. Shapes: elves slim and tall with pointed helms and long bows; orcs squat, hunched and wide with tusks and jagged blades; trolls huge and lumpy; ogre boxy, plated in iron. Palette: gold and white for the player (brightest), sickly green and dark brown for orcs, warm sandstone bridge, deep teal river and misty violet cliffs behind (held darker and narrower), rune blue (+) and blood red (−), ember orange for fire. Shadows cool violet, light warm gold. Detail goes on the squad, the boss and the number pops, and is kept out of the background. Rules: drawn canvas shapes with a dark soft outline, two-tone cel shading plus glow. Signature: every arrow leaves a thin golden light-trail, and the squad's growth flashes as a rising ring of gold motes.
+- References: hybrid-casual "crowd count" mobile ads (the + / − gates, the swelling crowd); Vampire Survivors (auto-fire, horde pressure, power you can see).
+- View: 2.5D (2D layers with depth) · Camera: fixed, tilted top-down looking up the bridge; things come from the far end and grow as they near. Portrait 9:16, letterboxed on desktop.
+- Every figure drawn: no emoji, no plain circles.
+
+## First minute
+The squad of 3 archers stands at the near end of the bridge, already firing. A rune banner row "+2 | −1" slides down the left lane; a few slow orcs trickle down the centre. A drag hint pulses. The player slides left, shreds "+2" and sees 2 new archers drop in with a gold ring and a big "+2". A cage "12" appears on the right; sliding over, the count ticks down with sparks, and it bursts open to free a knight elf. Around 20 s the horde thickens and the player must snap back to centre: the doubled volley mows the line in a spray of numbers. The hook pays off there.
+
+## Challenge
+Calm growth for ~20 s; the first real pressure at 30–40 s, a thick wave plus the first fast wolf riders. The Troll mid-boss walks in at ~45 s and the Armored Ogre final boss at ~80 s *(provisional)*. Each orc that reaches the squad line kills archers equal to its strength; squad at 0, or any boss reaching the line, ends the run *(guessed)*. A loss restarts with one tap. Later levels: longer, more enemies, new elements.
+
+## Core loop
+- Slide into a lane: runes change the squad count, cages free allies and upgrades, centre kills orcs.
+- More archers = more arrows = faster cages and a stronger defence.
+- The horde keeps thickening, so every second spent growing is a second the centre is undefended.
+- Survive the clock and kill the final boss to win; fall and restart at once.
+
+## Goal & fail state
+- Win: survive the ~90 s run and defeat the Armored Ogre *(provisional)*.
+- Lose: squad reduced to 0, or a boss reaches the squad line.
+
+## Features
+- [x] Portrait 3-lane bridge; squad slides by drag/keys and auto-fires (arrows from each archer)
+- [x] Left lane: rune banner rows (+1, +2, −1, −3, x2) with floating numbers; squad grows/shrinks visibly
+- [x] Right lane: wood-and-iron cages with countdowns that free: fire bow, triple arrows, knight elf, eagle
+- [x] Centre: endless orc horde; 4 kinds, each different (grunt, fast wolf rider, shield brute, orc thrower who hits archers) + Troll mid-boss and Armored Ogre final boss with health bars
+- [x] Juice: sparks, hit flashes, number pops, screen shake on boss hits, gold motes on growth
+- [x] Timer, squad count, score, best score kept between visits; win/lose screen with one-tap restart
+- [x] Every tuning value in config.js (timings, spawn rates, rune values, cage counts)
+
+## Your systems
+- rune banners that add/remove archers · in the slice
+- the orc horde with bosses · in the slice
+- prisoner cages with allies and upgrades · in the slice
+- levels with more time, enemies and elements · later
+
+## Keep
+-
+
+## Avoid
+- Tolkien names, places and characters; original fantasy only
+- permanent upgrades between runs: each run starts from zero
+
+## Out of scope
+- More levels (longer, more enemies, new elements) → grow it
+- Play Store build: this runs in the phone's browser; touch controls are built from your words but no check plays them (not tested yet)
+- Online leaderboards → needs a server: not built yet
+- Ads and paid boosts → not built yet
+
+## Build order
+1. The slice: one 90 s run on the bridge, all three lanes live, the 4 orc kinds, the Troll and the Ogre, win by killing the Ogre, lose at 0 archers.
+2. Tune feel and pacing after play.
+3. Grow it into levels.
+
+---
+**Kill condition:** if after two tuning rounds the side lanes never feel worth the risk of leaving the centre.
+
+**Who it's for / what they feel:** mobile players in short sessions; the rush of a tiny squad becoming an army that floods the bridge.
+
+**Games you love / don't:** the hybrid-casual crowd-count shooter ads (you said)
