@@ -20,6 +20,7 @@
 <div id="wrap"><canvas id="gl"></canvas><canvas id="game"></canvas></div>
 <script src="vendor/three.js"></script>
 <script src="config.js"></script>
+<script src="assets/models/elf_archer.glb.js"></script>
 <script>
 'use strict';
 // Archers of the Dawn Bridge: a portrait crowd shooter, drawn in 3D (three.js) with a 2D HUD layer. One squad of elf archers on a stone
@@ -491,6 +492,98 @@ const arrowMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.05, 1.3)
 arrowMesh.frustumCulled = false; arrowMesh.count = 0;
 for (let i = 0; i < 1000; i++) arrowMesh.setColorAt(i, new THREE.Color(1, 1, 1));
 world.add(arrowMesh);
+// -- real models: a .glb (embedded as base64 in assets/models/<name>.glb.js) replaces the
+// code-built figure of the same kind once it loads; without one, the code figure stays.
+const MODEL_SPEC = { // height in metres before MS, and the turn that makes the model face +z
+  elf_archer: { mesh: 'archer', height: 1.95, yaw: 0 },
+};
+function glbBuffer(b64) {
+  const bin = atob(b64), u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return u.buffer;
+}
+let modelStatus = 'no models';
+// A small GLB reader: geometry at once (positions, uvs, normals, indices, node transforms),
+// the texture when its image has decoded. Enough for the image-to-3D exports we use.
+function readGLB(buf) {
+  const dv = new DataView(buf);
+  if (dv.getUint32(0, true) !== 0x46546C67) throw new Error('not a GLB');
+  let off = 12, json = null, bin = null;
+  while (off < buf.byteLength) {
+    const len = dv.getUint32(off, true), type = dv.getUint32(off + 4, true);
+    if (type === 0x4E4F534A) json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, off + 8, len)));
+    else if (type === 0x004E4942) bin = buf.slice(off + 8, off + 8 + len);
+    off += 8 + len;
+  }
+  const SIZE = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
+  const ARR = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array, 5121: Uint8Array };
+  function acc(i) {
+    const a = json.accessors[i], bv = json.bufferViews[a.bufferView], n = SIZE[a.type], T = ARR[a.componentType];
+    const start = (bv.byteOffset || 0) + (a.byteOffset || 0), stride = bv.byteStride || 0;
+    if (!stride || stride === n * T.BYTES_PER_ELEMENT) return new T(bin.slice(start, start + a.count * n * T.BYTES_PER_ELEMENT));
+    const out = new T(a.count * n), src = new DataView(bin);
+    const get = { 5126: 'getFloat32', 5125: 'getUint32', 5123: 'getUint16', 5121: 'getUint8' }[a.componentType];
+    for (let k = 0; k < a.count; k++) for (let c = 0; c < n; c++) out[k * n + c] = src[get](start + k * stride + c * T.BYTES_PER_ELEMENT, true);
+    return out;
+  }
+  const geos = [];
+  function walk(ni, parent) {
+    const nd = json.nodes[ni], m = new THREE.Matrix4();
+    if (nd.matrix) m.fromArray(nd.matrix);
+    else m.compose(new THREE.Vector3(...(nd.translation || [0, 0, 0])), new THREE.Quaternion(...(nd.rotation || [0, 0, 0, 1])), new THREE.Vector3(...(nd.scale || [1, 1, 1])));
+    const world = parent.clone().multiply(m);
+    if (nd.mesh !== undefined) for (const pr of json.meshes[nd.mesh].primitives) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(acc(pr.attributes.POSITION), 3));
+      if (pr.attributes.TEXCOORD_0 !== undefined) g.setAttribute('uv', new THREE.BufferAttribute(acc(pr.attributes.TEXCOORD_0), 2));
+      if (pr.attributes.NORMAL !== undefined) g.setAttribute('normal', new THREE.BufferAttribute(acc(pr.attributes.NORMAL), 3));
+      if (pr.indices !== undefined) g.setIndex(new THREE.BufferAttribute(acc(pr.indices), 1));
+      g.applyMatrix4(world); geos.push({ g, mat: pr.material });
+    }
+    for (const c of nd.children || []) walk(c, world);
+  }
+  for (const r of (json.scenes[json.scene || 0].nodes)) walk(r, new THREE.Matrix4());
+  let image = null;
+  const mat = json.materials && json.materials[geos[0] ? geos[0].mat || 0 : 0];
+  const ti = mat && mat.pbrMetallicRoughness && mat.pbrMetallicRoughness.baseColorTexture;
+  if (ti) {
+    const img = json.images[json.textures[ti.index].source], bv = json.bufferViews[img.bufferView];
+    image = new Blob([new Uint8Array(bin, bv.byteOffset || 0, bv.byteLength)], { type: img.mimeType || 'image/png' });
+  }
+  return { geo: geos[0] && geos[0].g, image };
+}
+function loadModels() {
+  if (!window.GLB) { modelStatus = 'no embedded models'; return; }
+  for (const name in MODEL_SPEC) {
+    const b64 = window.GLB[name], spec = MODEL_SPEC[name];
+    if (!b64) continue;
+    try {
+      const { geo: g, image } = readGLB(glbBuffer(b64));
+      if (!g) throw new Error('no mesh');
+      g.rotateY(spec.yaw);
+      g.computeBoundingBox();
+      const bb = g.boundingBox, k = spec.height / (bb.max.y - bb.min.y);
+      g.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2);
+      g.scale(k, k, k);
+      if (!g.attributes.normal) g.computeVertexNormals();
+      g.computeBoundingSphere();
+      const mat = new THREE.MeshStandardMaterial({ color: 0xd8c08a, roughness: 0.55, metalness: 0.35 });
+      if (image) {
+        const el = new Image();
+        el.onload = () => {
+          const tex = new THREE.Texture(el); tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = false; tex.anisotropy = 4; tex.needsUpdate = true;
+          mat.map = tex; mat.color.set(0xffffff); mat.needsUpdate = true; modelStatus = 'loaded ' + name + ' (textured)';
+        };
+        el.src = URL.createObjectURL(image);
+      }
+      const im = IM[spec.mesh];
+      im.geometry = g; im.material = mat;
+      modelStatus = 'loaded ' + name;
+      events.push({ model: name, tris: (g.index ? g.index.count : g.attributes.position.count) / 3 });
+    } catch (err) { modelStatus = 'error ' + name + ': ' + err.message; console.warn('model ' + name + ' did not load', err); }
+  }
+}
+loadModels();
 // unique figures: knight, eagles and bosses, each a group with moving parts and its own materials
 function ownMats() { return MAT.map(m => m.clone()); }
 function makeKnight() {
@@ -655,7 +748,7 @@ for (let i = 0; i < 7; i++) mist.push(glow((i - 3) * 9, 1.5 + (i % 3), -48 - (i 
 
 // -- per-frame: copy the simulation into the 3D scene
 const dummy = new THREE.Object3D(), FLASH = new THREE.Color(3, 3, 3), ONE = new THREE.Color(1, 1, 1);
-const FIRE = new THREE.Color(1.0, 0.45, 0.12), GOLDA = new THREE.Color(1.0, 0.86, 0.45);
+const FIRE = new THREE.Color(1.0, 0.45, 0.12), GOLDA = new THREE.Color(1.0, 0.86, 0.45), EMBER = new THREE.Color(1.15, 0.95, 0.8);
 function put(m, i, x, y, z, ry, s, rz = 0, rx = 0, col = ONE) {
   dummy.position.set(x, y, z); dummy.rotation.set(rx, ry, rz); dummy.scale.setScalar(s); dummy.updateMatrix();
   m.setMatrixAt(i, dummy.matrix); m.setColorAt(i, col);
@@ -700,7 +793,7 @@ function renderWorld(t) {
   for (let i = 0; i < nd; i++) {
     const s = slot(i, nd), age = t - T.born[i];
     const drop = age < 0.35 ? (1 - age / 0.35) * 4 : 0;
-    put(IM.archer, i, WX(T.px + s.off), drop + Math.abs(Math.sin(t * 5 + i)) * 0.03, WZ(s.d), Math.PI + Math.sin(t * 3 + i) * 0.05, MS, 0, 0, T.fire > 0 ? GOLDA : ONE);
+    put(IM.archer, i, WX(T.px + s.off), drop + Math.abs(Math.sin(t * 5 + i)) * 0.03, WZ(s.d), Math.PI + Math.sin(t * 3 + i) * 0.05, MS, 0, 0, T.fire > 0 ? EMBER : ONE);
   }
   IM.archer.count = nd; IM.archer.instanceMatrix.needsUpdate = true; IM.archer.instanceColor.needsUpdate = true;
   // knight
@@ -1329,6 +1422,7 @@ const scenes = {
       const t = state.t;
       drawLabels(t);
       textO('The Dawn Bridge: figures', CX, 30, 22, '#ffe9b0');
+      text('models: ' + modelStatus, CX, 56, 14, '#f2e2c4', 'center', 'bold');
       for (const [name, lx, d] of state.fig || []) { const [x, y] = sp(lx, d); textO(name, x, y + 16, 15, '#ffffff'); }
     },
   },

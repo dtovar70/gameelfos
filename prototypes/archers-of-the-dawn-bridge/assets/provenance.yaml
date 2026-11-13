@@ -16,3 +16,15 @@
   tool: "esbuild 0.28.2, one plain script for play from a file"
   date: 2026-11-12
   ships: true
+- path: assets/models/elf_archer.glb
+  origin: ai
+  tool: "TRELLIS image-to-3D (Hugging Face Space), from the person's AI concept image of an elf archer"
+  source: {vendor: "Microsoft TRELLIS (community Space)", product: "TRELLIS", url: https://huggingface.co/spaces/trellis-community/TRELLIS}
+  licence: {id: unknown}
+  date: 2026-11-13
+  ships: true
+- path: assets/models/elf_archer.glb.js
+  origin: code
+  tool: "base64 copy of assets/models/elf_archer.glb, so it loads from a file"
+  date: 2026-11-13
+  ships: true
