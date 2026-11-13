@@ -1,1 +1,2 @@
 iteration 1	look moved from 2D canvas drawing to 3D (three.js): modelled figures, lights, shadows, fog, dawn reflections; orcs and elves recoloured from the person's AI concept images	errors: none	evidence/iteration-1-play.png evidence/iteration-1-figures.png
+iteration 2	camera closer and lower (fov 46, from 0,14,19), figures ~55% bigger, bridge run shortened (d to metres 0.55 to 0.38), bridge 10.8 m wide; announcements moved from mid-screen to a small ribbon under the HUD	errors: none	evidence/iteration-2-play.png evidence/iteration-2-figures.png

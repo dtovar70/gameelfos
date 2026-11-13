@@ -164,10 +164,10 @@ function sfx(name) { // rate-limited so a big army sounds like a volley, not a b
 // the deck depends on d alone: px/py/sAt below are what the 2D overlay (HUD, sparks, numbers)
 // uses to sit on top of the 3D figures.
 const CX = W / 2;       // screen centre, for the HUD
-const BWW = 6;          // half-width of the bridge in metres
-const DZ = 0.55;        // metres per unit of d
-const MS = 0.86;        // figure scale: soldiers are a little smaller than the bridge is wide
-const BOSS_S = 1.12;    // boss scale
+const BWW = 5.4;          // half-width of the bridge in metres
+const DZ = 0.38;        // metres per unit of d
+const MS = 1.12;        // figure scale: soldiers are a little smaller than the bridge is wide
+const BOSS_S = 1.4;    // boss scale
 function WX(lx) { return lx * BWW; }
 function WZ(d) { return -d * DZ; }
 const OL = '#1c1022';   // the outline the 2D HUD icons use
@@ -183,8 +183,8 @@ if (renderer) {
   renderer.shadowMap.enabled = !CHEAP; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 }
 const world = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(55, W / H, 0.1, 420);
-camera.position.set(0, 17.6, 18.8); camera.lookAt(0, 0, -14);
+const camera = new THREE.PerspectiveCamera(46, W / H, 0.1, 420);
+camera.position.set(0, 14, 19); camera.lookAt(0, 1, -12);
 camera.updateMatrixWorld(); camera.updateProjectionMatrix();
 const CAM0 = camera.position.clone();
 const _v = new THREE.Vector3();
@@ -533,7 +533,7 @@ function skyPaint(g, w, h) {
 }
 world.background = canvasTex(8, 512, skyPaint);
 const FOG = new THREE.Color('#d98f78');
-world.fog = new THREE.Fog(FOG, 46, 175);
+world.fog = new THREE.Fog(FOG, 34, 140);
 // image-based light from the same dawn, so polished gold catches the sky
 if (renderer) {
   const envScene = new THREE.Scene();
@@ -717,7 +717,7 @@ function renderWorld(t) {
   let ri = 0;
   for (const a of T.arrows) {
     if (ri >= 1000) break;
-    dummy.position.set(WX(a.lx), 0.95 + Math.max(0, a.d) * 0.006, WZ(a.d)); dummy.rotation.set(0, -a.vlx * 0.5, 0); dummy.scale.setScalar(1); dummy.updateMatrix();
+    dummy.position.set(WX(a.lx), 1.25 + Math.max(0, a.d) * 0.004, WZ(a.d)); dummy.rotation.set(0, -a.vlx * 0.5, 0); dummy.scale.setScalar(1); dummy.updateMatrix();
     arrowMesh.setMatrixAt(ri, dummy.matrix); arrowMesh.setColorAt(ri, a.fire ? FIRE : GOLDA); ri++;
   }
   arrowMesh.count = ri; arrowMesh.instanceMatrix.needsUpdate = true; arrowMesh.instanceColor.needsUpdate = true;
@@ -981,7 +981,7 @@ function updatePlay(dt) {
   const dir = ((down.has('ArrowRight') || down.has('KeyD')) ? 1 : 0) - ((down.has('ArrowLeft') || down.has('KeyA')) ? 1 : 0);
   if (dir) { T.px += dir * tune.moveSpeed * dt; T.moved = true; }
   if (drag.dx) { T.px += drag.dx / BW * tune.dragGain; drag.dx = 0; T.moved = true; }
-  T.px = Math.max(-0.84, Math.min(0.84, T.px));
+  T.px = Math.max(-0.78, Math.min(0.78, T.px));
 
   // director: horde, waves, runes, cages, bosses
   const bossUp = T.ents.some(e => e.type === 'boss');
@@ -1264,9 +1264,10 @@ function drawHud(t) {
     ctx.globalAlpha = a;
     const rg = ctx.createLinearGradient(0, 0, W, 0);
     rg.addColorStop(0, 'rgba(16,9,28,0)'); rg.addColorStop(0.2, 'rgba(16,9,28,0.85)'); rg.addColorStop(0.8, 'rgba(16,9,28,0.85)'); rg.addColorStop(1, 'rgba(16,9,28,0)');
-    ctx.fillStyle = rg; ctx.fillRect(0, 306, W, 48);
-    ctx.fillStyle = 'rgba(255,213,90,0.7)'; ctx.fillRect(60, 306, W - 120, 2); ctx.fillRect(60, 352, W - 120, 2);
-    textO(T.banner.txt, CX, 330, 26, T.banner.col); ctx.globalAlpha = 1;
+    const bY = by + 14; // below the boss bars, over the sky: never across the lanes
+    ctx.fillStyle = rg; ctx.fillRect(0, bY - 16, W, 32);
+    ctx.fillStyle = 'rgba(255,213,90,0.7)'; ctx.fillRect(90, bY - 16, W - 180, 1.5); ctx.fillRect(90, bY + 15, W - 180, 1.5);
+    textO(T.banner.txt, CX, bY, 18, T.banner.col); ctx.globalAlpha = 1;
   }
   if (!T.moved && T.t < 12) {
     const a = 0.6 + Math.sin(t * 5) * 0.4, hx = CX + Math.sin(t * 2.4) * 60, hy = 925;
