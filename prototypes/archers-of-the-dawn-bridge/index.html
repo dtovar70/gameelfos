@@ -20,6 +20,7 @@
 <div id="wrap"><canvas id="gl"></canvas><canvas id="game"></canvas></div>
 <script src="vendor/three.js"></script>
 <script src="config.js"></script>
+<script src="assets/models/elf_archer_mixamo.glb.js"></script>
 <script>
 'use strict';
 // Archers of the Dawn Bridge: a portrait crowd shooter, drawn in 3D (three.js) with a 2D HUD layer. One squad of elf archers on a stone
@@ -608,6 +609,75 @@ function loadModels() {
   }
 }
 loadModels();
+// -- the Mixamo archer: one skinned model is animated, and each frame its pose is copied into
+// plain geometry that the whole squad shares as instances (the squad aims and looses as one).
+const RIGGED = { erika: null };
+const ARCHER_HEIGHT = 1.8; // metres before MS
+function loadRigged() {
+  const b64 = window.GLB && window.GLB.erika;
+  if (!b64 || !THREE.GLTFLoader) return;
+  modelStatus = 'parsing erika';
+  new THREE.GLTFLoader().parse(glbBuffer(b64), '', gltf => {
+    const root = gltf.scene; root.updateMatrixWorld(true);
+    const skinned = []; root.traverse(o => { if (o.isSkinnedMesh) skinned.push(o); });
+    if (!skinned.length) { modelStatus = 'erika: no skinned mesh'; return; }
+    const box = new THREE.Box3(), v = new THREE.Vector3();
+    for (const sm of skinned) {
+      sm.skeleton.update();
+      const pa = sm.geometry.attributes.position;
+      for (let i = 0; i < pa.count; i += 5) { v.fromBufferAttribute(pa, i); sm.applyBoneTransform(i, v); v.applyMatrix4(sm.matrixWorld); box.expandByPoint(v); }
+    }
+    const k = ARCHER_HEIGHT / (box.max.y - box.min.y);
+    const norm = new THREE.Matrix4().makeScale(k, k, k).multiply(new THREE.Matrix4().makeTranslation(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2));
+    const texs = (window.GLBTEX && window.GLBTEX.erika) || {};
+    const parts = skinned.map(sm => {
+      const src = sm.geometry, n = src.attributes.position.count, g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
+      g.setAttribute('normal', src.attributes.normal.clone());
+      if (src.attributes.uv) g.setAttribute('uv', src.attributes.uv);
+      if (src.index) g.setIndex(src.index);
+      const mat = new THREE.MeshStandardMaterial({ color: 0xc8c0b0, roughness: 0.7, metalness: 0.1 });
+      const url = texs[sm.material && sm.material.name];
+      if (url) {
+        const el = new Image();
+        el.onload = () => { const t = new THREE.Texture(el); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; t.needsUpdate = true; mat.map = t; mat.color.set(0xffffff); mat.needsUpdate = true; };
+        el.src = url;
+      }
+      const im = new THREE.InstancedMesh(g, mat, 64);
+      im.instanceMatrix = IM.archer.instanceMatrix; im.instanceColor = IM.archer.instanceColor;
+      im.frustumCulled = false; im.castShadow = true; im.count = 0; world.add(im);
+      return { sm, g, im, m: new THREE.Matrix4() };
+    });
+    const mixer = new THREE.AnimationMixer(root), act = {};
+    for (const c of gltf.animations) act[c.name] = mixer.clipAction(c);
+    if (act.shoot) { act.shoot.setLoop(THREE.LoopOnce, 1); act.shoot.clampWhenFinished = true; }
+    if (act.aim) act.aim.play();
+    mixer.addEventListener('finished', e => { if (e.action === act.shoot && act.aim) { act.aim.reset().play(); act.aim.crossFadeFrom(act.shoot, 0.15, false); } });
+    RIGGED.erika = { root, mixer, act, parts, norm, last: null, nextShot: 1.2 };
+    IM.archer.visible = false; IM.archer.userData.ol.visible = false;
+    modelStatus = 'loaded erika (animated)';
+  }, err => { modelStatus = 'error erika: ' + (err && err.message); console.warn('erika did not load', err); });
+}
+loadRigged();
+const _sv = new THREE.Vector3();
+function poseRigged(t) { // advance the archer's animation and copy the pose into the shared geometry
+  const R = RIGGED.erika; if (!R) return;
+  const dt = R.last === null ? 0 : Math.min(0.1, Math.max(0, t - R.last)); R.last = t;
+  if (R.act.shoot && t >= R.nextShot) {
+    R.nextShot = t + 1.6;
+    R.act.shoot.reset().play(); if (R.act.aim) R.act.shoot.crossFadeFrom(R.act.aim, 0.1, false);
+  }
+  R.mixer.update(dt);
+  R.root.updateMatrixWorld(true);
+  for (const part of R.parts) {
+    const sm = part.sm; sm.skeleton.update();
+    const src = sm.geometry.attributes.position, dst = part.g.attributes.position;
+    part.m.multiplyMatrices(R.norm, sm.matrixWorld);
+    for (let i = 0; i < src.count; i++) { _sv.fromBufferAttribute(src, i); sm.applyBoneTransform(i, _sv); _sv.applyMatrix4(part.m); dst.setXYZ(i, _sv.x, _sv.y, _sv.z); }
+    dst.needsUpdate = true;
+    part.im.count = IM.archer.count;
+  }
+}
 // unique figures: knight, eagles and bosses, each a group with moving parts, its own materials and ink
 function ownMats() { return MAT.map(m => m.clone()); }
 function inked(geo, mats, ink = INK) { // a mesh and its outline, as one group
@@ -857,6 +927,7 @@ function renderWorld(t) {
   mist.forEach((s, i) => { s.position.x = ((i * 9 + t * 1.2) % 66) - 33; });
   riverTex.offset.y = -t * 0.02;
   for (const k in IM) IM[k].userData.ol.count = IM[k].count;
+  poseRigged(t);
   renderer.render(world, camera);
 }
 

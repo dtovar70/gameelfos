@@ -33,6 +33,8 @@ After play: mira se sigue viendo el mensjae en el medio esta bien entonces así 
 After play: ya guarde el .glb del arquero generado en 3d por trellis (assets/models/elf_archer.glb, made with TRELLIS from the person's archer image; Meshy, Tripo and Rodin all charged to download)
 After play: el resultado no es el mas bonito me imagino porque la imagen en tres d no esta tan buena veredad ?
 After play: así se ve beno si hacerlo estilizado es mas facil que hacerlo realista en tres d adelante
+After play: que tengo que hacer para que se aparezca a lo que te pase en las imagenes uqe te basaras que son los juegos de last z
+After play: (Mixamo) ya ambas las puse en model (Erika Archer with Standing Aim Idle 01 and a shoot clip)
 
 **Pitch:** A golden elf archer squad holds a stone bridge: slide between rune banners that grow your army, cages that free heroes, and an endless orc tide that must never reach you.
 
@@ -87,6 +89,7 @@ Calm growth for ~20 s; the first real pressure at 30–40 s, a thick wave plus t
 - la tematica si esta bastante excelente; me gusta bastante la idea *(you said)*
 
 ## Avoid
+- Last Z's name, art, characters and UI: the genre's look (realistic 3D crowds, number gates) is fine, a copy is not
 - los anuncios de que viene el troll o etc salen en todo el medio de la pantalla y tapa la visión *(you said)*: announcements stay small, up in the sky under the HUD, as light see-through text (que sea mas claro para que no tape la pantalla)
 - Tolkien names, places and characters; original fantasy only
 - permanent upgrades between runs: each run starts from zero

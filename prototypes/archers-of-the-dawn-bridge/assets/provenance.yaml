@@ -28,3 +28,15 @@
   tool: "base64 copy of assets/models/elf_archer.glb, so it loads from a file"
   date: 2026-11-13
   ships: true
+- path: assets/models/elf_archer_mixamo.glb
+  origin: licensed
+  tool: "Mixamo character Erika Archer with the clips Standing Aim Idle 01 and a shoot clip, downloaded as FBX by the person; FBX2glTF, then a script kept the body and clothes, dropped eyes and lashes, cut textures to 512 px JPEG and joined both clips"
+  source: {vendor: Adobe, product: "Mixamo (Erika Archer)", url: https://www.mixamo.com}
+  licence: {id: "Mixamo terms (check before release)"}
+  date: 2026-11-13
+  ships: true
+- path: assets/models/elf_archer_mixamo.glb.js
+  origin: code
+  tool: "base64 copy of elf_archer_mixamo.glb plus its two 512 px textures, so it loads from a file"
+  date: 2026-11-13
+  ships: true
