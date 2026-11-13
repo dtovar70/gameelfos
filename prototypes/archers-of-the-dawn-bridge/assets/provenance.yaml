@@ -40,3 +40,15 @@
   tool: "base64 copy of elf_archer_mixamo.glb plus its two 512 px textures, so it loads from a file"
   date: 2026-11-13
   ships: true
+- path: assets/models/warrok.glb
+  origin: licensed
+  tool: "Mixamo character Warrok W Kurniawan with the clips Mutant Run and Mutant Walking, downloaded as FBX by the person; FBX2glTF, then build_rig.py joined the clips and stripped images"
+  source: {vendor: Adobe, product: "Mixamo (Warrok W Kurniawan)", url: https://www.mixamo.com}
+  licence: {id: "Mixamo terms (check before release)"}
+  date: 2026-11-13
+  ships: true
+- path: assets/models/warrok.glb.js
+  origin: code
+  tool: "base64 copy of warrok.glb plus three 512 px recolourings of its diffuse (orc, troll, ogre)"
+  date: 2026-11-13
+  ships: true

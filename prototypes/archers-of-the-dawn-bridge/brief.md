@@ -36,6 +36,7 @@ After play: así se ve beno si hacerlo estilizado es mas facil que hacerlo reali
 After play: que tengo que hacer para que se aparezca a lo que te pase en las imagenes uqe te basaras que son los juegos de last z
 After play: (Mixamo) ya ambas las puse en model (Erika Archer with Standing Aim Idle 01 and a shoot clip)
 After play: si recoloreala mientras busco algo como un ogro
+After play: este me aparece pero solo con esa animación sirve (Warrok W Kurniawan); ya estan en models (Mutant Walking, Mutant Run)
 
 **Pitch:** A golden elf archer squad holds a stone bridge: slide between rune banners that grow your army, cages that free heroes, and an endless orc tide that must never reach you.
 
