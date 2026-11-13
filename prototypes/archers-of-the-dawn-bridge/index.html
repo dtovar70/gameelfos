@@ -22,6 +22,7 @@
 <script src="config.js"></script>
 <script src="assets/models/elf_archer_mixamo.glb.js"></script>
 <script src="assets/models/warrok.glb.js"></script>
+<script src="assets/models/knight.glb.js"></script>
 <script>
 'use strict';
 // Archers of the Dawn Bridge: a portrait crowd shooter, drawn in 3D (three.js) with a 2D HUD layer. One squad of elf archers on a stone
@@ -616,6 +617,7 @@ const RIG_SPECS = [
   { glb: 'erika', clip: 'aim', shoot: 'shoot', height: 1.8, crowd: 'archer' },              // the squad
   { glb: 'warrok', clip: 'run', height: 2.15, crowd: 'grunt', texKey: 'orc' },              // the horde's grunts
   { glb: 'warrok', clip: 'walk', height: 3.9, bosses: [['TROLL', 'troll', 1], ['OGRE', 'ogre', 1.15]] },
+  { glb: 'knight', clip: 'idle', fight: 'attack', height: 1.95, bosses: [['KNIGHT', null, 1]] },             // the freed elf knight
 ];
 const RIGS = [];
 function makeRig(spec) {
@@ -658,10 +660,10 @@ function makeRig(spec) {
         part.ims.push([im, host]);
       }
       for (const [gname, texKey, size] of spec.bosses || []) {
-        const grp = { TROLL, OGRE }[gname];
-        const mat = material(texs[texKey]);
+        const grp = { TROLL, OGRE, KNIGHT }[gname];
+        const mat = material(texKey ? texs[texKey] : texs[sm.material && sm.material.name]);
         const mesh = new THREE.Mesh(g, mat); mesh.castShadow = true; mesh.frustumCulled = false; mesh.scale.setScalar(size);
-        for (const c of grp.children) c.visible = false;
+        if (!grp.userData.rigged) { for (const c of grp.children) c.visible = false; grp.userData.rigged = true; }
         grp.add(mesh); grp.userData.mats.push(mat);
       }
       return part;
@@ -682,6 +684,12 @@ const _sv = new THREE.Vector3();
 function poseRigs(t) { // advance each rig's animation and copy its pose into the shared geometry
   for (const R of RIGS) {
     const dt = R.last === null ? 0 : Math.min(0.1, Math.max(0, t - R.last)); R.last = t;
+    const fight = R.spec.fight && R.act[R.spec.fight];
+    if (fight) {
+      const busy = state.ents.some(e => e.held);
+      if (busy && !fight.isRunning()) { fight.reset().play(); fight.crossFadeFrom(R.act[R.spec.clip], 0.15, false); }
+      if (!busy && fight.isRunning() && !R.act[R.spec.clip].isRunning()) { R.act[R.spec.clip].reset().play(); R.act[R.spec.clip].crossFadeFrom(fight, 0.2, false); }
+    }
     const shoot = R.spec.shoot && R.act[R.spec.shoot];
     if (shoot && t >= R.nextShot) { R.nextShot = t + 1.6; shoot.reset().play(); shoot.crossFadeFrom(R.act[R.spec.clip], 0.1, false); }
     R.mixer.update(dt);
@@ -916,7 +924,7 @@ function renderWorld(t) {
   // knight
   const kn = T.allies.find(a => a.type === 'knight');
   KNIGHT.visible = !!kn;
-  if (kn) { KNIGHT.position.set(WX(kn.lx), 0, WZ(kn.d)); KNIGHT.rotation.y = Math.PI; KNIGHT.scale.setScalar(MS * 1.15); KNIGHT.userData.arm.rotation.x = -0.6 + Math.sin(kn.t * 9) * 0.9; }
+  if (kn) { KNIGHT.position.set(WX(kn.lx), 0, WZ(kn.d)); KNIGHT.rotation.y = Math.PI; KNIGHT.scale.setScalar(MS * 1.15); KNIGHT.userData.arm.rotation.x = -0.6 + Math.sin(kn.t * 9) * 0.9; KNIGHT.userData.arm.visible = !RIGS.some(R => R.spec.glb === 'knight'); }
   // eagles
   let ei = 0;
   for (const al of T.allies) {
