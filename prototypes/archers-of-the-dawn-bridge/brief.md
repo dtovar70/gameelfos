@@ -37,6 +37,7 @@ After play: que tengo que hacer para que se aparezca a lo que te pase en las ima
 After play: (Mixamo) ya ambas las puse en model (Erika Archer with Standing Aim Idle 01 and a shoot clip)
 After play: si recoloreala mientras busco algo como un ogro
 After play: este me aparece pero solo con esa animación sirve (Warrok W Kurniawan); ya estan en models (Mutant Walking, Mutant Run)
+After play: como hago para agarrar la animación atacando ? ademas quiero que el juego se vea mas cerca puedes ir haciendo eso mientrs me dice como hago para agarrar una animacion de ese personaje atacando
 
 **Pitch:** A golden elf archer squad holds a stone bridge: slide between rune banners that grow your army, cages that free heroes, and an endless orc tide that must never reach you.
 
