@@ -29,6 +29,7 @@ After play: okey me gusta bastante la idea pero ahora quiero que le agreguemos g
 After play: Pasar a 3D (chosen over AI 2D images and improving the drawn art)
 After play: la IA me hizo esas imagenes en 3 de de modelos de orgos y elfos gratuitos si te sirve como base avisame (two AI concept images: a gold-and-green elf knight with silver braided hair, a grey-green orc in spiked steel plate with an axe and a wooden shield)
 After play: me gusta pero siento que se sigue viendo feo tenemos que hacerlo mas real que se vean mas cerca que se vea mas grande que necesito hacer para que hagas eso algo que no me gusta es que los anuncios de que viene el troll o etc salen en todo el medio de la pantalla y tapa la visión
+After play: mira se sigue viendo el mensjae en el medio esta bien entonces así pero que sea mas claro para que no tape la pantalla, a demas quiero que se vea mas cerca aun ya que se ve bastante lejos aun a mi criterio
 
 **Pitch:** A golden elf archer squad holds a stone bridge: slide between rune banners that grow your army, cages that free heroes, and an endless orc tide that must never reach you.
 
@@ -83,7 +84,7 @@ Calm growth for ~20 s; the first real pressure at 30–40 s, a thick wave plus t
 - la tematica si esta bastante excelente; me gusta bastante la idea *(you said)*
 
 ## Avoid
-- los anuncios de que viene el troll o etc salen en todo el medio de la pantalla y tapa la visión *(you said)*: announcements stay small, up in the sky under the HUD
+- los anuncios de que viene el troll o etc salen en todo el medio de la pantalla y tapa la visión *(you said)*: announcements stay small, up in the sky under the HUD, as light see-through text (que sea mas claro para que no tape la pantalla)
 - Tolkien names, places and characters; original fantasy only
 - permanent upgrades between runs: each run starts from zero
 

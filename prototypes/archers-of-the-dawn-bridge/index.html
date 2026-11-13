@@ -183,10 +183,11 @@ if (renderer) {
   renderer.shadowMap.enabled = !CHEAP; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 }
 const world = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(46, W / H, 0.1, 420);
-camera.position.set(0, 14, 19); camera.lookAt(0, 1, -12);
+const camera = new THREE.PerspectiveCamera(40, W / H, 0.1, 420);
+const CAM_Y = 12, CAM_Z = 16, LOOK_Y = 1.2, LOOK_Z = -8;
+camera.position.set(0, CAM_Y, CAM_Z); camera.lookAt(0, LOOK_Y, LOOK_Z);
 camera.updateMatrixWorld(); camera.updateProjectionMatrix();
-const CAM0 = camera.position.clone();
+let camX = 0; // the camera slides with the squad so its lane is always in view
 const _v = new THREE.Vector3();
 function sp(lx, d, h = 0) { _v.set(WX(lx), h, WZ(d)).project(camera); return [(_v.x + 1) / 2 * W, (1 - _v.y) / 2 * H]; }
 function px(lx, d) { return sp(lx, d)[0]; }
@@ -660,7 +661,14 @@ function put(m, i, x, y, z, ry, s, rz = 0, rx = 0, col = ONE) {
   m.setMatrixAt(i, dummy.matrix); m.setColorAt(i, col);
 }
 function flashMats(g, on) { for (const m of g.userData.mats) if (m.emissive) m.emissive.setScalar(on ? 0.9 : 0); }
+function aimCamera() {
+  const T = state;
+  camX = T.camX || 0;
+  const sx = T.shakeM > 0 ? (fxr() - 0.5) * T.shakeM * 0.05 : 0, sy = T.shakeM > 0 ? (fxr() - 0.5) * T.shakeM * 0.05 : 0;
+  camera.position.set(camX + sx, CAM_Y + sy, CAM_Z); camera.lookAt(camX, LOOK_Y, LOOK_Z); camera.updateMatrixWorld();
+}
 function renderWorld(t) {
+  aimCamera();
   if (!renderer) return;
   const T = state;
   const n = { grunt: 0, wolf: 0, brute: 0, thrower: 0, good: 0, bad: 0, cage: 0 };
@@ -727,8 +735,6 @@ function renderWorld(t) {
   laneGlow.material.color.set(lane === -1 ? 0x6aa0ff : lane === 1 ? 0xffb050 : 0xffe6a0);
   mist.forEach((s, i) => { s.position.x = ((i * 9 + t * 1.2) % 66) - 33; });
   riverTex.offset.y = -t * 0.02;
-  camera.position.copy(CAM0);
-  if (T.shakeM > 0) camera.position.add(_v.set((fxr() - 0.5) * T.shakeM * 0.05, (fxr() - 0.5) * T.shakeM * 0.05, 0));
   renderer.render(world, camera);
 }
 
@@ -982,6 +988,7 @@ function updatePlay(dt) {
   if (dir) { T.px += dir * tune.moveSpeed * dt; T.moved = true; }
   if (drag.dx) { T.px += drag.dx / BW * tune.dragGain; drag.dx = 0; T.moved = true; }
   T.px = Math.max(-0.78, Math.min(0.78, T.px));
+  T.camX = (T.camX || 0) + (WX(T.px) * 0.6 - (T.camX || 0)) * Math.min(1, dt * 7);
 
   // director: horde, waves, runes, cages, bosses
   const bossUp = T.ents.some(e => e.type === 'boss');
@@ -1262,12 +1269,9 @@ function drawHud(t) {
   if (T.banner) {
     const a = Math.min(1, T.banner.t * 3);
     ctx.globalAlpha = a;
-    const rg = ctx.createLinearGradient(0, 0, W, 0);
-    rg.addColorStop(0, 'rgba(16,9,28,0)'); rg.addColorStop(0.2, 'rgba(16,9,28,0.85)'); rg.addColorStop(0.8, 'rgba(16,9,28,0.85)'); rg.addColorStop(1, 'rgba(16,9,28,0)');
-    const bY = by + 14; // below the boss bars, over the sky: never across the lanes
-    ctx.fillStyle = rg; ctx.fillRect(0, bY - 16, W, 32);
-    ctx.fillStyle = 'rgba(255,213,90,0.7)'; ctx.fillRect(90, bY - 16, W - 180, 1.5); ctx.fillRect(90, bY + 15, W - 180, 1.5);
-    textO(T.banner.txt, CX, bY, 18, T.banner.col); ctx.globalAlpha = 1;
+    const bY = by + 8; // below the boss bars, over the sky: never across the lanes
+    ctx.globalAlpha = a * 0.85;
+    textO(T.banner.txt, CX, bY, 17, T.banner.col); ctx.globalAlpha = 1;
   }
   if (!T.moved && T.t < 12) {
     const a = 0.6 + Math.sin(t * 5) * 0.4, hx = CX + Math.sin(t * 2.4) * 60, hy = 925;
