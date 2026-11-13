@@ -20,7 +20,6 @@
 <div id="wrap"><canvas id="gl"></canvas><canvas id="game"></canvas></div>
 <script src="vendor/three.js"></script>
 <script src="config.js"></script>
-<script src="assets/models/elf_archer.glb.js"></script>
 <script>
 'use strict';
 // Archers of the Dawn Bridge: a portrait crowd shooter, drawn in 3D (three.js) with a 2D HUD layer. One squad of elf archers on a stone
@@ -200,19 +199,29 @@ function sAt(d) { return (py(d) - sp(0, d, 1)[1]) / H0; }
 let sceneSeed = 7;
 function srand() { sceneSeed = (sceneSeed * 1664525 + 1013904223) >>> 0; return sceneSeed / 4294967296; }
 
-// -- materials: vertex-coloured, three kinds (cloth/skin, polished metal, glowing)
+// -- materials: stylized toon shading (three flat tones), vertex colours, a dark ink outline
+const TOON_RAMP = (() => {
+  const t = new THREE.DataTexture(new Uint8Array([92, 92, 92, 255, 178, 178, 178, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat);
+  t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t;
+})();
 const MAT = [
-  new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0 }),
-  new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.9 }),
-  new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
+  new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON_RAMP }),                       // cloth, skin, wood
+  new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: TOON_RAMP, emissive: 0x2a1c06 }),   // gold and steel: a touch of self-light
+  new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),                            // eyes, runes, embers
 ];
+function inkMaterial(width) { // inverted hull: the back faces, pushed out along the normal, drawn dark
+  const m = new THREE.MeshBasicMaterial({ color: 0x1c1022, side: THREE.BackSide });
+  m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n  transformed += normalize(normal) * ${width.toFixed(3)};`); };
+  return m;
+}
+const INK = inkMaterial(0.028), INK_BIG = inkMaterial(0.05);
 const G = {
   box: new THREE.BoxGeometry(1, 1, 1),
-  sph: new THREE.SphereGeometry(1, 14, 10),
-  cyl: new THREE.CylinderGeometry(1, 1, 1, 12),
-  cone: new THREE.ConeGeometry(1, 1, 12),
+  sph: new THREE.SphereGeometry(1, 16, 12),
+  cyl: new THREE.CylinderGeometry(1, 1, 1, 14),
+  cone: new THREE.ConeGeometry(1, 1, 14),
+  cap: new THREE.CapsuleGeometry(1, 1, 4, 12),
 };
-// A model is a list of parts merged into one geometry with material groups: one draw call each.
 function M() { return []; }
 const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _m = new THREE.Matrix4();
 function add(parts, geo, color, mat, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) {
@@ -220,6 +229,10 @@ function add(parts, geo, color, mat, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry
   _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _s.set(sx, sy, sz));
   g.applyMatrix4(_m);
   parts.push({ g, c: new THREE.Color(color), mat });
+}
+// a capsule limb from a radius and a length (the round ends add 2r)
+function limb(p, color, mat, x, y, z, r, len, rx = 0, ry = 0, rz = 0) {
+  add(p, new THREE.CapsuleGeometry(r, len, 4, 10), color, mat, x, y, z, 1, 1, 1, rx, ry, rz);
 }
 function build(parts) {
   const pos = [], nor = [], col = [], groups = [];
@@ -245,248 +258,259 @@ function build(parts) {
   return g;
 }
 const C = {
-  gold: '#f2c23a', goldD: '#c9922a', emerald: '#1f7a62', emeraldD: '#165a49', skin: '#f0d6bc',
-  hair: '#dfe3e6', leather: '#5a3a22', bootD: '#3a2618', wood: '#6e4a2a', iron: '#6d707a',
-  orc: '#6f7f58', orcD: '#566346', orcY: '#7c8a5a', steel: '#a8adb5', fur: '#7a5a3a', red: '#ff3020', bone: '#efe6cc', white: '#ffffff',
-  wolf: '#7b7883', wolfD: '#55525c', troll: '#6c827a', trollD: '#56695f', moss: '#4f7a3a',
-  ogre: '#a5633a', blue: '#2f6fe0', blueL: '#9fd4ff', crim: '#c0282a', crimL: '#ffb0a0',
+  gold: '#ffc93c', goldD: '#e09a1c', emerald: '#22a37c', emeraldD: '#167a5c', teal: '#2fc4a4', skin: '#ffe0c4',
+  hair: '#eef2f6', leather: '#7a4a28', bootD: '#4a2c1a', wood: '#8a5a30', iron: '#7d828e', steel: '#b8c0cc',
+  orc: '#7fb04a', orcD: '#5e8a34', orcY: '#9ab84e', red: '#ff3020', bone: '#fff3d6', white: '#ffffff', fur: '#8a6440',
+  wolf: '#8d8a9a', wolfD: '#605d6c', troll: '#7c9a8c', trollD: '#5e7a6c', moss: '#5f9a44',
+  ogre: '#d07848', blue: '#3a7cf0', blueL: '#bfe4ff', crim: '#e0303a', crimL: '#ffd0c8', black: '#1c1418',
 };
-// Elf archer (faces +z; turned round on the bridge, so the cloak and helm face the camera)
+// Elf archer (faces +z; turned round on the bridge, so the cloak, braids and quiver face the camera)
 function mArcher() {
   const p = M();
-  add(p, G.box, C.leather, 0, -0.11, 0.4, 0, 0.14, 0.8, 0.16); add(p, G.box, C.leather, 0, 0.11, 0.4, 0, 0.14, 0.8, 0.16);
-  add(p, G.box, C.bootD, 0, -0.11, 0.08, 0.03, 0.16, 0.16, 0.24); add(p, G.box, C.bootD, 0, 0.11, 0.08, 0.03, 0.16, 0.16, 0.24);
-  add(p, new THREE.CylinderGeometry(0.27, 0.34, 0.34, 12), C.emerald, 0, 0, 0.66, 0);
-  add(p, new THREE.CylinderGeometry(0.2, 0.26, 0.62, 12), C.gold, 1, 0, 1.02, 0);
-  add(p, G.box, C.leather, 0, 0, 0.78, 0, 0.5, 0.08, 0.4);
-  add(p, G.box, C.goldD, 1, 0, 0.78, 0.2, 0.08, 0.08, 0.04);
-  add(p, G.box, C.emerald, 0, 0, 0.88, -0.25, 0.4, 0.86, 0.05, 0.12, 0, 0);       // cloak
-  add(p, G.box, C.gold, 1, 0, 0.47, -0.29, 0.42, 0.05, 0.06, 0.12, 0, 0);         // cloak hem
-  add(p, G.sph, C.gold, 1, -0.26, 1.3, 0, 0.14, 0.1, 0.14); add(p, G.sph, C.gold, 1, 0.26, 1.3, 0, 0.14, 0.1, 0.14);
-  add(p, G.sph, C.skin, 0, 0, 1.5, 0, 0.14, 0.16, 0.14);
-  add(p, G.box, C.hair, 0, 0, 1.36, -0.12, 0.26, 0.42, 0.08);
-  add(p, G.cyl, C.hair, 0, -0.08, 1.08, -0.16, 0.035, 0.4, 0.035); add(p, G.cyl, C.hair, 0, 0.08, 1.08, -0.16, 0.035, 0.4, 0.035);
-  add(p, G.box, '#2aa58a', 0, 0, 0.62, 0.27, 0.22, 0.5, 0.03);
-  add(p, G.cone, C.skin, 0, -0.15, 1.53, 0, 0.03, 0.14, 0.03, 0, 0, 1.2); add(p, G.cone, C.skin, 0, 0.15, 1.53, 0, 0.03, 0.14, 0.03, 0, 0, -1.2);
-  add(p, new THREE.CylinderGeometry(0.155, 0.16, 0.1, 12), C.gold, 1, 0, 1.6, 0);
-  add(p, G.cone, C.gold, 1, 0, 1.78, 0, 0.16, 0.3, 0.16);
-  add(p, G.box, C.emerald, 0, -0.2, 1.3, 0.22, 0.09, 0.42, 0.09, -1.1, 0, 0.2);   // bow arm
-  add(p, G.box, C.emerald, 0, 0.18, 1.28, 0.12, 0.09, 0.38, 0.09, -0.9, 0, -0.2); // draw arm
-  add(p, new THREE.TorusGeometry(0.55, 0.024, 5, 16, Math.PI), C.wood, 0, -0.18, 1.38, 0.42, 1, 1, 1, 0, -Math.PI / 2, -Math.PI / 2);
-  add(p, G.box, C.gold, 1, -0.18, 1.93, 0.42, 0.05, 0.06, 0.05); add(p, G.box, C.gold, 1, -0.18, 0.83, 0.42, 0.05, 0.06, 0.05);
-  add(p, G.box, C.white, 0, -0.18, 1.38, 0.3, 0.012, 1.1, 0.012);
+  limb(p, C.leather, 0, -0.1, 0.24, 0, 0.085, 0.22); limb(p, C.leather, 0, 0.1, 0.24, 0, 0.085, 0.22);
+  add(p, G.sph, C.bootD, 0, -0.1, 0.07, 0.04, 0.11, 0.08, 0.15); add(p, G.sph, C.bootD, 0, 0.1, 0.07, 0.04, 0.11, 0.08, 0.15);
+  add(p, new THREE.CylinderGeometry(0.17, 0.3, 0.36, 14), C.emerald, 0, 0, 0.5, 0);
+  add(p, G.sph, C.emerald, 0, 0, 0.78, 0, 0.23, 0.26, 0.2);
+  add(p, G.sph, C.gold, 1, 0, 0.82, 0.05, 0.22, 0.22, 0.17);
+  add(p, new THREE.CylinderGeometry(0.21, 0.21, 0.07, 14), C.leather, 0, 0, 0.62, 0);
+  add(p, G.sph, C.gold, 1, -0.22, 0.95, 0, 0.12, 0.09, 0.12); add(p, G.sph, C.gold, 1, 0.22, 0.95, 0, 0.12, 0.09, 0.12);
+  add(p, G.box, C.emeraldD, 0, 0, 0.72, -0.2, 0.42, 0.62, 0.05, 0.12, 0, 0);          // cloak
+  add(p, G.box, C.gold, 1, 0, 0.42, -0.24, 0.43, 0.05, 0.06, 0.12, 0, 0);             // cloak hem
+  add(p, G.sph, C.skin, 0, 0, 1.22, 0, 0.245, 0.245, 0.235);                         // big head
+  add(p, G.sph, C.gold, 1, 0, 1.28, -0.05, 0.27, 0.25, 0.26);                        // elven helm, gold
+  add(p, G.box, C.goldD, 1, 0, 1.47, -0.08, 0.06, 0.12, 0.42);                        // crest
+  add(p, G.cone, C.goldD, 1, -0.26, 1.34, -0.12, 0.06, 0.3, 0.06, -1.2, 0, 0.5);      // small wings sweeping back
+  add(p, G.cone, C.goldD, 1, 0.26, 1.34, -0.12, 0.06, 0.3, 0.06, -1.2, 0, -0.5);
+  limb(p, C.hair, 0, -0.11, 0.98, -0.2, 0.05, 0.3); limb(p, C.hair, 0, 0.11, 0.98, -0.2, 0.05, 0.3);
+  add(p, G.cone, C.skin, 0, -0.26, 1.24, 0.02, 0.045, 0.2, 0.045, 0, 0, 1.0); add(p, G.cone, C.skin, 0, 0.26, 1.24, 0.02, 0.045, 0.2, 0.045, 0, 0, -1.0);
+  add(p, G.box, C.black, 2, -0.09, 1.22, 0.25, 0.05, 0.08, 0.02); add(p, G.box, C.black, 2, 0.09, 1.22, 0.25, 0.05, 0.08, 0.02);
+  add(p, G.cyl, C.leather, 0, 0.12, 0.9, -0.24, 0.08, 0.5, 0.08, 0, 0, 0.3);         // quiver
+  for (const dx of [-0.03, 0.02, 0.07]) add(p, G.cone, C.white, 0, 0.2 + dx, 1.2, -0.24, 0.035, 0.12, 0.035, 0, 0, 0.3);
+  limb(p, C.emerald, 0, -0.22, 0.86, 0.12, 0.065, 0.22, -1.1, 0, 0.2);                 // bow arm
+  limb(p, C.emerald, 0, 0.2, 0.86, 0.08, 0.065, 0.2, -0.9, 0, -0.2);
+  add(p, new THREE.TorusGeometry(0.45, 0.032, 6, 18, Math.PI), C.wood, 0, -0.24, 0.98, 0.32, 1, 1, 1, 0, -Math.PI / 2, -Math.PI / 2);
+  add(p, G.sph, C.gold, 1, -0.24, 1.43, 0.32, 0.05, 0.05, 0.05); add(p, G.sph, C.gold, 1, -0.24, 0.53, 0.32, 0.05, 0.05, 0.05);
+  add(p, G.box, C.white, 0, -0.24, 0.98, 0.22, 0.012, 0.9, 0.012);
   return build(p);
 }
-// Elf knight: full gold plate, kite shield, white plume (sword is a separate, swinging part)
+// Elf knight: full gold plate, white plume, kite shield (the sword is a separate swinging part)
 function mKnight() {
   const p = M();
-  add(p, G.box, C.goldD, 1, -0.13, 0.42, 0, 0.17, 0.84, 0.2); add(p, G.box, C.goldD, 1, 0.13, 0.42, 0, 0.17, 0.84, 0.2);
-  add(p, new THREE.CylinderGeometry(0.26, 0.3, 0.7, 12), C.gold, 1, 0, 1.12, 0);
-  add(p, new THREE.CylinderGeometry(0.3, 0.36, 0.3, 12), C.emerald, 0, 0, 0.72, 0);
-  add(p, G.sph, C.gold, 1, -0.33, 1.42, 0, 0.18, 0.13, 0.18); add(p, G.sph, C.gold, 1, 0.33, 1.42, 0, 0.18, 0.13, 0.18);
-  add(p, G.box, C.emerald, 0, 0, 1.0, -0.3, 0.42, 0.9, 0.05, 0.1, 0, 0);
-  add(p, new THREE.CylinderGeometry(0.17, 0.18, 0.34, 12), C.gold, 1, 0, 1.72, 0);
-  add(p, G.cone, C.gold, 1, 0, 1.98, 0, 0.18, 0.22, 0.18);
-  add(p, G.sph, C.white, 0, 0, 2.02, -0.2, 0.07, 0.07, 0.32, 0.4, 0, 0);
-  add(p, G.box, C.emerald, 0, -0.42, 1.05, 0.25, 0.56, 0.78, 0.06);
-  add(p, G.cone, C.emerald, 0, -0.42, 0.58, 0.25, 0.28, 0.2, 0.03, Math.PI, 0, 0);
-  add(p, G.box, C.gold, 1, -0.42, 1.0, 0.29, 0.06, 0.66, 0.02); add(p, G.box, C.gold, 1, -0.42, 1.14, 0.29, 0.42, 0.06, 0.02);
+  limb(p, C.goldD, 1, -0.12, 0.26, 0, 0.1, 0.24); limb(p, C.goldD, 1, 0.12, 0.26, 0, 0.1, 0.24);
+  add(p, new THREE.CylinderGeometry(0.2, 0.34, 0.36, 14), C.emerald, 0, 0, 0.55, 0);
+  add(p, G.sph, C.gold, 1, 0, 0.86, 0, 0.3, 0.3, 0.25);
+  add(p, G.sph, C.gold, 1, -0.3, 1.02, 0, 0.16, 0.12, 0.16); add(p, G.sph, C.gold, 1, 0.3, 1.02, 0, 0.16, 0.12, 0.16);
+  add(p, G.box, C.emeraldD, 0, 0, 0.8, -0.24, 0.44, 0.7, 0.05, 0.1, 0, 0);
+  add(p, G.sph, C.skin, 0, 0, 1.32, 0, 0.26, 0.26, 0.25);
+  add(p, G.sph, C.gold, 1, 0, 1.38, -0.04, 0.3, 0.3, 0.29);
+  add(p, G.box, C.black, 2, 0, 1.32, 0.27, 0.22, 0.05, 0.02);
+  add(p, G.sph, C.white, 0, 0, 1.72, -0.12, 0.08, 0.16, 0.28, 0.5, 0, 0);
+  add(p, G.box, C.emerald, 0, -0.42, 0.85, 0.22, 0.46, 0.5, 0.07);
+  add(p, G.cone, C.emerald, 0, -0.42, 0.48, 0.22, 0.23, 0.24, 0.035, Math.PI, 0, 0);
+  add(p, G.box, C.gold, 1, -0.42, 0.78, 0.27, 0.07, 0.6, 0.02); add(p, G.box, C.gold, 1, -0.42, 0.9, 0.27, 0.36, 0.07, 0.02);
   return build(p);
 }
 function mSword() {
   const p = M();
-  add(p, G.box, C.gold, 1, 0, 0, 0, 0.3, 0.06, 0.08);
-  add(p, G.box, '#e8eef5', 1, 0, 0.55, 0, 0.07, 1.0, 0.03);
-  add(p, G.box, C.leather, 0, 0, -0.12, 0, 0.06, 0.2, 0.06);
+  add(p, G.box, C.gold, 1, 0, 0, 0, 0.3, 0.07, 0.09);
+  add(p, G.box, '#eef3fa', 1, 0, 0.5, 0, 0.09, 0.9, 0.035);
+  add(p, G.cone, '#eef3fa', 1, 0, 0.99, 0, 0.045, 0.1, 0.02);
+  add(p, G.box, C.leather, 0, 0, -0.12, 0, 0.07, 0.2, 0.07);
   return build(p);
 }
 function mEagleBody() {
   const p = M();
-  add(p, G.sph, '#7a4d24', 0, 0, 0, 0, 0.24, 0.2, 0.55);
-  add(p, G.sph, C.white, 0, 0, 0.08, 0.5, 0.15, 0.15, 0.17);
-  add(p, G.cone, '#ffc23a', 0, 0, 0.05, 0.72, 0.05, 0.14, 0.05, Math.PI / 2, 0, 0);
-  add(p, G.box, C.white, 0, 0, 0, -0.62, 0.32, 0.04, 0.3);
+  add(p, G.sph, '#9a6430', 0, 0, 0, 0, 0.28, 0.24, 0.52);
+  add(p, G.sph, C.white, 0, 0, 0.1, 0.46, 0.2, 0.2, 0.2);
+  add(p, G.cone, '#ffc23a', 0, 0, 0.06, 0.7, 0.06, 0.16, 0.06, Math.PI / 2, 0, 0);
+  add(p, G.box, C.black, 2, -0.1, 0.14, 0.6, 0.03, 0.04, 0.02); add(p, G.box, C.black, 2, 0.1, 0.14, 0.6, 0.03, 0.04, 0.02);
+  add(p, G.sph, C.white, 0, 0, 0, -0.6, 0.22, 0.05, 0.25);
   return build(p);
 }
 function mWing() {
   const p = M();
-  add(p, G.box, '#8a5a2b', 0, 0.6, 0, 0, 1.2, 0.05, 0.5);
-  add(p, G.box, '#4a2f18', 0, 1.15, 0, -0.08, 0.3, 0.05, 0.4);
+  add(p, G.sph, '#a8703a', 0, 0.6, 0, 0, 0.62, 0.06, 0.3);
+  add(p, G.sph, '#5a3820', 0, 1.1, 0, -0.08, 0.2, 0.05, 0.22);
   return build(p);
 }
-// Orc grunt (faces +z, toward the squad): squat, wide, tusks, jagged cleaver
+// Orc grunt (faces +z): round belly, short legs, big jaw with tusks, steel breastplate, cleaver
 function mGrunt() {
   const p = M();
-  add(p, G.box, C.bootD, 0, -0.17, 0.26, 0, 0.2, 0.52, 0.22); add(p, G.box, C.bootD, 0, 0.17, 0.26, 0, 0.2, 0.52, 0.22);
-  add(p, G.sph, C.orc, 0, 0, 0.8, 0, 0.46, 0.42, 0.36);
-  add(p, G.box, C.leather, 0, 0, 0.52, 0.02, 0.7, 0.26, 0.52);
-  add(p, G.box, C.leather, 0, 0, 0.66, 0, 0.86, 0.09, 0.66);
-  add(p, G.box, C.leather, 0, 0.05, 0.9, 0.2, 0.12, 0.6, 0.06, 0, 0, 0.7);
-  add(p, G.box, C.steel, 1, 0, 0.92, 0.3, 0.62, 0.42, 0.08, -0.15, 0, 0);
-  add(p, G.sph, C.steel, 1, -0.42, 1.06, 0, 0.22, 0.15, 0.22); add(p, G.sph, C.steel, 1, 0.42, 1.06, 0, 0.22, 0.15, 0.22);
-  add(p, G.cone, C.steel, 1, -0.46, 1.24, 0, 0.06, 0.2, 0.06, 0, 0, 0.5); add(p, G.cone, C.steel, 1, 0.46, 1.24, 0, 0.06, 0.2, 0.06, 0, 0, -0.5);
-  add(p, G.box, C.fur, 0, 0, 0.66, 0, 0.9, 0.12, 0.7);
-  add(p, G.sph, C.orc, 0, 0, 1.17, 0.13, 0.22, 0.2, 0.2);
-  add(p, G.box, C.orcD, 0, 0, 1.06, 0.22, 0.3, 0.12, 0.18);
-  add(p, G.box, C.red, 2, -0.08, 1.22, 0.31, 0.06, 0.035, 0.02); add(p, G.box, C.red, 2, 0.08, 1.22, 0.31, 0.06, 0.035, 0.02);
-  add(p, G.cone, C.bone, 0, -0.1, 1.13, 0.31, 0.03, 0.1, 0.03); add(p, G.cone, C.bone, 0, 0.1, 1.13, 0.31, 0.03, 0.1, 0.03);
-  add(p, G.cone, '#1c1814', 0, 0, 1.44, 0.05, 0.06, 0.26, 0.06);
-  add(p, G.box, C.orc, 0, 0.47, 1.14, 0.05, 0.15, 0.5, 0.15, 0, 0, -0.5);
-  add(p, G.box, '#9aa0a8', 1, 0.66, 1.52, 0.05, 0.08, 0.6, 0.3, 0, 0, -0.35);
-  add(p, G.box, C.orc, 0, -0.46, 0.78, 0.06, 0.15, 0.48, 0.15, 0, 0, 0.2);
+  limb(p, C.bootD, 0, -0.15, 0.2, 0, 0.11, 0.16); limb(p, C.bootD, 0, 0.15, 0.2, 0, 0.11, 0.16);
+  add(p, G.sph, C.orc, 0, 0, 0.66, 0, 0.44, 0.42, 0.37);
+  add(p, G.box, C.fur, 0, 0, 0.42, 0.05, 0.6, 0.22, 0.5);
+  add(p, new THREE.CylinderGeometry(0.42, 0.42, 0.09, 16), C.leather, 0, 0, 0.55, 0);
+  add(p, G.sph, C.steel, 1, 0, 0.8, 0.17, 0.34, 0.28, 0.2);
+  add(p, G.sph, C.steel, 1, -0.4, 0.92, 0, 0.17, 0.13, 0.17); add(p, G.sph, C.steel, 1, 0.4, 0.92, 0, 0.17, 0.13, 0.17);
+  add(p, G.cone, C.steel, 1, -0.44, 1.08, 0, 0.06, 0.18, 0.06, 0, 0, 0.5); add(p, G.cone, C.steel, 1, 0.44, 1.08, 0, 0.06, 0.18, 0.06, 0, 0, -0.5);
+  add(p, G.sph, C.orc, 0, 0, 1.2, 0.04, 0.32, 0.3, 0.3);                 // big head
+  add(p, G.sph, C.orcD, 0, 0, 1.06, 0.14, 0.28, 0.16, 0.24);              // jaw
+  add(p, G.box, C.orcD, 0, 0, 1.3, 0.28, 0.42, 0.07, 0.1);                // brow
+  add(p, G.box, C.red, 2, -0.1, 1.24, 0.31, 0.07, 0.05, 0.02); add(p, G.box, C.red, 2, 0.1, 1.24, 0.31, 0.07, 0.05, 0.02);
+  add(p, G.cone, C.bone, 0, -0.12, 1.14, 0.3, 0.04, 0.14, 0.04); add(p, G.cone, C.bone, 0, 0.12, 1.14, 0.3, 0.04, 0.14, 0.04);
+  add(p, G.cone, C.orc, 0, -0.33, 1.24, 0, 0.06, 0.2, 0.06, 0, 0, 1.2); add(p, G.cone, C.orc, 0, 0.33, 1.24, 0, 0.06, 0.2, 0.06, 0, 0, -1.2);
+  add(p, G.cone, C.black, 0, 0, 1.55, -0.04, 0.07, 0.24, 0.07);
+  limb(p, C.orc, 0, 0.46, 1.05, 0.05, 0.1, 0.3, 0, 0, -0.5);
+  add(p, G.box, C.steel, 1, 0.66, 1.4, 0.05, 0.1, 0.5, 0.3, 0, 0, -0.35);
+  limb(p, C.orc, 0, -0.46, 0.72, 0.06, 0.1, 0.26, 0, 0, 0.2);
   return build(p);
 }
 function mWolf() {
   const p = M();
-  for (const [x, z] of [[-0.2, 0.42], [0.2, 0.42], [-0.2, -0.42], [0.2, -0.42]]) add(p, G.box, C.wolfD, 0, x, 0.26, z, 0.11, 0.52, 0.13);
-  add(p, G.sph, C.wolf, 0, 0, 0.64, 0, 0.36, 0.33, 0.78);
-  add(p, G.sph, C.wolf, 0, 0, 0.82, 0.7, 0.26, 0.25, 0.26);
-  add(p, G.box, C.wolfD, 0, 0, 0.74, 0.97, 0.18, 0.15, 0.3);
-  add(p, G.box, '#1c1418', 0, 0, 0.8, 1.13, 0.07, 0.06, 0.03);
-  add(p, G.box, '#ffd23a', 2, -0.11, 0.9, 0.9, 0.05, 0.035, 0.02); add(p, G.box, '#ffd23a', 2, 0.11, 0.9, 0.9, 0.05, 0.035, 0.02);
-  add(p, G.cone, C.wolfD, 0, -0.13, 1.06, 0.62, 0.07, 0.2, 0.07); add(p, G.cone, C.wolfD, 0, 0.13, 1.06, 0.62, 0.07, 0.2, 0.07);
-  add(p, G.cone, C.wolf, 0, 0, 0.75, -0.85, 0.09, 0.5, 0.09, -1.1, 0, 0);
-  add(p, G.sph, C.orc, 0, 0, 1.15, -0.05, 0.2, 0.25, 0.18);
-  add(p, G.sph, C.orc, 0, 0, 1.46, 0, 0.14, 0.14, 0.14);
-  add(p, G.cone, C.iron, 1, 0, 1.64, 0, 0.15, 0.18, 0.15);
-  add(p, G.box, C.red, 2, -0.05, 1.48, 0.13, 0.04, 0.03, 0.02); add(p, G.box, C.red, 2, 0.05, 1.48, 0.13, 0.04, 0.03, 0.02);
-  add(p, G.cyl, C.wood, 0, 0.26, 1.45, 0.3, 0.025, 1.9, 0.025, 0.85, 0, 0);
-  add(p, G.cone, '#c8ccd2', 1, 0.26, 2.2, 1.06, 0.05, 0.22, 0.05, 0.85, 0, 0);
+  for (const [x, z] of [[-0.2, 0.36], [0.2, 0.36], [-0.2, -0.36], [0.2, -0.36]]) limb(p, C.wolfD, 0, x, 0.24, z, 0.08, 0.26);
+  add(p, G.sph, C.wolf, 0, 0, 0.6, 0, 0.36, 0.33, 0.62);
+  add(p, G.sph, C.wolf, 0, 0, 0.82, 0.56, 0.28, 0.27, 0.27);
+  add(p, G.sph, C.wolfD, 0, 0, 0.72, 0.84, 0.15, 0.12, 0.2);
+  add(p, G.sph, C.black, 0, 0, 0.76, 1.02, 0.06, 0.05, 0.04);
+  add(p, G.box, '#ffd23a', 2, -0.12, 0.9, 0.79, 0.07, 0.05, 0.02); add(p, G.box, '#ffd23a', 2, 0.12, 0.9, 0.79, 0.07, 0.05, 0.02);
+  add(p, G.cone, C.wolfD, 0, -0.15, 1.12, 0.5, 0.08, 0.24, 0.08); add(p, G.cone, C.wolfD, 0, 0.15, 1.12, 0.5, 0.08, 0.24, 0.08);
+  add(p, G.cone, C.wolf, 0, 0, 0.72, -0.72, 0.1, 0.5, 0.1, -1.1, 0, 0);
+  add(p, G.sph, C.orc, 0, 0, 1.12, -0.04, 0.22, 0.24, 0.2);
+  add(p, G.sph, C.orc, 0, 0, 1.45, 0, 0.2, 0.2, 0.19);
+  add(p, G.cone, C.iron, 1, 0, 1.68, 0, 0.18, 0.2, 0.18);
+  add(p, G.box, C.red, 2, -0.07, 1.47, 0.18, 0.05, 0.04, 0.02); add(p, G.box, C.red, 2, 0.07, 1.47, 0.18, 0.05, 0.04, 0.02);
+  add(p, G.cyl, C.wood, 0, 0.26, 1.4, 0.3, 0.03, 1.8, 0.03, 0.85, 0, 0);
+  add(p, G.cone, C.steel, 1, 0.26, 2.12, 1.02, 0.06, 0.24, 0.06, 0.85, 0, 0);
   return build(p);
 }
 function mBrute() {
   const p = M();
-  add(p, G.box, C.bootD, 0, -0.22, 0.3, 0, 0.24, 0.6, 0.26); add(p, G.box, C.bootD, 0, 0.22, 0.3, 0, 0.24, 0.6, 0.26);
-  add(p, G.sph, C.orcD, 0, 0, 1.05, 0, 0.62, 0.62, 0.46);
-  add(p, G.sph, C.steel, 1, -0.55, 1.42, 0, 0.3, 0.2, 0.3); add(p, G.sph, C.steel, 1, 0.55, 1.42, 0, 0.3, 0.2, 0.3);
-  add(p, G.cone, C.steel, 1, -0.6, 1.66, 0, 0.08, 0.3, 0.08, 0, 0, 0.5); add(p, G.cone, C.steel, 1, 0.6, 1.66, 0, 0.08, 0.3, 0.08, 0, 0, -0.5);
-  add(p, G.box, C.fur, 0, 0, 0.55, 0, 1.0, 0.14, 0.8);
-  add(p, G.sph, C.orc, 0, 0, 1.66, 0.05, 0.25, 0.23, 0.23);
-  add(p, G.sph, '#3a3940', 1, 0, 1.76, 0.03, 0.28, 0.18, 0.27);
-  add(p, G.cone, C.bone, 0, -0.32, 1.95, 0, 0.07, 0.38, 0.07, 0, 0, 0.9); add(p, G.cone, C.bone, 0, 0.32, 1.95, 0, 0.07, 0.38, 0.07, 0, 0, -0.9);
-  add(p, G.box, C.red, 2, -0.09, 1.66, 0.27, 0.07, 0.035, 0.02); add(p, G.box, C.red, 2, 0.09, 1.66, 0.27, 0.07, 0.035, 0.02);
-  add(p, G.box, C.leather, 0, 0, 0.92, 0.5, 1.1, 1.22, 0.12);
-  add(p, G.box, C.steel, 1, 0, 1.52, 0.57, 1.16, 0.08, 0.06); add(p, G.box, C.steel, 1, 0, 0.32, 0.57, 1.16, 0.08, 0.06);
-  add(p, G.box, C.steel, 1, -0.55, 0.92, 0.57, 0.08, 1.22, 0.06); add(p, G.box, C.steel, 1, 0.55, 0.92, 0.57, 0.08, 1.22, 0.06);
-  add(p, G.cone, '#b02a20', 0, 0, 0.96, 0.58, 0.26, 0.6, 0.02, 0, 0, Math.PI);
-  for (const [x, y] of [[-0.45, 1.42], [0.45, 1.42], [-0.45, 0.42], [0.45, 0.42]]) add(p, G.sph, '#d6d0c0', 1, x, y, 0.6, 0.04, 0.04, 0.03);
+  limb(p, C.bootD, 0, -0.2, 0.26, 0, 0.14, 0.2); limb(p, C.bootD, 0, 0.2, 0.26, 0, 0.14, 0.2);
+  add(p, G.sph, C.orcD, 0, 0, 0.92, 0, 0.6, 0.58, 0.46);
+  add(p, G.box, C.fur, 0, 0, 0.52, 0, 0.9, 0.16, 0.76);
+  add(p, G.sph, C.steel, 1, -0.55, 1.32, 0, 0.3, 0.2, 0.3); add(p, G.sph, C.steel, 1, 0.55, 1.32, 0, 0.3, 0.2, 0.3);
+  add(p, G.cone, C.steel, 1, -0.6, 1.56, 0, 0.08, 0.3, 0.08, 0, 0, 0.5); add(p, G.cone, C.steel, 1, 0.6, 1.56, 0, 0.08, 0.3, 0.08, 0, 0, -0.5);
+  add(p, G.sph, C.orc, 0, 0, 1.6, 0.04, 0.3, 0.28, 0.28);
+  add(p, G.sph, '#4a4a56', 1, 0, 1.72, 0, 0.32, 0.22, 0.31);
+  add(p, G.cone, C.bone, 0, -0.34, 1.92, 0, 0.08, 0.4, 0.08, 0, 0, 0.9); add(p, G.cone, C.bone, 0, 0.34, 1.92, 0, 0.08, 0.4, 0.08, 0, 0, -0.9);
+  add(p, G.box, C.red, 2, -0.1, 1.62, 0.29, 0.08, 0.05, 0.02); add(p, G.box, C.red, 2, 0.1, 1.62, 0.29, 0.08, 0.05, 0.02);
+  add(p, G.box, C.wood, 0, 0, 0.88, 0.5, 1.0, 1.1, 0.14);                 // the shield
+  add(p, G.box, C.steel, 1, 0, 1.44, 0.58, 1.06, 0.09, 0.06); add(p, G.box, C.steel, 1, 0, 0.32, 0.58, 1.06, 0.09, 0.06);
+  add(p, G.box, C.steel, 1, -0.5, 0.88, 0.58, 0.09, 1.14, 0.06); add(p, G.box, C.steel, 1, 0.5, 0.88, 0.58, 0.09, 1.14, 0.06);
+  add(p, G.cone, '#c02a20', 0, 0, 0.92, 0.59, 0.24, 0.56, 0.02, 0, 0, Math.PI);
+  for (const [x, y] of [[-0.4, 1.34], [0.4, 1.34], [-0.4, 0.42], [0.4, 0.42]]) add(p, G.sph, C.white, 1, x, y, 0.6, 0.045, 0.045, 0.03);
   return build(p);
 }
 function mThrower() {
   const p = M();
-  add(p, G.box, C.bootD, 0, -0.12, 0.3, 0, 0.14, 0.6, 0.16); add(p, G.box, C.bootD, 0, 0.12, 0.3, 0, 0.14, 0.6, 0.16);
-  add(p, new THREE.CylinderGeometry(0.18, 0.23, 0.74, 12), C.orcY, 0, 0, 0.96, 0);
-  add(p, G.box, C.leather, 0, 0, 1.0, 0.19, 0.08, 0.8, 0.04, 0, 0, 0.7);
-  add(p, G.sph, '#86a83a', 0, 0, 1.46, 0.04, 0.17, 0.18, 0.17);
-  add(p, G.cone, '#2a1c18', 0, 0, 1.72, -0.02, 0.07, 0.28, 0.07);
-  add(p, G.box, C.red, 2, -0.06, 1.48, 0.19, 0.05, 0.03, 0.02); add(p, G.box, C.red, 2, 0.06, 1.48, 0.19, 0.05, 0.03, 0.02);
-  add(p, G.box, C.orcY, 0, 0.3, 1.5, 0, 0.1, 0.58, 0.1, 0, 0, -0.3);
-  add(p, G.cyl, C.wood, 0, 0.43, 1.92, 0, 0.03, 0.62, 0.03, 0, 0, -0.3);
-  add(p, G.box, '#b8bec8', 1, 0.56, 2.14, 0, 0.3, 0.22, 0.04, 0, 0, -0.3);
-  add(p, G.box, C.orcY, 0, -0.27, 0.98, 0.04, 0.1, 0.5, 0.1, 0, 0, 0.2);
-  for (const y of [0.85, 1.05]) add(p, G.box, '#b8bec8', 1, -0.2, y, -0.2, 0.18, 0.12, 0.03);
+  limb(p, C.bootD, 0, -0.11, 0.24, 0, 0.08, 0.24); limb(p, C.bootD, 0, 0.11, 0.24, 0, 0.08, 0.24);
+  limb(p, C.orcY, 0, 0, 0.82, 0, 0.21, 0.28);
+  add(p, G.box, C.leather, 0, 0, 0.86, 0.2, 0.08, 0.7, 0.04, 0, 0, 0.7);
+  add(p, G.sph, C.orcY, 0, 0, 1.36, 0.04, 0.24, 0.24, 0.23);
+  add(p, G.cone, C.black, 0, 0, 1.68, -0.02, 0.08, 0.32, 0.08);
+  add(p, G.box, C.red, 2, -0.08, 1.38, 0.24, 0.06, 0.04, 0.02); add(p, G.box, C.red, 2, 0.08, 1.38, 0.24, 0.06, 0.04, 0.02);
+  add(p, G.cone, C.bone, 0, -0.09, 1.27, 0.22, 0.03, 0.1, 0.03); add(p, G.cone, C.bone, 0, 0.09, 1.27, 0.22, 0.03, 0.1, 0.03);
+  limb(p, C.orcY, 0, 0.3, 1.36, 0, 0.08, 0.36, 0, 0, -0.3);
+  add(p, G.cyl, C.wood, 0, 0.42, 1.78, 0, 0.035, 0.6, 0.035, 0, 0, -0.3);
+  add(p, G.sph, C.steel, 1, 0.55, 1.98, 0, 0.2, 0.15, 0.04, 0, 0, -0.3);
+  limb(p, C.orcY, 0, -0.28, 0.86, 0.04, 0.08, 0.3, 0, 0, 0.2);
+  for (const y of [0.74, 0.94]) add(p, G.sph, C.steel, 1, -0.2, y, -0.22, 0.12, 0.08, 0.03);
   return build(p);
 }
 function mAxe() {
   const p = M();
-  add(p, G.cyl, C.wood, 0, 0, 0, 0, 0.035, 0.6, 0.035);
-  add(p, G.box, '#c8ccd2', 1, 0.12, 0.22, 0, 0.26, 0.2, 0.04);
+  add(p, G.cyl, C.wood, 0, 0, 0, 0, 0.04, 0.6, 0.04);
+  add(p, G.sph, C.steel, 1, 0.12, 0.22, 0, 0.18, 0.14, 0.04);
   return build(p);
 }
 function mTroll() {
   const p = M();
-  add(p, new THREE.CylinderGeometry(0.38, 0.45, 1.5, 12), C.trollD, 0, -0.6, 0.75, 0); add(p, new THREE.CylinderGeometry(0.38, 0.45, 1.5, 12), C.trollD, 0, 0.6, 0.75, 0);
-  add(p, G.sph, C.trollD, 0, -0.6, 0.12, 0.2, 0.5, 0.18, 0.6); add(p, G.sph, C.trollD, 0, 0.6, 0.12, 0.2, 0.5, 0.18, 0.6);
-  add(p, G.sph, C.troll, 0, 0, 2.4, 0, 1.35, 1.45, 1.05);
-  add(p, G.sph, '#7f958c', 0, 0, 2.05, 0.4, 1.0, 0.95, 0.75);
-  add(p, G.sph, C.moss, 0, -0.7, 3.1, 0.5, 0.4, 0.2, 0.3); add(p, G.sph, C.moss, 0, 0.5, 3.4, -0.2, 0.5, 0.25, 0.4);
-  add(p, G.box, C.leather, 0, 0, 1.45, 0.1, 2.0, 0.4, 1.7);
-  add(p, G.sph, '#7a9088', 0, 0, 3.75, 0.55, 0.45, 0.42, 0.42);
-  add(p, G.box, C.trollD, 0, 0, 3.92, 0.85, 0.6, 0.12, 0.16);
-  add(p, G.box, '#ffcf3a', 2, -0.16, 3.8, 0.94, 0.1, 0.06, 0.03); add(p, G.box, '#ffcf3a', 2, 0.16, 3.8, 0.94, 0.1, 0.06, 0.03);
-  add(p, G.cone, C.bone, 0, -0.14, 3.58, 0.95, 0.05, 0.16, 0.05); add(p, G.cone, C.bone, 0, 0.14, 3.58, 0.95, 0.05, 0.16, 0.05);
-  add(p, new THREE.CylinderGeometry(0.28, 0.34, 2.2, 10), C.troll, 0, -1.45, 2.1, 0.2, 1, 1, 1, 0, 0, 0.22);
-  add(p, G.sph, C.trollD, 0, -1.7, 0.95, 0.25, 0.36, 0.3, 0.36);
+  limb(p, C.trollD, 0, -0.6, 0.6, 0, 0.42, 0.5); limb(p, C.trollD, 0, 0.6, 0.6, 0, 0.42, 0.5);
+  add(p, G.sph, C.trollD, 0, -0.6, 0.14, 0.2, 0.5, 0.2, 0.62); add(p, G.sph, C.trollD, 0, 0.6, 0.14, 0.2, 0.5, 0.2, 0.62);
+  add(p, G.sph, C.troll, 0, 0, 2.1, 0, 1.35, 1.35, 1.05);
+  add(p, G.sph, '#a0bcae', 0, 0, 1.8, 0.4, 0.95, 0.9, 0.72);
+  add(p, G.sph, C.moss, 0, -0.7, 2.9, 0.5, 0.42, 0.22, 0.3); add(p, G.sph, C.moss, 0, 0.5, 3.2, -0.2, 0.52, 0.26, 0.4);
+  add(p, new THREE.CylinderGeometry(1.0, 1.05, 0.4, 16), C.leather, 0, 0, 1.25, 0.05);
+  add(p, G.sph, C.troll, 0, 0, 3.35, 0.55, 0.55, 0.5, 0.5);                 // small head, low
+  add(p, G.box, C.trollD, 0, 0, 3.55, 0.95, 0.7, 0.14, 0.2);
+  add(p, G.box, '#ffcf3a', 2, -0.18, 3.42, 1.03, 0.12, 0.08, 0.03); add(p, G.box, '#ffcf3a', 2, 0.18, 3.42, 1.03, 0.12, 0.08, 0.03);
+  add(p, G.cone, C.bone, 0, -0.16, 3.18, 1.0, 0.07, 0.22, 0.07); add(p, G.cone, C.bone, 0, 0.16, 3.18, 1.0, 0.07, 0.22, 0.07);
+  limb(p, C.troll, 0, -1.4, 1.9, 0.2, 0.32, 1.4, 0, 0, 0.22);
+  add(p, G.sph, C.trollD, 0, -1.7, 0.85, 0.25, 0.4, 0.34, 0.4);
   return build(p);
 }
 function mClubArm() {
   const p = M();
-  add(p, new THREE.CylinderGeometry(0.28, 0.34, 2.0, 10), C.troll, 0, 0, -1.0, 0);
-  add(p, G.sph, C.trollD, 0, 0, -2.05, 0.1, 0.34, 0.3, 0.34);
-  add(p, new THREE.CylinderGeometry(0.42, 0.2, 2.6, 10), '#6b4528', 0, 0, -2.3, 1.1, 1, 1, 1, Math.PI / 2 - 0.3, 0, 0);
-  add(p, G.box, '#4a2f1b', 0, 0, -2.4, 1.6, 0.6, 0.08, 0.6);
+  limb(p, C.troll, 0, 0, -0.9, 0, 0.32, 1.2);
+  add(p, G.sph, C.trollD, 0, 0, -1.95, 0.1, 0.38, 0.34, 0.38);
+  add(p, new THREE.CylinderGeometry(0.46, 0.22, 2.6, 12), C.wood, 0, 0, -2.2, 1.1, 1, 1, 1, Math.PI / 2 - 0.3, 0, 0);
+  for (const z of [0.9, 1.5, 2.1]) add(p, G.cone, C.bone, 0, 0.3, -2.0 + z * 0.3, 1.0 + z * 0.5, 0.08, 0.3, 0.08, 0, 0, -1.4);
   return build(p);
 }
 function mOgre() {
   const p = M();
-  add(p, G.box, C.ogre, 0, -0.55, 0.8, 0, 0.6, 1.6, 0.66); add(p, G.box, C.ogre, 0, 0.55, 0.8, 0, 0.6, 1.6, 0.66);
-  add(p, G.box, C.iron, 1, -0.55, 0.55, 0.06, 0.66, 0.8, 0.7); add(p, G.box, C.iron, 1, 0.55, 0.55, 0.06, 0.66, 0.8, 0.7);
-  add(p, G.box, C.ogre, 0, 0, 2.6, 0, 2.3, 2.1, 1.5);
-  add(p, G.box, '#7e828c', 1, -0.55, 3.0, 0.78, 1.0, 0.9, 0.1); add(p, G.box, '#6a6e78', 1, 0.55, 3.0, 0.78, 1.0, 0.9, 0.1);
-  add(p, G.box, '#747882', 1, 0, 2.0, 0.78, 1.9, 0.7, 0.1);
-  for (const [x, y] of [[-0.95, 3.38], [-0.15, 3.38], [0.15, 3.38], [0.95, 3.38], [-0.85, 2.25], [0.85, 2.25]]) add(p, G.sph, '#e3e6ea', 1, x, y, 0.84, 0.05, 0.05, 0.03);
-  add(p, G.box, '#8a8e98', 1, -1.35, 3.55, 0, 0.9, 0.35, 1.3, 0, 0, 0.35); add(p, G.box, '#6a6e78', 1, 1.35, 3.55, 0, 0.9, 0.35, 1.3, 0, 0, -0.35);
-  add(p, G.box, C.leather, 0, 0, 1.5, 0, 2.4, 0.3, 1.6);
-  add(p, G.box, '#b06e44', 0, 0, 4.05, 0.15, 0.85, 0.75, 0.75);
-  add(p, G.box, '#5a5e68', 1, 0, 4.42, 0.15, 0.95, 0.35, 0.85);
-  add(p, G.cone, C.bone, 0, -0.62, 4.75, 0.15, 0.1, 0.6, 0.1, 0, 0, 0.8); add(p, G.cone, C.bone, 0, 0.62, 4.75, 0.15, 0.1, 0.6, 0.1, 0, 0, -0.8);
-  add(p, G.box, C.red, 2, -0.2, 4.1, 0.53, 0.14, 0.07, 0.02); add(p, G.box, C.red, 2, 0.2, 4.1, 0.53, 0.14, 0.07, 0.02);
-  add(p, G.box, C.ogre, 0, 1.45, 2.4, 0.2, 0.5, 1.6, 0.5, 0, 0, -0.15);
+  limb(p, C.ogre, 0, -0.55, 0.7, 0, 0.36, 0.5); limb(p, C.ogre, 0, 0.55, 0.7, 0, 0.36, 0.5);
+  add(p, G.sph, C.iron, 1, -0.55, 0.45, 0.08, 0.42, 0.4, 0.44); add(p, G.sph, C.iron, 1, 0.55, 0.45, 0.08, 0.42, 0.4, 0.44);
+  add(p, G.sph, C.ogre, 0, 0, 2.3, 0, 1.3, 1.25, 1.0);
+  add(p, G.sph, C.steel, 1, 0, 2.6, 0.45, 1.0, 0.75, 0.6);                   // breastplate
+  for (const [x, y] of [[-0.6, 2.95], [0.6, 2.95], [-0.75, 2.3], [0.75, 2.3]]) add(p, G.sph, C.white, 1, x, y, 0.95, 0.07, 0.07, 0.04);
+  add(p, G.sph, C.iron, 1, -1.3, 3.25, 0, 0.6, 0.38, 0.62); add(p, G.sph, C.iron, 1, 1.3, 3.25, 0, 0.6, 0.38, 0.62);
+  for (const s of [-1, 1]) add(p, G.cone, C.steel, 1, s * 1.42, 3.62, 0, 0.12, 0.42, 0.12, 0, 0, -s * 0.5);
+  add(p, new THREE.CylinderGeometry(1.2, 1.25, 0.36, 16), C.leather, 0, 0, 1.45, 0);
+  add(p, G.sph, C.ogre, 0, 0, 3.75, 0.25, 0.55, 0.52, 0.52);
+  add(p, G.sph, '#5a5e68', 1, 0, 3.98, 0.2, 0.6, 0.38, 0.58);
+  add(p, G.cone, C.bone, 0, -0.62, 4.32, 0.2, 0.12, 0.62, 0.12, 0, 0, 0.8); add(p, G.cone, C.bone, 0, 0.62, 4.32, 0.2, 0.12, 0.62, 0.12, 0, 0, -0.8);
+  add(p, G.box, C.red, 2, -0.2, 3.74, 0.76, 0.14, 0.08, 0.02); add(p, G.box, C.red, 2, 0.2, 3.74, 0.76, 0.14, 0.08, 0.02);
+  add(p, G.cone, C.bone, 0, -0.18, 3.52, 0.74, 0.06, 0.18, 0.06); add(p, G.cone, C.bone, 0, 0.18, 3.52, 0.74, 0.06, 0.18, 0.06);
+  limb(p, C.ogre, 0, 1.45, 2.3, 0.2, 0.34, 1.2, 0, 0, -0.15);
   return build(p);
 }
 function mHammerArm() {
   const p = M();
-  add(p, G.box, C.ogre, 0, 0, -0.9, 0, 0.5, 1.8, 0.5);
-  add(p, G.cyl, '#4a2f1b', 0, 0, -1.8, 0.9, 0.07, 2.6, 0.07, Math.PI / 2, 0, 0);
-  add(p, G.box, '#5a5e68', 1, 0, -1.8, 2.1, 1.1, 0.65, 0.65);
-  add(p, G.box, '#9a9ea8', 1, 0, -1.8, 2.1, 1.12, 0.12, 0.67);
+  limb(p, C.ogre, 0, 0, -0.8, 0, 0.34, 1.0);
+  add(p, G.cyl, C.wood, 0, 0, -1.7, 0.9, 0.08, 2.6, 0.08, Math.PI / 2, 0, 0);
+  add(p, G.box, '#5a5e68', 1, 0, -1.7, 2.1, 1.1, 0.68, 0.68);
+  add(p, G.box, C.steel, 1, 0, -1.7, 2.1, 1.14, 0.14, 0.7);
   return build(p);
 }
 function mBanner(good) {
   const p = M();
   const cl = good ? C.blue : C.crim, li = good ? C.blueL : C.crimL;
-  add(p, G.sph, '#3a2a20', 0, 0, 0.05, 0, 0.35, 0.08, 0.35);
-  add(p, G.cyl, C.wood, 0, 0, 1.7, 0, 0.06, 3.4, 0.06);
-  add(p, G.cyl, C.gold, 1, 0, 3.32, 0, 0.04, 1.9, 0.04, 0, 0, Math.PI / 2);
-  add(p, G.cone, C.gold, 1, 0, 3.55, 0, 0.08, 0.3, 0.08);
-  add(p, G.box, cl, 0, 0, 2.5, 0.05, 1.7, 1.55, 0.04);
-  add(p, G.cone, cl, 0, -0.43, 1.6, 0.05, 0.43, 0.4, 0.02, 0, 0, Math.PI); add(p, G.cone, cl, 0, 0.43, 1.6, 0.05, 0.43, 0.4, 0.02, 0, 0, Math.PI);
-  add(p, G.box, C.gold, 1, 0, 3.26, 0.07, 1.74, 0.07, 0.03);
-  add(p, G.box, li, 2, 0, 2.5, 0.08, 0.05, 1.0, 0.01);
-  add(p, G.box, li, 2, -0.18, 2.88, 0.08, 0.05, 0.42, 0.01, 0, 0, 0.9); add(p, G.box, li, 2, 0.18, 2.88, 0.08, 0.05, 0.42, 0.01, 0, 0, -0.9);
-  add(p, G.box, li, 2, 0, 2.2, 0.08, 0.5, 0.05, 0.01);
+  add(p, G.sph, '#4a3428', 0, 0, 0.05, 0, 0.35, 0.09, 0.35);
+  add(p, G.cyl, C.wood, 0, 0, 1.7, 0, 0.07, 3.4, 0.07);
+  add(p, G.cyl, C.gold, 1, 0, 3.32, 0, 0.05, 1.9, 0.05, 0, 0, Math.PI / 2);
+  add(p, G.sph, C.gold, 1, 0, 3.5, 0, 0.12, 0.12, 0.12);
+  add(p, G.box, cl, 0, 0, 2.5, 0.05, 1.7, 1.55, 0.05);
+  add(p, G.cone, cl, 0, -0.43, 1.6, 0.05, 0.43, 0.4, 0.025, 0, 0, Math.PI); add(p, G.cone, cl, 0, 0.43, 1.6, 0.05, 0.43, 0.4, 0.025, 0, 0, Math.PI);
+  add(p, G.box, C.gold, 1, 0, 3.26, 0.08, 1.74, 0.08, 0.03);
+  add(p, G.box, li, 2, 0, 2.5, 0.09, 0.06, 1.0, 0.01);
+  add(p, G.box, li, 2, -0.18, 2.88, 0.09, 0.06, 0.42, 0.01, 0, 0, 0.9); add(p, G.box, li, 2, 0.18, 2.88, 0.09, 0.06, 0.42, 0.01, 0, 0, -0.9);
+  add(p, G.box, li, 2, 0, 2.2, 0.09, 0.5, 0.06, 0.01);
   return build(p);
 }
 function mCage() {
   const p = M();
   add(p, G.box, C.wood, 0, 0, 0.1, 0, 3.1, 0.2, 1.7);
-  for (const [x, z] of [[-1.45, 0.75], [1.45, 0.75], [-1.45, -0.75], [1.45, -0.75]]) add(p, G.box, '#5a3a22', 0, x, 1.1, z, 0.18, 2.0, 0.18);
-  add(p, G.box, '#7a5232', 0, 0, 2.15, 0, 3.2, 0.18, 1.8);
-  add(p, G.box, '#5a3a22', 0, 0, 2.28, 0, 2.6, 0.1, 1.2);
-  for (let x = -1.2; x <= 1.21; x += 0.3) { add(p, G.cyl, C.iron, 1, x, 1.1, 0.78, 0.035, 2.0, 0.035); add(p, G.cyl, C.iron, 1, x, 1.1, -0.78, 0.035, 2.0, 0.035); }
-  for (const z of [-0.4, 0, 0.4]) { add(p, G.cyl, C.iron, 1, -1.45, 1.1, z, 0.035, 2.0, 0.035); add(p, G.cyl, C.iron, 1, 1.45, 1.1, z, 0.035, 2.0, 0.035); }
-  add(p, G.box, C.iron, 1, 0, 1.1, 0.78, 2.9, 0.06, 0.05);
-  for (const x of [-0.8, 0, 0.8]) {
-    add(p, new THREE.CylinderGeometry(0.17, 0.22, 0.75, 10), C.emerald, 0, x, 0.6, 0);
-    add(p, G.sph, C.skin, 0, x, 1.15, 0, 0.14, 0.16, 0.14);
-    add(p, G.box, '#f4e2a0', 0, x, 1.1, -0.1, 0.26, 0.36, 0.08);
-    add(p, G.box, C.skin, 0, x - 0.12, 1.0, 0.5, 0.06, 0.06, 0.4); add(p, G.box, C.skin, 0, x + 0.12, 1.0, 0.5, 0.06, 0.06, 0.4);
+  for (const [x, z] of [[-1.45, 0.75], [1.45, 0.75], [-1.45, -0.75], [1.45, -0.75]]) add(p, G.box, '#6a4428', 0, x, 1.1, z, 0.2, 2.0, 0.2);
+  add(p, G.box, '#8a5a34', 0, 0, 2.15, 0, 3.2, 0.2, 1.8);
+  add(p, G.box, '#6a4428', 0, 0, 2.3, 0, 2.6, 0.12, 1.2);
+  for (let x = -1.2; x <= 1.21; x += 0.3) { add(p, G.cyl, C.iron, 1, x, 1.1, 0.78, 0.04, 2.0, 0.04); add(p, G.cyl, C.iron, 1, x, 1.1, -0.78, 0.04, 2.0, 0.04); }
+  for (const z of [-0.4, 0, 0.4]) { add(p, G.cyl, C.iron, 1, -1.45, 1.1, z, 0.04, 2.0, 0.04); add(p, G.cyl, C.iron, 1, 1.45, 1.1, z, 0.04, 2.0, 0.04); }
+  add(p, G.box, C.iron, 1, 0, 1.1, 0.78, 2.9, 0.07, 0.06);
+  for (const x of [-0.8, 0, 0.8]) {   // prisoners: small elves with big heads
+    add(p, new THREE.CylinderGeometry(0.16, 0.24, 0.55, 12), C.emerald, 0, x, 0.48, 0);
+    add(p, G.sph, C.skin, 0, x, 0.98, 0, 0.22, 0.22, 0.21);
+    add(p, G.sph, C.hair, 0, x, 1.02, -0.05, 0.23, 0.22, 0.22);
+    limb(p, C.skin, 0, x - 0.12, 0.85, 0.42, 0.04, 0.3, Math.PI / 2, 0, 0); limb(p, C.skin, 0, x + 0.12, 0.85, 0.42, 0.04, 0.3, Math.PI / 2, 0, 0);
   }
-  add(p, G.box, '#c99a2a', 1, 0, 0.95, 0.86, 0.26, 0.3, 0.1);
+  add(p, G.box, C.gold, 1, 0, 0.95, 0.86, 0.28, 0.32, 0.1);
   return build(p);
 }
 
-// -- instanced crowds: one draw call per kind of figure
-function inst(geo, cap, shadow = true) {
+// -- instanced crowds: one draw call per kind of figure, plus one for its ink outline
+function inst(geo, cap, shadow = true, ink = INK) {
   const m = new THREE.InstancedMesh(geo, MAT, cap);
   m.castShadow = shadow; m.receiveShadow = false; m.frustumCulled = false; m.count = 0;
   for (let i = 0; i < cap; i++) m.setColorAt(i, new THREE.Color(1, 1, 1));
-  world.add(m); return m;
+  const ol = new THREE.InstancedMesh(geo, ink, cap);
+  ol.instanceMatrix = m.instanceMatrix; ol.frustumCulled = false; ol.count = 0;
+  m.userData.ol = ol;
+  world.add(m, ol); return m;
 }
 const IM = {
   archer: inst(mArcher(), 64), grunt: inst(mGrunt(), 260), wolf: inst(mWolf(), 90), brute: inst(mBrute(), 70),
-  thrower: inst(mThrower(), 50), good: inst(mBanner(true), 16), bad: inst(mBanner(false), 16), cage: inst(mCage(), 8),
-  axe: inst(mAxe(), 40, false),
+  thrower: inst(mThrower(), 50), good: inst(mBanner(true), 16, true, INK_BIG), bad: inst(mBanner(false), 16, true, INK_BIG),
+  cage: inst(mCage(), 8, true, INK_BIG), axe: inst(mAxe(), 40, false),
 };
 const arrowMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.05, 1.3), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), 1000);
 arrowMesh.frustumCulled = false; arrowMesh.count = 0;
@@ -495,7 +519,7 @@ world.add(arrowMesh);
 // -- real models: a .glb (embedded as base64 in assets/models/<name>.glb.js) replaces the
 // code-built figure of the same kind once it loads; without one, the code figure stays.
 const MODEL_SPEC = { // height in metres before MS, and the turn that makes the model face +z
-  elf_archer: { mesh: 'archer', height: 1.95, yaw: 0 },
+  // elf_archer: { mesh: 'archer', height: 1.95, yaw: 0 },  // the TRELLIS archer; the stylized look uses the code figure
 };
 function glbBuffer(b64) {
   const bin = atob(b64), u = new Uint8Array(bin.length);
@@ -577,42 +601,46 @@ function loadModels() {
         el.src = URL.createObjectURL(image);
       }
       const im = IM[spec.mesh];
-      im.geometry = g; im.material = mat;
+      im.geometry = g; im.material = mat; im.userData.ol.geometry = g;
       modelStatus = 'loaded ' + name;
       events.push({ model: name, tris: (g.index ? g.index.count : g.attributes.position.count) / 3 });
     } catch (err) { modelStatus = 'error ' + name + ': ' + err.message; console.warn('model ' + name + ' did not load', err); }
   }
 }
 loadModels();
-// unique figures: knight, eagles and bosses, each a group with moving parts and its own materials
+// unique figures: knight, eagles and bosses, each a group with moving parts, its own materials and ink
 function ownMats() { return MAT.map(m => m.clone()); }
+function inked(geo, mats, ink = INK) { // a mesh and its outline, as one group
+  const g = new THREE.Group(), m = new THREE.Mesh(geo, mats), o = new THREE.Mesh(geo, ink);
+  m.castShadow = true; g.add(m, o); return g;
+}
 function makeKnight() {
   const g = new THREE.Group(), mats = ownMats();
-  const body = new THREE.Mesh(mKnight(), mats); body.castShadow = true; g.add(body);
-  const arm = new THREE.Group(); arm.position.set(0.38, 1.35, 0.1); g.add(arm);
-  const sw = new THREE.Mesh(mSword(), mats); sw.position.set(0, 0.25, 0); sw.castShadow = true; arm.add(sw);
+  g.add(inked(mKnight(), mats));
+  const arm = new THREE.Group(); arm.position.set(0.36, 1.0, 0.1); g.add(arm);
+  const sw = inked(mSword(), mats); sw.position.set(0, 0.25, 0); arm.add(sw);
   g.userData = { arm, mats }; g.visible = false; world.add(g); return g;
 }
 function makeEagle() {
-  const g = new THREE.Group(), body = new THREE.Mesh(mEagleBody(), MAT); g.add(body);
+  const g = new THREE.Group();
+  g.add(inked(mEagleBody(), MAT));
   const wg = mWing();
-  const L = new THREE.Mesh(wg, MAT), R = new THREE.Mesh(wg, MAT);
+  const L = inked(wg, MAT), R = inked(wg, MAT);
   const lp = new THREE.Group(), rp = new THREE.Group(); lp.position.set(-0.15, 0.05, 0); rp.position.set(0.15, 0.05, 0);
   L.scale.x = -1; lp.add(L); rp.add(R); g.add(lp, rp);
-  body.castShadow = L.castShadow = R.castShadow = true;
   g.userData = { lp, rp }; g.visible = false; world.add(g); return g;
 }
 function makeBoss(bodyGeo, armGeo, shoulder) {
   const g = new THREE.Group(), mats = ownMats();
-  const body = new THREE.Mesh(bodyGeo, mats); body.castShadow = true; g.add(body);
+  g.add(inked(bodyGeo, mats, INK_BIG));
   const arm = new THREE.Group(); arm.position.set(...shoulder); g.add(arm);
-  const a = new THREE.Mesh(armGeo, mats); a.castShadow = true; arm.add(a);
+  arm.add(inked(armGeo, mats, INK_BIG));
   g.userData = { arm, mats }; g.visible = false; g.scale.setScalar(BOSS_S); world.add(g); return g;
 }
 const KNIGHT = makeKnight();
 const EAGLES = [0, 1, 2, 3, 4, 5].map(makeEagle);
-const TROLL = makeBoss(mTroll(), mClubArm(), [1.45, 3.1, 0.1]);
-const OGRE = makeBoss(mOgre(), mHammerArm(), [-1.45, 3.4, 0.2]);
+const TROLL = makeBoss(mTroll(), mClubArm(), [1.45, 2.9, 0.1]);
+const OGRE = makeBoss(mOgre(), mHammerArm(), [-1.45, 3.1, 0.2]);
 
 // -- the setting: dawn sky, cliffs, river, the stone bridge, lanterns, the orc keep
 function canvasTex(w, h, paint) {
@@ -828,6 +856,7 @@ function renderWorld(t) {
   laneGlow.material.color.set(lane === -1 ? 0x6aa0ff : lane === 1 ? 0xffb050 : 0xffe6a0);
   mist.forEach((s, i) => { s.position.x = ((i * 9 + t * 1.2) % 66) - 33; });
   riverTex.offset.y = -t * 0.02;
+  for (const k in IM) IM[k].userData.ol.count = IM[k].count;
   renderer.render(world, camera);
 }
 
