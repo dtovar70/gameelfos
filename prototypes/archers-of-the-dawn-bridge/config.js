@@ -14,6 +14,10 @@ window.CONFIG = {
   maxArchers: { value: 999, min: 50, max: 5000, step: 10 },    // hard cap on the squad
   moveSpeed: { value: 2.4, min: 0.5, max: 6, step: 0.1 },      // lx per second with keys
   dragGain: { value: 1.15, min: 0.3, max: 3, step: 0.05 },     // lx moved per bridge half-width dragged
+  archerBrightness: { value: 1.6, min: 0.5, max: 3, step: 0.05 },  // multiplies the elf archers' texture colour
+  archerGlow: { value: 0.35, min: 0, max: 1, step: 0.05 },         // the texture again as self-light, so shade stays readable
+  bowSize: { value: 1.3, min: 0.6, max: 2, step: 0.05 },           // the bow's length, 1 = 1.6 m
+  bowThickness: { value: 1.5, min: 0.5, max: 3, step: 0.1 },       // the bow's limb thickness
   fireInterval: { value: 0.55, min: 0.15, max: 2, step: 0.05 },// seconds between shots, per archer
   arrowSpeed: { value: 165, min: 60, max: 400, step: 5 },      // d per second
   arrowDamage: { value: 1, min: 0.25, max: 10, step: 0.25 },   // damage per arrow

@@ -20,7 +20,7 @@
 <div id="wrap"><canvas id="gl"></canvas><canvas id="game"></canvas></div>
 <script src="vendor/three.js"></script>
 <script src="config.js"></script>
-<script src="assets/models/elf_archer_mixamo.glb.js"></script>
+<script src="assets/models/elf_archer_krea_rig.glb.js"></script>
 <script src="assets/models/warrok.glb.js"></script>
 <script src="assets/models/knight.glb.js"></script>
 <script>
@@ -296,6 +296,23 @@ function mArcher() {
   add(p, G.box, C.white, 0, -0.24, 0.98, 0.22, 0.012, 0.9, 0.012);
   return build(p);
 }
+// Elven recurve bow, after the person's concept: gold limbs, emerald wrapped grip, taut string.
+// Vertical along +y with the grip at the origin; the limbs bow toward -x, the string runs at +x.
+function mBow() {
+  const p = M(), half = [[0, 0.09], [-0.02, 0.2], [-0.035, 0.36], [-0.03, 0.52], [0, 0.66], [0.09, 0.72], [0.07, 0.78]];
+  const r = 0.022 * tune.bowThickness; // read when the rig loads
+  for (const s of [1, -1]) {
+    const pts = half.map(([x, y]) => new THREE.Vector3(x, y * s, 0));
+    add(p, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, r, 6, false), C.gold, 1, 0, 0, 0);
+    add(p, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.slice(0, 3).map(v => v.clone().setX(v.x - r))), 8, r * 0.55, 5, false), C.goldD, 1, 0, 0, 0); // leaf ridge
+  }
+  add(p, new THREE.CylinderGeometry(r * 1.4, r * 1.4, 0.2, 10), C.emerald, 0, 0, 0, 0);            // wrapped grip
+  add(p, new THREE.CylinderGeometry(r * 0.3, r * 0.3, 1.3, 4), C.white, 2, 0.075, 0, 0);            // string, unlit so it reads
+  return build(p);
+}
+// where the bow sits in the rig's left hand: along the fingers, turned upright, string toward the archer
+const BOW_GRIP = new THREE.Matrix4().compose(new THREE.Vector3(0, 0.08, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, Math.PI / 2)), new THREE.Vector3(1, 1, 1));
+const _bowS = new THREE.Matrix4();
 // Elf knight: full gold plate, white plume, kite shield (the sword is a separate swinging part)
 function mKnight() {
   const p = M();
@@ -614,7 +631,7 @@ loadModels();
 // -- Mixamo figures: each rig animates one skinned model, and every frame its pose is copied into
 // plain geometry that a crowd shares as instances (the crowd moves as one) or that a boss wears.
 const RIG_SPECS = [
-  { glb: 'erika', clip: 'aim', shoot: 'shoot', height: 1.8, crowd: 'archer' },              // the squad
+  { glb: 'elfk', clip: 'aim', shoot: 'shoot', left: 'left', right: 'right', height: 1.8, crowd: 'archer', bow: true, bright: true },               // the squad: the person's own elf (Krea + TRELLIS + Mixamo)
   { glb: 'warrok', clip: 'run', height: 2.15, crowd: 'grunt', texKey: 'orc' },              // the horde's grunts
   { glb: 'warrok', clip: 'walk', height: 3.9, bosses: [['TROLL', 'troll', 1], ['OGRE', 'ogre', 1.15]] },
   { glb: 'knight', clip: 'idle', fight: 'attack', height: 1.95, bosses: [['KNIGHT', null, 1]] },             // the freed elf knight
@@ -640,7 +657,12 @@ function makeRig(spec) {
       const mat = new THREE.MeshStandardMaterial({ color: 0xb0a898, roughness: 0.75, metalness: 0.1 });
       if (url) {
         const el = new Image();
-        el.onload = () => { const t = new THREE.Texture(el); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; t.needsUpdate = true; mat.map = t; mat.color.set(0xffffff); mat.needsUpdate = true; };
+        el.onload = () => {
+          const t = new THREE.Texture(el); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; t.needsUpdate = true;
+          mat.map = t; mat.color.set(0xffffff);
+          if (spec.bright) { mat.userData.bright = true; mat.emissive.set(0xffffff); mat.emissiveMap = t; } // brightness and glow follow tune each frame
+          mat.needsUpdate = true;
+        };
         el.src = url;
       }
       return mat;
@@ -668,19 +690,36 @@ function makeRig(spec) {
       }
       return part;
     });
+    if (spec.crowd && spec.bow) { // a rigid bow that follows the left hand, drawn for the whole crowd
+      let hand = null; root.traverse(o => { if (o.isBone && /LeftHand$/.test(o.name)) hand = o; });
+      if (hand) {
+        const src = mBow(), g = src.clone(); g.attributes.position.setUsage(THREE.DynamicDrawUsage);
+        const host = IM[spec.crowd], im = new THREE.InstancedMesh(g, MAT, host.instanceMatrix.count);
+        im.instanceMatrix = host.instanceMatrix; im.instanceColor = host.instanceColor;
+        im.frustumCulled = false; im.castShadow = true; im.count = 0; world.add(im);
+        parts.push({ bone: hand, src, g, k, m: new THREE.Matrix4(), ims: [[im, host]] });
+      }
+    }
     if (spec.crowd) { IM[spec.crowd].visible = false; IM[spec.crowd].userData.ol.visible = false; }
     const mixer = new THREE.AnimationMixer(root), act = {};
     for (const c of gltf.animations) act[c.name] = mixer.clipAction(c);
     if (act[spec.clip]) act[spec.clip].play();
     if (spec.shoot && act[spec.shoot]) {
       act[spec.shoot].setLoop(THREE.LoopOnce, 1); act[spec.shoot].clampWhenFinished = true;
-      mixer.addEventListener('finished', e => { if (e.action === act[spec.shoot]) { act[spec.clip].reset().play(); act[spec.clip].crossFadeFrom(act[spec.shoot], 0.15, false); } });
+      mixer.addEventListener('finished', e => { if (e.action === act[spec.shoot] && rig.move === spec.clip) switchClip(rig, spec.clip, 0.15); });
     }
-    RIGS.push({ spec, root, mixer, act, parts, norm, last: null, nextShot: 1.2 });
+    const rig = { spec, root, mixer, act, parts, norm, last: null, nextShot: 1.2, move: spec.clip, vx: 0, lastPx: null };
+    RIGS.push(rig);
     modelStatus = 'loaded ' + RIGS.map(r => r.spec.glb + ':' + r.spec.clip).join(', ');
   }, err => { modelStatus = 'error ' + spec.glb + ': ' + (err && err.message); console.warn(spec.glb + ' did not load', err); });
 }
-const _sv = new THREE.Vector3();
+const _sv = new THREE.Vector3(), _bp = new THREE.Vector3(), _bq = new THREE.Quaternion(), _bs = new THREE.Vector3();
+const SIDESTEP_SPEED = 0.12; // squad speed (lane units a second) above which the archers walk sideways
+function switchClip(R, name, fade) { // fade every running clip out and this one in
+  const to = R.act[name];
+  for (const k in R.act) if (R.act[k] !== to && R.act[k].isRunning()) R.act[k].fadeOut(fade);
+  to.reset().setEffectiveWeight(1).fadeIn(fade).play();
+}
 function poseRigs(t) { // advance each rig's animation and copy its pose into the shared geometry
   for (const R of RIGS) {
     const dt = R.last === null ? 0 : Math.min(0.1, Math.max(0, t - R.last)); R.last = t;
@@ -690,17 +729,35 @@ function poseRigs(t) { // advance each rig's animation and copy its pose into th
       if (busy && !fight.isRunning()) { fight.reset().play(); fight.crossFadeFrom(R.act[R.spec.clip], 0.15, false); }
       if (!busy && fight.isRunning() && !R.act[R.spec.clip].isRunning()) { R.act[R.spec.clip].reset().play(); R.act[R.spec.clip].crossFadeFrom(fight, 0.2, false); }
     }
+    if (R.spec.left && R.act[R.spec.left] && R.act[R.spec.right]) { // the squad walks sideways while it moves
+      const v = R.lastPx === null || dt <= 0 ? 0 : (state.px - R.lastPx) / dt; R.lastPx = state.px;
+      R.vx += (v - R.vx) * Math.min(1, dt * 10);
+      const want = R.vx < -SIDESTEP_SPEED ? R.spec.left : R.vx > SIDESTEP_SPEED ? R.spec.right : R.spec.clip;
+      if (want !== R.move) { R.move = want; switchClip(R, want, 0.15); if (want === R.spec.clip) R.nextShot = t + 0.3; }
+    }
     const shoot = R.spec.shoot && R.act[R.spec.shoot];
-    if (shoot && t >= R.nextShot) { R.nextShot = t + 1.6; shoot.reset().play(); shoot.crossFadeFrom(R.act[R.spec.clip], 0.1, false); }
+    if (shoot && t >= R.nextShot && R.move === R.spec.clip) { R.nextShot = t + 1.6; switchClip(R, R.spec.shoot, 0.1); }
     R.mixer.update(dt);
     R.root.updateMatrixWorld(true);
     for (const part of R.parts) {
+      if (part.bone) { // rigid: hand position and turn, in metres, then the rig's normalising scale and offset
+        part.bone.matrixWorld.decompose(_bp, _bq, _bs);
+        part.m.compose(_bp, _bq, _bs.setScalar(1 / part.k)).premultiply(R.norm).multiply(BOW_GRIP).multiply(_bowS.makeScale(tune.bowSize, tune.bowSize, tune.bowSize));
+        const src = part.src.attributes.position, dst = part.g.attributes.position;
+        for (let i = 0; i < src.count; i++) { _sv.fromBufferAttribute(src, i).applyMatrix4(part.m); dst.setXYZ(i, _sv.x, _sv.y, _sv.z); }
+        dst.needsUpdate = true; part.g.computeVertexNormals();
+        for (const [im, host] of part.ims) im.count = host.count;
+        continue;
+      }
       const sm = part.sm; sm.skeleton.update();
       const src = sm.geometry.attributes.position, dst = part.g.attributes.position;
       part.m.multiplyMatrices(R.norm, sm.matrixWorld);
       for (let i = 0; i < src.count; i++) { _sv.fromBufferAttribute(src, i); sm.applyBoneTransform(i, _sv); _sv.applyMatrix4(part.m); dst.setXYZ(i, _sv.x, _sv.y, _sv.z); }
       dst.needsUpdate = true;
-      for (const [im, host] of part.ims) im.count = host.count;
+      for (const [im, host] of part.ims) {
+        im.count = host.count;
+        if (im.material.userData.bright) { im.material.color.setScalar(tune.archerBrightness); im.material.emissiveIntensity = tune.archerGlow; }
+      }
     }
   }
 }
@@ -918,7 +975,7 @@ function renderWorld(t) {
   for (let i = 0; i < nd; i++) {
     const s = slot(i, nd), age = t - T.born[i];
     const drop = age < 0.35 ? (1 - age / 0.35) * 4 : 0;
-    put(IM.archer, i, WX(T.px + s.off), drop + Math.abs(Math.sin(t * 5 + i)) * 0.03, WZ(s.d), Math.PI + Math.sin(t * 3 + i) * 0.05, MS, 0, 0, T.fire > 0 ? EMBER : ONE);
+    put(IM.archer, i, WX(T.px + s.off), drop, WZ(s.d), Math.PI, MS, 0, 0, T.fire > 0 ? EMBER : ONE); // no bob or sway: the rig's own clips move them
   }
   IM.archer.count = nd; IM.archer.instanceMatrix.needsUpdate = true; IM.archer.instanceColor.needsUpdate = true;
   // knight

@@ -38,6 +38,9 @@ After play: (Mixamo) ya ambas las puse en model (Erika Archer with Standing Aim 
 After play: si recoloreala mientras busco algo como un ogro
 After play: este me aparece pero solo con esa animación sirve (Warrok W Kurniawan); ya estan en models (Mutant Walking, Mutant Run)
 After play: como hago para agarrar la animación atacando ? ademas quiero que el juego se vea mas cerca puedes ir haciendo eso mientrs me dice como hago para agarrar una animacion de ese personaje atacando
+After play: quiero hacer mis figuras yo (own elf archer: Krea 3 image, TRELLIS mesh, Mixamo rig with Standing Aim Idle 01; bow built in code after the person's Krea bow concept, since TRELLIS failed on it)
+After play: quiero que las arqueras se muevan de lado (Standing Aim Walk Left/Right, In Place, plus Standing Aim Recoil for the shot)
+After play: si hazlo mas brillo y hacer mas visible el arco y tambien haces los commits
 After play: ya agregue a model el paladin como pediste (Paladin W/Prop J Nordstrom, Sword And Shield Idle and Slash)
 
 **Pitch:** A golden elf archer squad holds a stone bridge: slide between rune banners that grow your army, cages that free heroes, and an endless orc tide that must never reach you.
