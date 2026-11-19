@@ -42,6 +42,13 @@ After play: quiero hacer mis figuras yo (own elf archer: Krea 3 image, TRELLIS m
 After play: quiero que las arqueras se muevan de lado (Standing Aim Walk Left/Right, In Place, plus Standing Aim Recoil for the shot)
 After play: si hazlo mas brillo y hacer mas visible el arco y tambien haces los commits
 After play: ya agregue a model el paladin como pediste (Paladin W/Prop J Nordstrom, Sword And Shield Idle and Slash)
+After play: ya coloque el orco corriendo y atacando (own orc grunt: AI image with the weapons removed, TRELLIS mesh, Mixamo rig with a run and an attack clip; the axe built in code)
+After play: las banderas y las jaulas quiero que esten mas laterales, que en la pantalla principal se medio vean y yo tenga que moverme mas lateralmente; el medio mas ancho para que vengan mas orcos; los orcos cuando lleguen donde estan las elfas ataquen
+After play: integra el troll (own cave troll: AI image, TRELLIS, Mixamo walk and attack; club in code); antes de empezar la partida que salga un orco y toque un cuerno de los que tocan en las peliculas, y ahi que empiece la guerra (horn synthesized in code, not recorded)
+After play: aqui al principio mira que el troll sale con el palo en la mano pero no se le ve bien
+After play: no se ve bien aun mientras lo arreglas quiero que ahora me des el promt para generar en gemini el ogro
+After play: el garrote esta perfecto el detalle es que se ve que no lo esta agarrando con la mano sino que le atraviesa la mano
+After play: borra los glb que ya no se usen y cualquier archivo que no utilicemos; borra los warrok; ya estan el ogro walk y el ogro jump attack
 
 **Pitch:** A golden elf archer squad holds a stone bridge: slide between rune banners that grow your army, cages that free heroes, and an endless orc tide that must never reach you.
 
@@ -65,7 +72,7 @@ After play: ya agregue a model el paladin como pediste (Paladin W/Prop J Nordstr
 The squad of 3 archers stands at the near end of the bridge, already firing. A rune banner row "+2 | −1" slides down the left lane; a few slow orcs trickle down the centre. A drag hint pulses. The player slides left, shreds "+2" and sees 2 new archers drop in with a gold ring and a big "+2". A cage "12" appears on the right; sliding over, the count ticks down with sparks, and it bursts open to free a knight elf. Around 20 s the horde thickens and the player must snap back to centre: the doubled volley mows the line in a spray of numbers. The hook pays off there.
 
 ## Challenge
-Calm growth for ~20 s; the first real pressure at 30–40 s, a thick wave plus the first fast wolf riders. The Troll mid-boss walks in at ~45 s and the Armored Ogre final boss at ~80 s *(provisional)*. Each orc that reaches the squad line kills archers equal to its strength; squad at 0, or any boss reaching the line, ends the run *(guessed)*. A loss restarts with one tap. Later levels: longer, more enemies, new elements.
+Calm growth for ~20 s; the first real pressure at 30–40 s, a thick wave plus the first fast wolf riders. The Troll mid-boss walks in at ~45 s and the Armored Ogre final boss at ~80 s *(provisional)*. Each orc that reaches the squad stops, closes in and strikes again and again, each blow killing archers equal to its strength; squad at 0 ends the run; a boss that reaches the squad stops and smashes archers with each blow. Each run opens with an orc sounding a war horn. A loss restarts with one tap. Later levels: longer, more enemies, new elements.
 
 ## Core loop
 - Slide into a lane: runes change the squad count, cages free allies and upgrades, centre kills orcs.
@@ -75,7 +82,7 @@ Calm growth for ~20 s; the first real pressure at 30–40 s, a thick wave plus t
 
 ## Goal & fail state
 - Win: survive the ~90 s run and defeat the Armored Ogre *(provisional)*.
-- Lose: squad reduced to 0, or a boss reaches the squad line.
+- Lose: squad reduced to 0 (orcs and bosses that reach the squad keep striking it).
 
 ## Features
 - [x] Portrait 3-lane bridge; squad slides by drag/keys and auto-fires (arrows from each archer)

@@ -21,7 +21,9 @@
 <script src="vendor/three.js"></script>
 <script src="config.js"></script>
 <script src="assets/models/elf_archer_krea_rig.glb.js"></script>
-<script src="assets/models/warrok.glb.js"></script>
+<script src="assets/models/orc_grunt_krea_rig.glb.js"></script>
+<script src="assets/models/troll_krea_rig.glb.js"></script>
+<script src="assets/models/ogre_krea_rig.glb.js"></script>
 <script src="assets/models/knight.glb.js"></script>
 <script>
 'use strict';
@@ -138,6 +140,27 @@ function tone(freq, dur, type = 'square', vol = 0.3, slide = 0) {
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   o.connect(g).connect(audio.out); o.start(t); o.stop(t + dur);
 }
+// The war horn that opens a run: a low brass blast, made here (no recording), with a hall echo.
+function hornSound() {
+  if (!audio || muted) return;
+  const ac = audio.ac, t0 = ac.currentTime, dur = tune.hornLength, f0 = tune.hornPitch;
+  const out = ac.createGain(), lp = ac.createBiquadFilter(), vib = ac.createOscillator(), vg = ac.createGain();
+  out.gain.setValueAtTime(0.0001, t0); out.gain.exponentialRampToValueAtTime(0.4, t0 + 0.4);
+  out.gain.setValueAtTime(0.4, t0 + dur - 0.7); out.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  lp.type = 'lowpass'; lp.Q.value = 5;
+  lp.frequency.setValueAtTime(220, t0); lp.frequency.exponentialRampToValueAtTime(1500, t0 + 0.6); lp.frequency.exponentialRampToValueAtTime(650, t0 + dur);
+  vib.frequency.value = 4.5; vg.gain.value = f0 * 0.012; vib.connect(vg);
+  const oscs = [vib];
+  for (const [mul, vol, type] of [[1, 0.55, 'sawtooth'], [2, 0.22, 'sawtooth'], [3, 0.08, 'square'], [0.5, 0.35, 'triangle']]) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0 * mul * 0.92, t0); o.frequency.exponentialRampToValueAtTime(f0 * mul, t0 + 0.45);
+    vg.connect(o.frequency); g.gain.value = vol; o.connect(g).connect(lp); oscs.push(o);
+  }
+  const echo = ac.createDelay(), fb = ac.createGain(); echo.delayTime.value = 0.32; fb.gain.value = 0.38;
+  lp.connect(out); out.connect(audio.out); out.connect(echo); echo.connect(fb).connect(echo); echo.connect(audio.out);
+  for (const o of oscs) { o.start(t0); o.stop(t0 + dur); }
+  setTimeout(() => { try { echo.disconnect(); fb.disconnect(); } catch (_) {} }, (dur + 4) * 1000);
+}
 const sndGate = {};
 function sfx(name) { // rate-limited so a big army sounds like a volley, not a buzz
   const now = audio ? audio.ac.currentTime : 0;
@@ -167,14 +190,17 @@ function sfx(name) { // rate-limited so a big army sounds like a volley, not a b
 // the deck depends on d alone: px/py/sAt below are what the 2D overlay (HUD, sparks, numbers)
 // uses to sit on top of the 3D figures.
 const CX = W / 2;       // screen centre, for the HUD
-const BWW = 5.4;          // half-width of the bridge in metres
+const BWW = CONFIG.bridgeHalfWidth.value; // half-width of the bridge in metres (read at load)
+const LXS = 5.4 / BWW;    // keeps hit widths, set in lx when the bridge was 5.4 m, the same size in metres
 const DZ = 0.3;         // metres per unit of d
 const MS = 1.12;        // figure scale: soldiers are a little smaller than the bridge is wide
 const BOSS_S = 1.4;    // boss scale
 function WX(lx) { return lx * BWW; }
 function WZ(d) { return -d * DZ; }
 const OL = '#1c1022';   // the outline the 2D HUD icons use
-const LANE = { left: -2 / 3, centre: 0, right: 2 / 3 };
+const CL = CONFIG.centreLaneHalf.value;  // the centre lane spans -CL..CL (read at load)
+const SIDE_W = 1 - CL;                   // each side lane's width, in lx
+const LANE = { left: -(1 + CL) / 2, centre: 0, right: (1 + CL) / 2 };
 
 const glCanvas = document.getElementById('gl');
 let renderer = null;
@@ -313,6 +339,20 @@ function mBow() {
 // where the bow sits in the rig's left hand: along the fingers, turned upright, string toward the archer
 const BOW_GRIP = new THREE.Matrix4().compose(new THREE.Vector3(0, 0.08, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, Math.PI / 2)), new THREE.Vector3(1, 1, 1));
 const _bowS = new THREE.Matrix4();
+// where the axe sits in the rig's right hand: handle across the palm, held low, head forward
+const AXE_GRIP = new THREE.Matrix4().compose(new THREE.Vector3(0, 0.08, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2)), new THREE.Vector3(1, 1, 1)).multiply(new THREE.Matrix4().makeTranslation(0, 0.2, 0));
+// where the club sits in the troll's right hand: inside the fist (the hand bone starts at the wrist, the troll's fist is 0.42 m on),
+// held out to the side and raised so the camera above sees it, with only the pommel past the fist
+const CLUB_GRIP = new THREE.Matrix4().compose(new THREE.Vector3(0, 0.42, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -0.7, Math.PI / 2)), new THREE.Vector3(1, 1, 1)).multiply(new THREE.Matrix4().makeTranslation(0, -0.12, 0));
+// the ogre's hammer: inside his fist (0.5 m along the hand bone), held out to the side and raised like the troll's club
+const HAMMER_GRIP = new THREE.Matrix4().compose(new THREE.Vector3(0, 0.5, 0.05), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -0.7, Math.PI / 2)), new THREE.Vector3(1, 1, 1)).multiply(new THREE.Matrix4().makeTranslation(0, -0.12, 0));
+const HORN_GRIP = new THREE.Matrix4().makeTranslation(0, 0.05, 0); // bell up, along the raised fingers
+// rigid props a rig carries: which hand, the mesh, its grip and the tune key that sizes it
+const PROPS = { bow: { bone: /LeftHand$/, make: () => mBow(), grip: BOW_GRIP, size: 'bowSize' },
+  axe: { bone: /RightHand$/, make: () => mAxe(), grip: AXE_GRIP, size: 'orcAxeSize' },
+  club: { bone: /RightHand$/, make: () => mClub(), grip: CLUB_GRIP, size: 'trollClubSize' },
+  horn: { bone: /RightHand$/, make: () => mHorn(), grip: HORN_GRIP, size: 'hornSize' },
+  hammer: { bone: /RightHand$/, make: () => mHammer(), grip: HAMMER_GRIP, size: 'ogreHammerSize' } };
 // Elf knight: full gold plate, white plume, kite shield (the sword is a separate swinging part)
 function mKnight() {
   const p = M();
@@ -409,6 +449,43 @@ function mBrute() {
   add(p, G.box, C.steel, 1, -0.5, 0.88, 0.58, 0.09, 1.14, 0.06); add(p, G.box, C.steel, 1, 0.5, 0.88, 0.58, 0.09, 1.14, 0.06);
   add(p, G.cone, '#c02a20', 0, 0, 0.92, 0.59, 0.24, 0.56, 0.02, 0, 0, Math.PI);
   for (const [x, y] of [[-0.4, 1.34], [0.4, 1.34], [-0.4, 0.42], [0.4, 0.42]]) add(p, G.sph, C.white, 1, x, y, 0.6, 0.045, 0.045, 0.03);
+  return build(p);
+}
+// The troll's club: a gnarled log along +y from the grip end, knotted and spiked at the head.
+function mClub() {
+  const p = M(), wood = '#5b4532', woodD = '#3f2f22';
+  add(p, new THREE.CylinderGeometry(0.075, 0.06, 0.55, 8), woodD, 0, 0, 0.27, 0);               // the grip
+  add(p, new THREE.CylinderGeometry(0.24, 0.075, 1.25, 9), wood, 0, 0, 1.15, 0);               // the log swells toward the head
+  add(p, G.sph, wood, 0, 0, 1.78, 0, 0.26, 0.2, 0.26);                                         // rounded end
+  for (const [x, y, z, r] of [[0.14, 1.0, 0.06, 0.08], [-0.16, 1.35, -0.04, 0.1], [0.05, 1.55, 0.2, 0.09], [-0.08, 0.8, -0.1, 0.06]])
+    add(p, G.sph, woodD, 0, x, y, z, r, r, r);                                                  // knots
+  for (let i = 0; i < 7; i++) {                                                                 // iron studs driven into the head
+    const a = i / 7 * Math.PI * 2, y = 1.35 + (i % 3) * 0.17, r = 0.2 + (i % 3) * 0.02;
+    add(p, G.cone, C.steel, 1, Math.cos(a) * r, y, Math.sin(a) * r, 0.05, 0.2, 0.05, Math.sin(a) * 1.57, 0, -Math.cos(a) * 1.57);
+  }
+  add(p, G.cyl, C.leather, 0, 0, 0.3, 0, 0.085, 0.3, 0.085);                                   // leather wrap
+  return build(p);
+}
+// The ogre's war hammer: an iron-banded haft along +y from the grip end, a heavy iron head with a spike on top.
+function mHammer() {
+  const p = M(), haft = '#4a3626';
+  add(p, new THREE.CylinderGeometry(0.07, 0.065, 1.7, 8), haft, 0, 0, 0.85, 0);
+  for (const y of [0.2, 0.75, 1.3]) add(p, new THREE.CylinderGeometry(0.085, 0.085, 0.08, 8), C.iron, 1, 0, y, 0);
+  add(p, G.cyl, C.leather, 0, 0, 0.3, 0, 0.085, 0.3, 0.085);                                       // leather wrap at the grip
+  add(p, G.box, C.iron, 1, 0, 1.72, 0, 0.75, 0.38, 0.38);                                         // the head
+  for (const s of [1, -1]) add(p, G.box, C.steel, 1, s * 0.4, 1.72, 0, 0.06, 0.44, 0.44);         // striking faces
+  add(p, G.box, C.steel, 1, 0, 1.72, 0, 0.78, 0.08, 0.4);                                         // a bright band round the head
+  add(p, G.cone, C.steel, 1, 0, 2.05, 0, 0.09, 0.3, 0.09);                                        // spike on top
+  return build(p);
+}
+// The war horn: a curved bone horn, mouthpiece at the origin, bell up along +y, banded in gold.
+function mHorn() {
+  const p = M();
+  for (let i = 0; i < 6; i++) {
+    const a = i / 6, b = (i + 1) / 6;
+    add(p, new THREE.CylinderGeometry(0.03 + b * 0.13, 0.03 + a * 0.13, 0.12, 10), C.bone, 0, 0.06 * a * a, 0.06 + i * 0.11, 0, 1, 1, 1, 0, 0, -0.25 * a);
+  }
+  for (const y of [0.15, 0.45]) add(p, new THREE.CylinderGeometry(0.06 + y * 0.12, 0.06 + y * 0.12, 0.035, 10), C.gold, 1, 0.06 * y * y, y, 0);
   return build(p);
 }
 function mThrower() {
@@ -529,7 +606,7 @@ function inst(geo, cap, shadow = true, ink = INK) {
 }
 const IM = {
   archer: inst(mArcher(), 64), grunt: inst(mGrunt(), 260), wolf: inst(mWolf(), 90), brute: inst(mBrute(), 70),
-  thrower: inst(mThrower(), 50), good: inst(mBanner(true), 16, true, INK_BIG), bad: inst(mBanner(false), 16, true, INK_BIG),
+  thrower: inst(mThrower(), 140), good: inst(mBanner(true), 16, true, INK_BIG), bad: inst(mBanner(false), 16, true, INK_BIG),
   cage: inst(mCage(), 8, true, INK_BIG), axe: inst(mAxe(), 40, false),
 };
 const arrowMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.05, 1.3), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), 1000);
@@ -539,7 +616,6 @@ world.add(arrowMesh);
 // -- real models: a .glb (embedded as base64 in assets/models/<name>.glb.js) replaces the
 // code-built figure of the same kind once it loads; without one, the code figure stays.
 const MODEL_SPEC = { // height in metres before MS, and the turn that makes the model face +z
-  // elf_archer: { mesh: 'archer', height: 1.95, yaw: 0 },  // the TRELLIS archer; the stylized look uses the code figure
 };
 function glbBuffer(b64) {
   const bin = atob(b64), u = new Uint8Array(bin.length);
@@ -631,10 +707,17 @@ loadModels();
 // -- Mixamo figures: each rig animates one skinned model, and every frame its pose is copied into
 // plain geometry that a crowd shares as instances (the crowd moves as one) or that a boss wears.
 const RIG_SPECS = [
-  { glb: 'elfk', clip: 'aim', shoot: 'shoot', left: 'left', right: 'right', height: 1.8, crowd: 'archer', bow: true, bright: true },               // the squad: the person's own elf (Krea + TRELLIS + Mixamo)
-  { glb: 'warrok', clip: 'run', height: 2.15, crowd: 'grunt', texKey: 'orc' },              // the horde's grunts
-  { glb: 'warrok', clip: 'walk', height: 3.9, bosses: [['TROLL', 'troll', 1], ['OGRE', 'ogre', 1.15]] },
-  { glb: 'knight', clip: 'idle', fight: 'attack', height: 1.95, bosses: [['KNIGHT', null, 1]] },             // the freed elf knight
+  { glb: 'elfk', clip: 'aim', shoot: 'shoot', left: 'left', right: 'right', height: 1.8, crowd: 'archer', prop: 'bow', bright: 'archer' },               // the squad: the person's own elf (Krea + TRELLIS + Mixamo)
+  { glb: 'orck', clip: 'run', height: 2.1, crowd: 'grunt', prop: 'axe', bright: 'orc' },     // the horde's grunts (and throwers on the move): the person's own orc
+  { glb: 'orck', clip: 'attack', height: 2.1, crowd: 'thrower', prop: 'axe', bright: 'orc' }, // throwers once they plant their feet
+  { glb: 'trollk', clip: 'walk', fight: 'attack', fightWhen: () => state.ents.some(e => e.type === 'boss' && e.kind === 'troll' && e.striking),
+    height: 3.9, prop: 'club', bright: 'troll', bosses: [['TROLL', null, 1]] },                                        // the person's own cave troll
+  { glb: 'ogrek', clip: 'walk', fight: 'attack', inPlace: ['attack'], fightWhen: () => state.ents.some(e => e.type === 'boss' && e.kind === 'ogre' && e.striking),
+    height: 3.9, prop: 'hammer', bright: 'ogre', bosses: [['OGRE', null, 1.15]] },                                     // the person's own armoured ogre
+  { glb: 'orck', clip: null, height: 2.1, prop: 'horn', bright: 'orc', bosses: [['HORNER', null, 1]], onlyIn: 'horn',                   // the orc who sounds the war horn
+    pose: { RightArm: [-0.1, 1.5, 0.6], RightForeArm: [-0.28, 0.08, -2.4] } },
+  { glb: 'knight', clip: 'idle', fight: 'attack', fightWhen: () => state.ents.some(e => e.held || (e.type === 'boss' && e.striking && e.vsKnight)),
+    height: 1.95, bosses: [['KNIGHT', null, 1]] },             // the freed elf knight
 ];
 const RIGS = [];
 function makeRig(spec) {
@@ -653,14 +736,15 @@ function makeRig(spec) {
     const k = spec.height / (box.max.y - box.min.y);
     const norm = new THREE.Matrix4().makeScale(k, k, k).multiply(new THREE.Matrix4().makeTranslation(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2));
     const texs = (window.GLBTEX && window.GLBTEX[spec.glb]) || {};
+    const mats = [];
     function material(url) {
-      const mat = new THREE.MeshStandardMaterial({ color: 0xb0a898, roughness: 0.75, metalness: 0.1 });
+      const mat = new THREE.MeshStandardMaterial({ color: 0xb0a898, roughness: 0.75, metalness: 0.1 }); mats.push(mat);
       if (url) {
         const el = new Image();
         el.onload = () => {
           const t = new THREE.Texture(el); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; t.needsUpdate = true;
           mat.map = t; mat.color.set(0xffffff);
-          if (spec.bright) { mat.userData.bright = true; mat.emissive.set(0xffffff); mat.emissiveMap = t; } // brightness and glow follow tune each frame
+          if (spec.bright) { mat.userData.bright = spec.bright; mat.emissive.set(0xffffff); mat.emissiveMap = t; } // brightness and glow follow tune each frame
           mat.needsUpdate = true;
         };
         el.src = url;
@@ -682,7 +766,7 @@ function makeRig(spec) {
         part.ims.push([im, host]);
       }
       for (const [gname, texKey, size] of spec.bosses || []) {
-        const grp = { TROLL, OGRE, KNIGHT }[gname];
+        const grp = { TROLL, OGRE, KNIGHT, HORNER }[gname];
         const mat = material(texKey ? texs[texKey] : texs[sm.material && sm.material.name]);
         const mesh = new THREE.Mesh(g, mat); mesh.castShadow = true; mesh.frustumCulled = false; mesh.scale.setScalar(size);
         if (!grp.userData.rigged) { for (const c of grp.children) c.visible = false; grp.userData.rigged = true; }
@@ -690,17 +774,29 @@ function makeRig(spec) {
       }
       return part;
     });
-    if (spec.crowd && spec.bow) { // a rigid bow that follows the left hand, drawn for the whole crowd
-      let hand = null; root.traverse(o => { if (o.isBone && /LeftHand$/.test(o.name)) hand = o; });
+    const prop = PROPS[spec.prop];
+    if (prop) { // a rigid prop (bow, axe, club, horn) that follows one hand: on every crowd instance, or in each boss group
+      let hand = null; root.traverse(o => { if (o.isBone && prop.bone.test(o.name)) hand = o; });
       if (hand) {
-        const src = mBow(), g = src.clone(); g.attributes.position.setUsage(THREE.DynamicDrawUsage);
-        const host = IM[spec.crowd], im = new THREE.InstancedMesh(g, MAT, host.instanceMatrix.count);
-        im.instanceMatrix = host.instanceMatrix; im.instanceColor = host.instanceColor;
-        im.frustumCulled = false; im.castShadow = true; im.count = 0; world.add(im);
-        parts.push({ bone: hand, src, g, k, m: new THREE.Matrix4(), ims: [[im, host]] });
+        const src = prop.make(), g = src.clone(); g.attributes.position.setUsage(THREE.DynamicDrawUsage);
+        const ims = [];
+        if (spec.crowd) {
+          const host = IM[spec.crowd], im = new THREE.InstancedMesh(g, MAT, host.instanceMatrix.count);
+          im.instanceMatrix = host.instanceMatrix; im.instanceColor = host.instanceColor;
+          im.frustumCulled = false; im.castShadow = true; im.count = 0; world.add(im); ims.push([im, host]);
+        }
+        for (const [gname, , size] of spec.bosses || []) {
+          const mesh = new THREE.Mesh(g, MAT); mesh.castShadow = true; mesh.frustumCulled = false; mesh.scale.setScalar(size);
+          ({ TROLL, OGRE, KNIGHT, HORNER })[gname].add(mesh);
+        }
+        parts.push({ bone: hand, prop, src, g, k, m: new THREE.Matrix4(), ims });
       }
     }
     if (spec.crowd) { IM[spec.crowd].visible = false; IM[spec.crowd].userData.ol.visible = false; }
+    for (const name of spec.inPlace || []) { // a clip Mixamo could not give In Place: keep its hips' height, drop their travel
+      const clip = gltf.animations.find(a => a.name === name), tr = clip && clip.tracks.find(k => /Hips\.position$/.test(k.name));
+      if (tr) for (let i = 3; i < tr.values.length; i += 3) { tr.values[i] = tr.values[0]; tr.values[i + 2] = tr.values[2]; }
+    }
     const mixer = new THREE.AnimationMixer(root), act = {};
     for (const c of gltf.animations) act[c.name] = mixer.clipAction(c);
     if (act[spec.clip]) act[spec.clip].play();
@@ -708,7 +804,8 @@ function makeRig(spec) {
       act[spec.shoot].setLoop(THREE.LoopOnce, 1); act[spec.shoot].clampWhenFinished = true;
       mixer.addEventListener('finished', e => { if (e.action === act[spec.shoot] && rig.move === spec.clip) switchClip(rig, spec.clip, 0.15); });
     }
-    const rig = { spec, root, mixer, act, parts, norm, last: null, nextShot: 1.2, move: spec.clip, vx: 0, lastPx: null };
+    const bones = {}; root.traverse(o => { if (o.isBone) bones[o.name.replace(/^mixamorig:?/, '')] = o; });
+    const rig = { spec, root, mixer, act, parts, norm, mats, bones, last: null, nextShot: 1.2, move: spec.clip, vx: 0, lastPx: null };
     RIGS.push(rig);
     modelStatus = 'loaded ' + RIGS.map(r => r.spec.glb + ':' + r.spec.clip).join(', ');
   }, err => { modelStatus = 'error ' + spec.glb + ': ' + (err && err.message); console.warn(spec.glb + ' did not load', err); });
@@ -722,10 +819,11 @@ function switchClip(R, name, fade) { // fade every running clip out and this one
 }
 function poseRigs(t) { // advance each rig's animation and copy its pose into the shared geometry
   for (const R of RIGS) {
+    if (R.spec.onlyIn && scene !== R.spec.onlyIn) continue; // posed only while it is on screen
     const dt = R.last === null ? 0 : Math.min(0.1, Math.max(0, t - R.last)); R.last = t;
     const fight = R.spec.fight && R.act[R.spec.fight];
     if (fight) {
-      const busy = state.ents.some(e => e.held);
+      const busy = R.spec.fightWhen ? R.spec.fightWhen() : state.ents.some(e => e.held);
       if (busy && !fight.isRunning()) { fight.reset().play(); fight.crossFadeFrom(R.act[R.spec.clip], 0.15, false); }
       if (!busy && fight.isRunning() && !R.act[R.spec.clip].isRunning()) { R.act[R.spec.clip].reset().play(); R.act[R.spec.clip].crossFadeFrom(fight, 0.2, false); }
     }
@@ -736,13 +834,16 @@ function poseRigs(t) { // advance each rig's animation and copy its pose into th
       if (want !== R.move) { R.move = want; switchClip(R, want, 0.15); if (want === R.spec.clip) R.nextShot = t + 0.3; }
     }
     const shoot = R.spec.shoot && R.act[R.spec.shoot];
-    if (shoot && t >= R.nextShot && R.move === R.spec.clip) { R.nextShot = t + 1.6; switchClip(R, R.spec.shoot, 0.1); }
+    if (shoot && scene === 'play' && t >= R.nextShot && R.move === R.spec.clip) { R.nextShot = t + 1.6; switchClip(R, R.spec.shoot, 0.1); }
     R.mixer.update(dt);
+    for (const n in R.spec.pose || {}) if (R.bones[n]) R.bones[n].rotation.set(...R.spec.pose[n]); // a held pose (the horn orc)
     R.root.updateMatrixWorld(true);
+    for (const mat of R.mats) { const b = mat.userData.bright; if (b) { mat.color.setScalar(tune[b + 'Brightness']); mat.emissiveIntensity = tune[b + 'Glow']; } }
     for (const part of R.parts) {
       if (part.bone) { // rigid: hand position and turn, in metres, then the rig's normalising scale and offset
         part.bone.matrixWorld.decompose(_bp, _bq, _bs);
-        part.m.compose(_bp, _bq, _bs.setScalar(1 / part.k)).premultiply(R.norm).multiply(BOW_GRIP).multiply(_bowS.makeScale(tune.bowSize, tune.bowSize, tune.bowSize));
+        const ps = tune[part.prop.size];
+        part.m.compose(_bp, _bq, _bs.setScalar(1 / part.k)).premultiply(R.norm).multiply(part.prop.grip).multiply(_bowS.makeScale(ps, ps, ps));
         const src = part.src.attributes.position, dst = part.g.attributes.position;
         for (let i = 0; i < src.count; i++) { _sv.fromBufferAttribute(src, i).applyMatrix4(part.m); dst.setXYZ(i, _sv.x, _sv.y, _sv.z); }
         dst.needsUpdate = true; part.g.computeVertexNormals();
@@ -754,10 +855,7 @@ function poseRigs(t) { // advance each rig's animation and copy its pose into th
       part.m.multiplyMatrices(R.norm, sm.matrixWorld);
       for (let i = 0; i < src.count; i++) { _sv.fromBufferAttribute(src, i); sm.applyBoneTransform(i, _sv); _sv.applyMatrix4(part.m); dst.setXYZ(i, _sv.x, _sv.y, _sv.z); }
       dst.needsUpdate = true;
-      for (const [im, host] of part.ims) {
-        im.count = host.count;
-        if (im.material.userData.bright) { im.material.color.setScalar(tune.archerBrightness); im.material.emissiveIntensity = tune.archerGlow; }
-      }
+      for (const [im, host] of part.ims) im.count = host.count;
     }
   }
 }
@@ -794,6 +892,7 @@ const KNIGHT = makeKnight();
 const EAGLES = [0, 1, 2, 3, 4, 5].map(makeEagle);
 const TROLL = makeBoss(mTroll(), mClubArm(), [1.45, 2.9, 0.1]);
 const OGRE = makeBoss(mOgre(), mHammerArm(), [-1.45, 3.1, 0.2]);
+const HORNER = new THREE.Group(); HORNER.userData = { mats: [] }; HORNER.visible = false; world.add(HORNER); // the war-horn orc (rig only)
 for (const spec of RIG_SPECS) makeRig(spec);
 
 // -- the setting: dawn sky, cliffs, river, the stone bridge, lanterns, the orc keep
@@ -869,16 +968,16 @@ deck.position.set(0, -0.6, (BR_NEAR + BR_FAR) / 2); deck.receiveShadow = true; w
     }
   }
   for (let z = 0; z > BR_FAR; z -= 18) add(p, G.box, '#8d6c55', 0, 0, -6.5, z, BWW * 2 - 1, 11, 2.6);
-  for (const x of [-BWW / 3, BWW / 3]) for (let z = BR_NEAR; z > BR_FAR; z -= 2.2) add(p, G.box, '#ffd56a', 2, x, 0.012, z, 0.09, 0.02, 1.1);
+  for (const x of [-BWW * CL, BWW * CL]) for (let z = BR_NEAR; z > BR_FAR; z -= 2.2) add(p, G.box, '#ffd56a', 2, x, 0.012, z, 0.09, 0.02, 1.1);
   add(p, G.box, '#ffd56a', 2, 0, 0.014, WZ(0.5), BWW * 2, 0.02, 0.07);
   const m = new THREE.Mesh(build(p), MAT); m.castShadow = true; m.receiveShadow = true; world.add(m);
 }
 // lane tints and the glow under the squad's lane
-for (const [x, col] of [[-BWW * 2 / 3, 0x4a86ff], [BWW * 2 / 3, 0xffa040]]) {
-  const t = new THREE.Mesh(new THREE.PlaneGeometry(BWW * 2 / 3, BR_LEN), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.09, depthWrite: false }));
+for (const [x, col] of [[WX(LANE.left), 0x4a86ff], [WX(LANE.right), 0xffa040]]) {
+  const t = new THREE.Mesh(new THREE.PlaneGeometry(BWW * SIDE_W, BR_LEN), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.09, depthWrite: false }));
   t.rotation.x = -Math.PI / 2; t.position.set(x, 0.006, (BR_NEAR + BR_FAR) / 2); world.add(t);
 }
-const laneGlow = new THREE.Mesh(new THREE.PlaneGeometry(BWW * 2 / 3, 66), new THREE.MeshBasicMaterial({ color: 0xffe6a0, transparent: true, opacity: 0.1, depthWrite: false, blending: THREE.AdditiveBlending }));
+const laneGlow = new THREE.Mesh(new THREE.PlaneGeometry(1, 66), new THREE.MeshBasicMaterial({ color: 0xffe6a0, transparent: true, opacity: 0.1, depthWrite: false, blending: THREE.AdditiveBlending }));
 laneGlow.rotation.x = -Math.PI / 2; laneGlow.position.set(0, 0.01, -31); world.add(laneGlow);
 const glowTex = canvasTex(64, 64, (g, w, h) => {
   const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
@@ -935,7 +1034,7 @@ function put(m, i, x, y, z, ry, s, rz = 0, rx = 0, col = ONE) {
   dummy.position.set(x, y, z); dummy.rotation.set(rx, ry, rz); dummy.scale.setScalar(s); dummy.updateMatrix();
   m.setMatrixAt(i, dummy.matrix); m.setColorAt(i, col);
 }
-function flashMats(g, on) { for (const m of g.userData.mats) if (m.emissive) m.emissive.setScalar(on ? 0.9 : 0); }
+function flashMats(g, on) { for (const m of g.userData.mats) if (m.emissive) m.emissive.setScalar(on ? 0.9 : m.userData.bright ? 1 : 0); }
 function aimCamera() {
   const T = state;
   camX = T.camX || 0;
@@ -951,11 +1050,13 @@ function renderWorld(t) {
   for (const e of T.ents) {
     const x = WX(e.lx), z = WZ(e.d);
     if (e.type === 'orc') {
-      const m = IM[e.kind]; if (n[e.kind] >= m.instanceMatrix.count) continue;
+      const own = e.kind === 'grunt' || e.kind === 'thrower'; // the kinds drawn with the person's orc
+      const kk = !own ? e.kind : e.atk || (e.kind === 'thrower' && e.d <= tune.throwerStopD) ? 'thrower' : 'grunt'; // running or striking
+      const m = IM[kk]; if (n[kk] >= m.instanceMatrix.count) continue;
       const ph = e.ph * (e.kind === 'wolf' ? 12 : 8);
-      const hop = e.held ? 0 : Math.abs(Math.sin(ph)) * (e.kind === 'wolf' ? 0.16 : 0.08);
+      const hop = e.held || e.atk ? 0 : Math.abs(Math.sin(ph)) * (e.kind === 'wolf' ? 0.16 : 0.08);
       const lean = e.kind === 'thrower' ? -e.wind * 0.35 : 0;
-      put(m, n[e.kind]++, x, hop, z, 0, MS * (e.kind === 'brute' ? 1.05 : 1), Math.sin(ph) * (e.held ? 0.15 : 0.07), lean, e.flash > 0 ? FLASH : ONE);
+      put(m, n[kk]++, x, hop, z, 0, MS * (e.kind === 'brute' ? 1.05 : 1), Math.sin(ph) * (e.held ? 0.15 : 0.07), lean, e.flash > 0 ? FLASH : ONE);
     } else if (e.type === 'rune') {
       const k = e.good ? 'good' : 'bad', m = IM[k]; if (n[k] >= m.instanceMatrix.count) continue;
       put(m, n[k]++, x, 0, z, 0, MS * (e.hw > 0.2 ? 1.3 : 0.95), Math.sin(t * 2 + e.lx * 9) * 0.03, 0, e.flash > 0 ? FLASH : ONE);
@@ -1005,13 +1106,15 @@ function renderWorld(t) {
   }
   arrowMesh.count = ri; arrowMesh.instanceMatrix.needsUpdate = true; arrowMesh.instanceColor.needsUpdate = true;
   // lane glow, mist, river, camera shake
-  const lane = T.px < -1 / 3 ? -1 : T.px > 1 / 3 ? 1 : 0;
-  laneGlow.position.x = lane * BWW * 2 / 3;
+  const lane = T.px < -CL ? -1 : T.px > CL ? 1 : 0;
+  laneGlow.position.x = WX(lane * LANE.right); laneGlow.scale.x = BWW * (lane ? SIDE_W : 2 * CL);
   laneGlow.material.color.set(lane === -1 ? 0x6aa0ff : lane === 1 ? 0xffb050 : 0xffe6a0);
   mist.forEach((s, i) => { s.position.x = ((i * 9 + t * 1.2) % 66) - 33; });
   riverTex.offset.y = -t * 0.02;
   for (const k in IM) IM[k].userData.ol.count = IM[k].count;
-  poseRigs(t);
+  poseRigs(animT);
+  HORNER.visible = scene === 'horn' && HORNER.children.length > 0;
+  if (HORNER.visible) { HORNER.position.set(WX(0), 0, WZ(tune.hornD)); HORNER.scale.setScalar(MS * tune.hornerScale); }
   renderer.render(world, camera);
 }
 
@@ -1045,7 +1148,7 @@ function drawRewardIcon(x, y, k, kind, t) {
 }
 // Wood-and-iron cage with elf prisoners, a padlock and the counter plaque on top.
 // ---- Scenes ------------------------------------------------------------------------------
-let scene, state, sceneT = 0;
+let scene, state, sceneT = 0, animT = 0; // animT drives the figures' animation in every scene
 let best = 0;
 try { best = Number(localStorage.getItem('adb-best')) || 0; } catch (_) { best = 0; }
 const KIND = {
@@ -1124,7 +1227,7 @@ function spawnOrc(kind, lx) {
   const spd = { grunt: tune.gruntSpeed, wolf: tune.wolfSpeed, brute: tune.bruteSpeed, thrower: tune.throwerSpeed }[kind];
   const hp = Math.ceil(base * hpMul);
   state.ents.push({ type: 'orc', kind, lx, d: tune.spawnD + rng() * 6, hp, max: hp, speed: spd * (0.9 + rng() * 0.2),
-    hw: K.hw, dep: K.dep, str: K.str, flash: 0, ph: rng() * 6, cd: tune.axeEvery * (0.5 + rng()), wind: 0, held: false });
+    hw: K.hw * LXS, dep: K.dep, str: K.str, flash: 0, ph: rng() * 6, cd: tune.axeEvery * (0.5 + rng()), wind: 0, held: false });
 }
 function hordeSpread() {
   const a = Math.min(1, state.t / 40);
@@ -1154,8 +1257,8 @@ function spawnRuneRow() {
   else vals = [runeValue(rng() < 0.62)];
   const hpBase = tune.runeHpBase + state.t * tune.runeHpGrowth;
   vals.forEach((v, i) => {
-    const lx = vals.length === 1 ? LANE.left : LANE.left + (i === 0 ? -0.165 : 0.165);
-    const hw = vals.length === 1 ? 0.24 : 0.14;
+    const lx = vals.length === 1 ? LANE.left : LANE.left + (i === 0 ? -1 : 1) * SIDE_W / 4;
+    const hw = (vals.length === 1 ? 0.24 : 0.14) * LXS;
     const hp = Math.ceil(hpBase * (v[0] === 'x' ? tune.runeMultHp : 1) * (0.85 + rng() * 0.3));
     state.ents.push({ type: 'rune', val: v, good: v[0] !== '-', lx, hw, dep: 1.2, d: tune.spawnD, hp, max: hp, flash: 0 });
   });
@@ -1167,11 +1270,11 @@ function spawnCage() {
   else if (n === 1) reward = 'elves';
   else { const pool = ['elves', 'elves', 'fire', 'triple', 'knight', 'eagle', 'fire']; reward = pool[Math.floor(rng() * pool.length)]; }
   const hp = Math.round(tune.cageHpBase + n * tune.cageHpGrowth + state.t * 0.4);
-  state.ents.push({ type: 'cage', reward, lx: LANE.right, hw: 0.26, dep: 2, d: tune.spawnD, hp, max: hp, flash: 0 });
+  state.ents.push({ type: 'cage', reward, lx: LANE.right, hw: 0.26 * LXS, dep: 2, d: tune.spawnD, hp, max: hp, flash: 0 });
 }
 function spawnBoss(kind) {
   const hp = kind === 'troll' ? tune.trollHp : tune.ogreHp;
-  state.ents.push({ type: 'boss', kind, lx: 0, hw: kind === 'troll' ? 0.27 : 0.3, dep: 4, d: tune.spawnD, hp, max: hp,
+  state.ents.push({ type: 'boss', kind, lx: 0, hw: (kind === 'troll' ? 0.27 : 0.3) * LXS, dep: 4, d: tune.spawnD, hp, max: hp,
     speed: kind === 'troll' ? tune.trollSpeed : tune.ogreSpeed, flash: 0 });
   state.banner = { txt: kind === 'troll' ? 'A CAVE TROLL APPROACHES' : 'THE IRON OGRE COMES', t: 2.2, col: '#ff6a50' };
   sfx('roar'); shake(6, 0.6);
@@ -1264,8 +1367,8 @@ function updatePlay(dt) {
   const dir = ((down.has('ArrowRight') || down.has('KeyD')) ? 1 : 0) - ((down.has('ArrowLeft') || down.has('KeyA')) ? 1 : 0);
   if (dir) { T.px += dir * tune.moveSpeed * dt; T.moved = true; }
   if (drag.dx) { T.px += drag.dx / BW * tune.dragGain; drag.dx = 0; T.moved = true; }
-  T.px = Math.max(-0.78, Math.min(0.78, T.px));
-  T.camX = (T.camX || 0) + (WX(T.px) * 0.72 - (T.camX || 0)) * Math.min(1, dt * 7);
+  T.px = Math.max(-tune.squadReach, Math.min(tune.squadReach, T.px));
+  T.camX = (T.camX || 0) + (WX(T.px) * tune.camFollow - (T.camX || 0)) * Math.min(1, dt * 7);
 
   // director: horde, waves, runes, cages, bosses
   const bossUp = T.ents.some(e => e.type === 'boss');
@@ -1378,7 +1481,7 @@ function updatePlay(dt) {
         if (e.cd <= 0) { e.cd = tune.axeEvery; T.axes.push({ lx: e.lx, d: e.d, tlx: T.px, l0: e.lx, d0: e.d }); sfx('axe'); }
       }
       e.held = false;
-      if (knight && Math.abs(e.lx) < 0.34 && e.d <= knight.d + 1.6 && e.d > knight.d - 1) {
+      if (knight && Math.abs(e.lx) < CL + 0.01 && e.d <= knight.d + 1.6 && e.d > knight.d - 1) {
         spd = 0; e.held = true; e.d = knight.d + 1.6;
         e.hp -= tune.knightDps * dt; knight.hp -= e.str * 2 * dt;
         if (fxr() < 0.08) burst(px(e.lx, e.d), py(e.d) - 20, 3, '#fff1b0', 120, 0.2);
@@ -1386,17 +1489,38 @@ function updatePlay(dt) {
       }
       e.d -= spd * dt;
       e.lx += Math.sin(e.ph * 2) * 0.02 * dt;
-      if (e.d <= 0 && !e.dead) {
-        e.dead = true;
-        burst(px(e.lx, 0), py(0) - 20, 12, '#ff5a40', 200, 0.4);
-        pop(px(T.px, 0), py(0) - 60, `-${e.str}`, '#ff5a4a', 26, 0.8);
-        sfx('loss'); shake(3, 0.2);
-        setArchers(T.archers - e.str, 'The horde broke through');
+      if (e.d <= tune.orcAttackD && !e.dead) { // at the squad: close in sideways, then strike again and again
+        e.d = tune.orcAttackD; e.atk = true;
+        const gap = T.px - e.lx, reach = squadHalfWidth() + tune.orcHitReach;
+        if (Math.abs(gap) > reach * 0.6) e.lx += Math.sign(gap) * Math.min(Math.abs(gap), tune.orcChaseSpeed * dt);
+        if (Math.abs(gap) <= reach) {
+          e.hitCd = (e.hitCd === undefined ? tune.orcHitEvery * 0.5 : e.hitCd) - dt;
+          if (e.hitCd <= 0) {
+            e.hitCd = tune.orcHitEvery;
+            burst(px(e.lx, e.d), py(e.d) - 20, 10, '#ff5a40', 180, 0.35);
+            pop(px(T.px, 0), py(0) - 60, `-${e.str}`, '#ff5a4a', 26, 0.8);
+            sfx('loss'); shake(2.5, 0.15);
+            setArchers(T.archers - e.str, 'The horde broke through');
+          }
+        }
       }
     } else if (e.type === 'boss') {
-      e.d -= e.speed * dt;
-      if (knight && e.d <= knight.d + 3) { knight.hp = 0; e.hp -= 40; burst(px(0, knight.d), py(knight.d) - 30, 30, '#ffd55a', 260, 0.6); }
-      if (e.d <= tune.bossLine) { lose(e.kind === 'troll' ? 'The Troll reached the line' : 'The Iron Ogre reached the line'); }
+      const stopAt = knight ? knight.d + 3 : tune.bossLine; // a boss halts to fight the knight, or at the squad
+      e.vsKnight = !!knight; e.striking = e.d <= stopAt;
+      if (!e.striking) e.d = Math.max(stopAt, e.d - e.speed * dt);
+      else if (knight) {
+        knight.hp -= tune.bossKnightDps * dt; e.hp -= tune.knightDps * dt;
+        if (fxr() < 0.1) burst(px(0, knight.d), py(knight.d) - 30, 4, '#ffd55a', 200, 0.3);
+        if (e.hp <= 0) killEnt(e);
+      } else {
+        e.hitCd = (e.hitCd === undefined ? tune.bossHitEvery * 0.6 : e.hitCd) - dt;
+        if (e.hitCd <= 0) {
+          e.hitCd = tune.bossHitEvery;
+          burst(px(e.lx, e.d), py(0) - 20, 24, '#ff5a40', 260, 0.5); shake(6, 0.35); sfx('roar');
+          pop(px(T.px, 0), py(0) - 70, `-${tune.bossHitArchers}`, '#ff5a4a', 34, 0.9);
+          setArchers(T.archers - tune.bossHitArchers, e.kind === 'troll' ? 'Crushed by the Troll' : 'Crushed by the Iron Ogre');
+        }
+      }
     }
     if ((e.type === 'rune' || e.type === 'cage') && e.d < -3) e.dead = true;
   }
@@ -1600,6 +1724,11 @@ function stage(kind) {
   }
 }
 
+function beginRun() { // a new run: the war horn first (a tap skips it), then the battle
+  reset(); sceneT = 0;
+  scene = tune.hornIntro > 0 ? 'horn' : 'play';
+  if (scene === 'horn') state.banner = { txt: 'THE WAR HORN SOUNDS', t: tune.hornIntro, col: '#ffb070' };
+}
 const scenes = {
   figures: {
     update(dt) { state.t += dt; for (const e of state.ents) if (e.ph !== undefined) e.ph += dt * 0.3; },
@@ -1614,7 +1743,7 @@ const scenes = {
   title: {
     update(dt) {
       state.t += dt; for (const e of state.ents) if (e.ph !== undefined) e.ph += dt * 0.4;
-      if (pressed('Enter') || pressed('Space') || (tap && !inBtn(tap, BTN.mute))) { reset(); scene = 'play'; sceneT = 0; }
+      if (pressed('Enter') || pressed('Space') || (tap && !inBtn(tap, BTN.mute))) { beginRun(); }
     },
     draw() {
       const t = state.t;
@@ -1627,6 +1756,17 @@ const scenes = {
       textO('TAP or ENTER to begin', CX, 640, 26, '#ffffff'); ctx.globalAlpha = 1;
       iconButton(BTN.mute.x, BTN.mute.y, 'mute');
     },
+  },
+  horn: {
+    update(dt) {
+      sceneT += dt; updateFx(dt);
+      if (state.banner) state.banner.t = Math.max(0.01, tune.hornIntro - sceneT);
+      if (!state.horned && sceneT >= 0.35) { state.horned = true; hornSound(); shake(2.5, tune.hornLength * 0.8); }
+      if (sceneT >= tune.hornIntro || (sceneT > 0.6 && (pressed('Enter') || pressed('Space') || (tap && !inBtn(tap, BTN.mute))))) {
+        scene = 'play'; sceneT = 0; state.banner = { txt: 'TO WAR!', t: 1.2, col: '#ffd55a' };
+      }
+    },
+    draw() { scenes.play.draw(); },
   },
   play: {
     update(dt) {
@@ -1646,7 +1786,7 @@ const scenes = {
   over: {
     update(dt) {
       sceneT += dt; updateFx(dt);
-      if (sceneT > 0.6 && (pressed('KeyR') || pressed('Enter') || pressed('Space') || (tap && !inBtn(tap, BTN.mute)))) { reset(); scene = 'play'; sceneT = 0; }
+      if (sceneT > 0.6 && (pressed('KeyR') || pressed('Enter') || pressed('Space') || (tap && !inBtn(tap, BTN.mute)))) { beginRun(); }
     },
     draw() {
       scenes.play.draw(); ctx.fillStyle = 'rgba(40,5,10,0.45)'; ctx.fillRect(0, 0, W, H);
@@ -1663,7 +1803,7 @@ const scenes = {
   results: {
     update(dt) {
       sceneT += dt; updateFx(dt);
-      if (sceneT > 0.6 && (pressed('Enter') || pressed('Space') || pressed('KeyR') || (tap && !inBtn(tap, BTN.mute)))) { reset(); scene = 'play'; sceneT = 0; }
+      if (sceneT > 0.6 && (pressed('Enter') || pressed('Space') || pressed('KeyR') || (tap && !inBtn(tap, BTN.mute)))) { beginRun(); }
     },
     draw() {
       scenes.play.draw(); ctx.fillStyle = 'rgba(30,20,5,0.35)'; ctx.fillRect(0, 0, W, H);
@@ -1683,7 +1823,7 @@ const scenes = {
 function step() {
   if (pressed('KeyM') || inBtn(tap, BTN.mute)) { startAudio(); setMuted(!muted); hit.delete('KeyM'); }
   if (scene !== 'play') drag.dx = 0;
-  scenes[scene].update(STEP); hit.clear(); tap = null;
+  animT += STEP; scenes[scene].update(STEP); hit.clear(); tap = null;
 }
 let last, acc = 0, ALPHA = 1;
 function tick() {
