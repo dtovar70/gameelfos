@@ -13,13 +13,17 @@ window.CONFIG = {
   startArchers: { value: 3, min: 1, max: 30, step: 1 },        // archers at the start of a run
   maxArchers: { value: 999, min: 50, max: 5000, step: 10 },    // hard cap on the squad
   moveSpeed: { value: 2.4, min: 0.5, max: 6, step: 0.1 },      // lx per second with keys
-  dragGain: { value: 1.15, min: 0.3, max: 3, step: 0.05 },     // lx moved per bridge half-width dragged
+  dragGain: { value: 1.05, min: 0.3, max: 3, step: 0.05 },     // lx moved per bridge half-width dragged
   archerBrightness: { value: 1.6, min: 0.5, max: 3, step: 0.05 },  // multiplies the elf archers' texture colour
   archerGlow: { value: 0.35, min: 0, max: 1, step: 0.05 },         // the texture again as self-light, so shade stays readable
   bowSize: { value: 1.3, min: 0.6, max: 2, step: 0.05 },           // the bow's length, 1 = 1.6 m
   bowThickness: { value: 1.5, min: 0.5, max: 3, step: 0.1 },       // the bow's limb thickness
   orcBrightness: { value: 1.5, min: 0.5, max: 3, step: 0.05 },     // multiplies the orcs' texture colour (their armour reads dark)
   orcGlow: { value: 0.2, min: 0, max: 1, step: 0.05 },             // the orc texture again as self-light
+  hyenaBrightness: { value: 1.35, min: 0.5, max: 3, step: 0.05 },   // keep the mount readable against its rider
+  hyenaGlow: { value: 0.15, min: 0, max: 1, step: 0.05 },
+  eagleBrightness: { value: 1.45, min: 0.5, max: 3, step: 0.05 },
+  eagleGlow: { value: 0.18, min: 0, max: 1, step: 0.05 },
   trollBrightness: { value: 1.4, min: 0.5, max: 3, step: 0.05 },  // multiplies the troll's texture colour
   trollGlow: { value: 0.15, min: 0, max: 1, step: 0.05 },          // the troll texture again as self-light
   trollClubSize: { value: 1.25, min: 0.5, max: 2, step: 0.05 },     // the club in the troll's right hand, 1 = 1.6 m
@@ -35,9 +39,9 @@ window.CONFIG = {
   formationSpacing: { value: 0.056, min: 0.03, max: 0.15, step: 0.005 }, // lx between archers
 
   // ---- The bridge and its lanes ----
-  bridgeHalfWidth: { value: 7.2, min: 5, max: 10, step: 0.1 },  // metres; wider pushes the side lanes off screen (read at load)
-  centreLaneHalf: { value: 0.42, min: 0.3, max: 0.6, step: 0.01 }, // lx: the centre lane spans -this..this (read at load)
-  squadReach: { value: 0.86, min: 0.6, max: 0.95, step: 0.01 },   // lx: how far to each side the squad can slide
+  bridgeHalfWidth: { value: 8.4, min: 5, max: 10, step: 0.1 },  // metres; wider pushes the side lanes off screen (read at load)
+  centreLaneHalf: { value: 0.50, min: 0.3, max: 0.6, step: 0.01 }, // lx: the centre lane spans -this..this (read at load)
+  squadReach: { value: 0.92, min: 0.6, max: 0.95, step: 0.01 },   // lx: how far to each side the squad can slide
   camFollow: { value: 0.88, min: 0.5, max: 1, step: 0.02 },       // how much the camera follows the squad sideways
 
   // ---- The run ----
@@ -46,25 +50,33 @@ window.CONFIG = {
   spawnD: { value: 108, min: 60, max: 150, step: 1 },          // d where everything appears
 
   // ---- The horde (centre lane) ----
-  hordeBase: { value: 1.0, min: 0, max: 5, step: 0.05 },       // orcs per second at 0 s
-  hordeGrowth: { value: 0.14, min: 0, max: 0.5, step: 0.01 },   // extra orcs per second, per second
-  hordeMax: { value: 12, min: 1, max: 30, step: 0.5 },          // orcs per second, at most
+  hordeBase: { value: 1.15, min: 0, max: 5, step: 0.05 },      // orcs per second at 0 s
+  hordeGrowth: { value: 0.15, min: 0, max: 0.5, step: 0.01 },   // extra orcs per second, per second
+  hordeMax: { value: 14, min: 1, max: 30, step: 0.5 },          // base orcs per second, at most
   hordeBossFactor: { value: 0.5, min: 0, max: 1, step: 0.05 }, // horde rate while a boss walks
+  hordeArcherThreshold: { value: 12, min: 3, max: 40, step: 1 }, // archers before they trigger reinforcements
+  hordePressureSpan: { value: 64, min: 15, max: 150, step: 1 }, // extra squad strength needed for full pressure
+  hordeEagleWeight: { value: 10, min: 0, max: 25, step: 1 },    // each eagle's contribution to squad strength
+  hordePressureRate: { value: 16, min: 0, max: 25, step: 0.5 }, // extra enemies per second at full pressure
+  hordeWaveBonus: { value: 1.1, min: 0, max: 2, step: 0.05 },  // extra fraction of a surge at full pressure
+  hordePressureSpread: { value: 0.16, min: 0, max: 0.3, step: 0.01 }, // extra room across the bridge at full pressure
+  hordeActiveCap: { value: 150, min: 50, max: 220, step: 5 },   // maximum living horde enemies, apart from bosses
   waveEvery: { value: 15, min: 5, max: 60, step: 1 },          // seconds between surge waves
   waveFirstAt: { value: 30, min: 5, max: 90, step: 1 },        // seconds: first surge (the "real trouble")
   waveSize: { value: 16, min: 0, max: 60, step: 1 },           // orcs in the first surge
   waveGrowth: { value: 8, min: 0, max: 30, step: 1 },          // extra orcs per later surge
-  hordeSpreadStart: { value: 0.13, min: 0, max: 0.5, step: 0.01 }, // lx half-spread of orcs at 0 s
-  hordeSpreadEnd: { value: 0.36, min: 0.05, max: 0.55, step: 0.01 }, // lx half-spread from 40 s
+  hordeSpreadStart: { value: 0.15, min: 0, max: 0.5, step: 0.01 }, // lx half-spread of orcs at 0 s
+  hordeSpreadEnd: { value: 0.43, min: 0.05, max: 0.55, step: 0.01 }, // lx half-spread from 40 s
   hpGrowth: { value: 0.012, min: 0, max: 0.05, step: 0.001 },  // orc hp multiplier gain per second
   gruntHp: { value: 2, min: 1, max: 20, step: 1 },
   gruntSpeed: { value: 9, min: 2, max: 30, step: 0.5 },        // d per second
-  wolfFrom: { value: 28, min: 0, max: 90, step: 1 },           // seconds: wolf riders join
+  wolfFrom: { value: 12, min: 0, max: 90, step: 1 },           // seconds: hyena riders join
+  wolfShare: { value: 0.5, min: 0, max: 1, step: 0.05 },       // share of horde and wave spawns after wolfFrom
   wolfHp: { value: 2, min: 1, max: 20, step: 1 },
   wolfSpeed: { value: 19, min: 5, max: 40, step: 0.5 },
-  bruteFrom: { value: 38, min: 0, max: 90, step: 1 },          // seconds: shield brutes join
-  bruteHp: { value: 12, min: 2, max: 60, step: 1 },
-  bruteSpeed: { value: 5.5, min: 1, max: 20, step: 0.5 },
+  hyenaFrom: { value: 38, min: 0, max: 90, step: 1 },          // seconds: riderless hyenas join
+  hyenaHp: { value: 5, min: 2, max: 60, step: 1 },
+  hyenaSpeed: { value: 14, min: 1, max: 20, step: 0.5 },
   throwerFrom: { value: 18, min: 0, max: 90, step: 1 },        // seconds: axe throwers join
   throwerHp: { value: 4, min: 1, max: 30, step: 1 },
   throwerSpeed: { value: 8, min: 2, max: 20, step: 0.5 },
@@ -74,7 +86,10 @@ window.CONFIG = {
   trollHp: { value: 650, min: 50, max: 5000, step: 10 },
   trollSpeed: { value: 3.0, min: 0.5, max: 10, step: 0.1 },
   ogreHp: { value: 2400, min: 100, max: 20000, step: 50 },
-  ogreSpeed: { value: 2.3, min: 0.5, max: 10, step: 0.1 },
+  ogreSpeed: { value: 4.4, min: 0.5, max: 10, step: 0.1 },
+  ogreChaseFrom: { value: 42, min: 10, max: 90, step: 1 },     // d where the ogre starts tracking the squad sideways
+  ogreChaseSpeed: { value: 0.32, min: 0.05, max: 1, step: 0.01 }, // lx per second
+  ogreHitReach: { value: 0.18, min: 0.05, max: 0.45, step: 0.01 }, // lx beyond the squad's edge
   orcAttackD: { value: 1.6, min: 0.5, max: 6, step: 0.1 },       // d where an orc stops to strike the squad
   orcChaseSpeed: { value: 0.35, min: 0, max: 1.5, step: 0.05 },   // lx per second an orc at the line closes in sideways
   orcHitReach: { value: 0.08, min: 0.02, max: 0.3, step: 0.01 },   // lx beyond the squad's edge an orc can still strike
@@ -82,7 +97,7 @@ window.CONFIG = {
   bossKnightDps: { value: 12, min: 1, max: 60, step: 1 },         // knight hp a boss takes per second while they fight
   bossHitEvery: { value: 1.6, min: 0.5, max: 5, step: 0.1 },      // seconds between a boss's blows at the squad
   bossHitArchers: { value: 6, min: 1, max: 50, step: 1 },          // archers each boss blow kills
-  bossLine: { value: 2, min: 0, max: 10, step: 0.5 },          // d: a boss here ends the run
+  bossLine: { value: 2, min: 0, max: 10, step: 0.5 },          // d where a boss can hit the squad
 
   // ---- Rune banners (left lane) ----
   runeEvery: { value: 2.3, min: 0.5, max: 8, step: 0.1 },      // seconds between banner rows
@@ -106,6 +121,8 @@ window.CONFIG = {
   knightD: { value: 6, min: 2, max: 30, step: 0.5 },           // d where the knight stands
   eagleEvery: { value: 1.8, min: 0.3, max: 6, step: 0.1 },     // seconds between dives, per eagle
   eagleDamage: { value: 10, min: 1, max: 100, step: 1 },       // per dive, to everything it lands on
+  eaglePassTime: { value: 0.35, min: 0.15, max: 0.8, step: 0.05 }, // seconds of flight after hitting
+  eaglePassDistance: { value: 4, min: 1, max: 8, step: 0.5 },   // metres travelled beyond the impact
 
   // ---- The war horn (before each run) ----
   hornIntro: { value: 3.6, min: 0, max: 8, step: 0.1 },            // seconds before the battle starts (0 skips it; a tap skips it too)

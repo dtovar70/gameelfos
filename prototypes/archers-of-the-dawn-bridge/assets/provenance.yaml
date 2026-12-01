@@ -92,6 +92,110 @@
   tool: "base64 copy of ogre_krea_rig.glb plus its texture, so it loads from a file"
   date: 2026-11-19
   ships: true
+- path: assets/models/render_indices.js
+  origin: code
+  tool: "tools/simplify_models.mjs, using meshoptimizer 1.1.1 to reduce triangle indices while preserving the UVs"
+  date: 2026-11-28
+  ships: true
+- path: assets/models/orc_axe.glb
+  origin: ai
+  tool: "Image-to-3D orc axe supplied by the player, with a leather-wrapped handle and an iron blade"
+  licence: {id: unknown}
+  date: 2026-11-30
+  ships: false
+- path: assets/models/orc_axe.glb.js
+  origin: code
+  tool: "tools/simplify_models.mjs compacts the axe and embeds its base colour texture for offline play"
+  date: 2026-11-30
+  ships: true
+- path: "assets/models/arrow .glb"
+  origin: ai
+  tool: "Image-to-3D elven arrow supplied by the player, with a thick wooden shaft, bronze tip and green fletching"
+  licence: {id: unknown}
+  date: 2026-11-29
+  ships: false
+- path: assets/models/arrow.glb.js
+  origin: code
+  tool: "tools/simplify_models.mjs compacts the projectile mesh and embeds the base colour texture for offline play"
+  date: 2026-11-29
+  ships: true
+- path: assets/models/rune_blue.glb
+  origin: ai
+  tool: "TRELLIS.2 image-to-3D blue rune banner supplied by the player"
+  source: {vendor: Microsoft, product: TRELLIS.2, url: https://huggingface.co/spaces/microsoft/TRELLIS.2}
+  licence: {id: unknown}
+  date: 2026-11-29
+  ships: false
+- path: assets/models/rune_blue.glb.js
+  origin: code
+  tool: "tools/simplify_models.mjs compacts the GLB geometry and embeds the base colour texture for offline play"
+  date: 2026-11-29
+  ships: true
+- path: assets/models/rune_red.glb
+  origin: ai
+  tool: "Image-to-3D crimson rune banner supplied by the player, with blank cloth for the dynamic score"
+  licence: {id: unknown}
+  date: 2026-11-29
+  ships: false
+- path: assets/models/rune_red.glb.js
+  origin: code
+  tool: "Base64 copy of rune_red.glb for offline play"
+  date: 2026-11-29
+  ships: true
+- path: assets/models/cage.glb
+  origin: ai
+  tool: "Image-to-3D cage frame supplied by the player, with open iron bars and an empty doorway"
+  licence: {id: unknown}
+  date: 2026-11-28
+  ships: false
+- path: assets/models/cage.glb.js
+  origin: code
+  tool: "Base64 copy of cage.glb for offline play"
+  date: 2026-11-28
+  ships: true
+- path: assets/models/eagle.glb
+  origin: ai
+  tool: "TRELLIS image-to-3D from the person's Gemini concept of a golden eagle with outstretched wings"
+  source: {vendor: "Microsoft TRELLIS (community Space)", product: "TRELLIS", url: https://huggingface.co/spaces/trellis-community/TRELLIS}
+  licence: {id: unknown}
+  date: 2026-11-26
+  ships: false
+- path: assets/models/eagle_fly.glb
+  origin: ai
+  tool: "eagle.glb exported from Mesh2Motion with the Bird rig, the texture, and the Flap and Glide clips"
+  source: {vendor: Mesh2Motion, product: "Bird rig and animation library", url: https://mesh2motion.org/}
+  licence: {id: "CC0-1.0 for the rig and clips, source mesh licence unverified"}
+  date: 2026-11-26
+  ships: false
+- path: assets/models/eagle_fly.glb.js
+  origin: code
+  tool: "tools/fit_eagle.py fits the joints and skin weights to the eagle mesh, centres the flight clips, and embeds the GLB for offline play"
+  date: 2026-11-26
+  ships: true
+- path: assets/models/hyena_krea.glb
+  origin: ai
+  tool: "TRELLIS image-to-3D (Hugging Face Space), from the person's own AI images (Gemini, after their orc) of a saddled war hyena, side and three-quarter views"
+  source: {vendor: "Microsoft TRELLIS (community Space)", product: "TRELLIS", url: https://huggingface.co/spaces/trellis-community/TRELLIS}
+  licence: {id: unknown}
+  date: 2026-11-20
+  ships: false
+- path: assets/models/hyena_krea_m2m.glb
+  origin: code
+  tool: "Scaled and floor-aligned copy of hyena_krea.glb for fitting the Mesh2Motion Fox skeleton"
+  date: 2026-11-20
+  ships: false
+- path: assets/models/hyena_run.glb
+  origin: ai
+  tool: "hyena_krea_m2m.glb rigged in Mesh2Motion with the Fox skeleton and exported with its texture and the Run clip"
+  source: {vendor: Mesh2Motion, product: "Fox rig and animation library", url: https://mesh2motion.org/}
+  licence: {id: "CC0-1.0 for the rig and clip, source mesh licence unverified"}
+  date: 2026-11-26
+  ships: false
+- path: assets/models/hyena_run.glb.js
+  origin: code
+  tool: "Base64 copy of hyena_run.glb for offline play"
+  date: 2026-11-26
+  ships: true
 - path: assets/models/orc_grunt_krea_rig.glb
   origin: ai
   tool: "orc_grunt_krea.glb rigged by the Mixamo auto-rigger with a run clip (In Place) and an attack clip (FBX by the person); FBX2glTF, then pack_rig.py joined them as 'run' and 'attack' and moved the texture out"

@@ -72,7 +72,7 @@ After play: borra los glb que ya no se usen y cualquier archivo que no utilicemo
 The squad of 3 archers stands at the near end of the bridge, already firing. A rune banner row "+2 | −1" slides down the left lane; a few slow orcs trickle down the centre. A drag hint pulses. The player slides left, shreds "+2" and sees 2 new archers drop in with a gold ring and a big "+2". A cage "12" appears on the right; sliding over, the count ticks down with sparks, and it bursts open to free a knight elf. Around 20 s the horde thickens and the player must snap back to centre: the doubled volley mows the line in a spray of numbers. The hook pays off there.
 
 ## Challenge
-Calm growth for ~20 s; the first real pressure at 30–40 s, a thick wave plus the first fast wolf riders. The Troll mid-boss walks in at ~45 s and the Armored Ogre final boss at ~80 s *(provisional)*. Each orc that reaches the squad stops, closes in and strikes again and again, each blow killing archers equal to its strength; squad at 0 ends the run; a boss that reaches the squad stops and smashes archers with each blow. Each run opens with an orc sounding a war horn. A loss restarts with one tap. Later levels: longer, more enemies, new elements.
+Hyena riders join the horde at 12 s. From then on, half of the regular horde and surge spawns are mounted. Riderless hyenas join the regular horde at 38 s. The first major surge comes at ~30 s. The wider bridge uses darker stone for the rune and cage lanes. Larger archer squads and allied eagles bring more enemies each second, bigger surges, and attacks spread farther across the bridge. The Troll mid-boss walks in at ~45 s and the Armored Ogre final boss at ~80 s *(provisional)*. The ogre tracks the squad sideways near the front and only strikes once in reach. Each orc that reaches the squad stops, closes in and strikes again and again, each blow killing archers equal to its strength; squad at 0 ends the run; a boss that reaches the squad stops and smashes archers with each blow. Each run opens with an orc sounding a war horn. On victory, choose and save one perk for Level 2: +2 starting archers, fire arrows for 10 seconds, or 25% fewer hits for the first cage. A loss restarts with one tap. Later levels: longer, more enemies, new elements.
 
 ## Core loop
 - Slide into a lane: runes change the squad count, cages free allies and upgrades, centre kills orcs.
@@ -87,8 +87,8 @@ Calm growth for ~20 s; the first real pressure at 30–40 s, a thick wave plus t
 ## Features
 - [x] Portrait 3-lane bridge; squad slides by drag/keys and auto-fires (arrows from each archer)
 - [x] Left lane: rune banner rows (+1, +2, −1, −3, x2) with floating numbers; squad grows/shrinks visibly
-- [x] Right lane: wood-and-iron cages with countdowns that free: fire bow, triple arrows, knight elf, eagle
-- [x] Centre: endless orc horde; 4 kinds, each different (grunt, fast wolf rider, shield brute, orc thrower who hits archers) + Troll mid-boss and Armored Ogre final boss with health bars
+- [x] Right lane: wood-and-iron cages with visible elf archers. Arrows lower the counter until the lock breaks, the door swings open and the archers run toward the squad. Rewards include more archers, fire bow, triple arrows, an elf knight, and an eagle.
+- [x] Centre: endless orc horde; 4 kinds, each different (grunt, fast hyena rider, riderless hyena, orc thrower who hits archers) + Troll mid-boss and Armored Ogre final boss with health bars
 - [x] Juice: sparks, hit flashes, number pops, screen shake on boss hits, gold motes on growth
 - [x] Timer, squad count, score, best score kept between visits; win/lose screen with one-tap restart
 - [x] Every tuning value in config.js (timings, spawn rates, rune values, cage counts)
