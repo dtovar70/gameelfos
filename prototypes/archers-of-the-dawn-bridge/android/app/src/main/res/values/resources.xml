@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Archers of the Dawn Bridge</string>
+    <color name="game_background">#120C20</color>
+
+    <style name="Theme.DawnBridge" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/game_background</item>
+        <item name="android:statusBarColor">@color/game_background</item>
+        <item name="android:navigationBarColor">@color/game_background</item>
+    </style>
+</resources>

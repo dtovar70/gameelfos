@@ -1,0 +1,57 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+val gameAssets = layout.buildDirectory.dir("generated/gameAssets")
+val stageGameAssets by tasks.registering(Sync::class) {
+    from(rootProject.layout.projectDirectory.dir("..")) {
+        include("index.html", "config.js", "vendor/**", "assets/**")
+        exclude("assets/models/*.fbx", "assets/models/*.glb", "assets/models/knight.glb.js")
+        exclude("assets/provenance.yaml", "assets/**/.gitignore")
+    }
+    into(gameAssets)
+}
+
+android {
+    namespace = "com.archersofthedawnbridge.game"
+    compileSdk = 35
+
+    signingConfigs.named("debug") {
+        val previewKeystore = rootProject.file(".android-user/debug.keystore")
+        if (previewKeystore.isFile) storeFile = previewKeystore
+    }
+
+    defaultConfig {
+        applicationId = "com.archersofthedawnbridge.game"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 13
+        versionName = "0.1.12"
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    sourceSets.named("main") {
+        assets.srcDir(gameAssets)
+    }
+}
+
+tasks.named("preBuild") {
+    dependsOn(stageGameAssets)
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+    }
+}
+
+dependencies {
+    implementation("androidx.webkit:webkit:1.12.1")
+}

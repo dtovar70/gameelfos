@@ -208,3 +208,14 @@
   tool: "base64 copy of orc_grunt_krea_rig.glb plus its texture, so it loads from a file"
   date: 2026-11-18
   ships: true
+- path: assets/models/elefant_walk.glb.js
+  origin: code
+  tool: "User-supplied elefant.glb with a fitted skeleton and in-place Walk clip, embedded for offline play"
+  date: 2026-12-01
+  ships: true
+- path: assets/audio/elephant_trumpet.js
+  origin: cc0
+  source: {author: "தகவலுழவன்", url: "https://commons.wikimedia.org/wiki/File:Elephant_voice_-_trumpeting.ogg"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-01
+  ships: true
