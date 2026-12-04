@@ -51,7 +51,14 @@ window.CONFIG = {
   ogreAt: { value: 80, min: 20, max: 180, step: 1 },           // seconds: the Iron Ogre, final boss
   elephantAt: { value: 54, min: 20, max: 120, step: 1 },      // seconds: first armoured elephant formation
   spawnD: { value: 108, min: 60, max: 150, step: 1 },          // d where everything appears
-  levelTwoPreviewTime: { value: 28, min: 15, max: 60, step: 1 },
+  golemAt: { value: 32, min: 15, max: 60, step: 1 },
+  golemHp: { value: 600, min: 100, max: 1500, step: 10 },
+  levelTwoChargeAt: { value: 20, min: 12, max: 30, step: 0.5 },
+  siegeFirstAt: { value: 6, min: 2, max: 20, step: 0.5 },
+  siegeSecondAt: { value: 16.5, min: 8, max: 26, step: 0.5 },
+  siegeHp: { value: 28, min: 8, max: 140, step: 1 },
+  siegeShotEvery: { value: 3.5, min: 2.5, max: 8, step: 0.1 },
+  siegeDamage: { value: 2, min: 1, max: 5, step: 1 },
 
   // ---- The horde (centre lane) ----
   hordeBase: { value: 1.15, min: 0, max: 5, step: 0.05 },      // orcs per second at 0 s
@@ -83,6 +90,8 @@ window.CONFIG = {
   hyenaSpeed: { value: 14, min: 1, max: 20, step: 0.5 },
   sprinterSpeed: { value: 34, min: 25, max: 55, step: 1 },     // d per second for the flanking hyena
   sprinterHp: { value: 9, min: 4, max: 60, step: 1 },
+  giantHyenaHp: { value: 150, min: 40, max: 400, step: 5 },
+  giantHyenaSpeed: { value: 22, min: 20, max: 32, step: 1 },
   elephantHp: { value: 36, min: 15, max: 180, step: 1 },
   elephantSpeed: { value: 4.8, min: 3, max: 9, step: 0.1 },
   throwerFrom: { value: 18, min: 0, max: 90, step: 1 },        // seconds: axe throwers join
@@ -116,7 +125,7 @@ window.CONFIG = {
   runeMultHp: { value: 1.7, min: 1, max: 4, step: 0.1 },       // x2 / x3 banners are this much tougher
   runePairChance: { value: 0.6, min: 0, max: 1, step: 0.05 },  // chance a row holds two banners
   runeSwapDepth: { value: 40, min: 20, max: 56, step: 1 },    // paired banners cross after reaching this depth in Level 2
-  runeSwapSeconds: { value: 0.95, min: 0.5, max: 1.8, step: 0.05 },
+  runeSwapSeconds: { value: 0.55, min: 0.35, max: 1.8, step: 0.05 },
 
   // ---- Cages (right lane) ----
   cageEvery: { value: 6.5, min: 2, max: 20, step: 0.5 },       // seconds between cages

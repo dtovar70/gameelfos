@@ -163,6 +163,12 @@ writeFileSync(fileURLToPath(new URL('render_indices.js', models)),
 packStaticModel('rune_blue.glb', 'rune_blue', 3400, 0.012);
 packStaticModel('arrow .glb', 'arrow', 450, 0.012, ['Permissive'], 0.8);
 packStaticModel('orc_axe.glb', 'orc_axe', 650, 0.012);
+packStaticModel('rescue_cart.glb', 'rescue_cart', 3200, 0.012);
+packStaticModel('supply_chest.glb', 'supply_chest', 4400, 0.013);
+packStaticModel('siege_goblin.glb', 'siege_goblin', 5200, 0.012);
+packStaticModel('siege_catapult.glb', 'siege_catapult', 5700, 0.012);
+packStaticModel('catapult_boulder.glb', 'catapult_boulder', 1100, 0.020);
+packStaticModel('obsidian_golem.glb', 'obsidian_golem', 6800, 0.012);
 const mobilePacked = Object.fromEntries(mobileAssets.map(([key, filename, fraction, error]) =>
   [key, simplifyModel(filename, fraction, error)]));
 writeFileSync(new URL('mobile_indices.js', models),

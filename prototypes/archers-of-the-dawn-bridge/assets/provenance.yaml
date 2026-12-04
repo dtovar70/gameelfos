@@ -219,3 +219,33 @@
   licence: {id: CC0-1.0}
   date: 2026-12-01
   ships: true
+- path: assets/models/rescue_cart.glb.js
+  origin: code
+  tool: "Texture-aware reduction and offline embedding of the user-supplied rescue cart"
+  date: 2026-12-02
+  ships: true
+- path: assets/models/supply_chest.glb.js
+  origin: code
+  tool: "Texture-aware reduction and offline embedding of the user-supplied supply chest"
+  date: 2026-12-02
+  ships: true
+- path: assets/models/siege_goblin.glb.js
+  origin: code
+  tool: "Optimized user-supplied goblin mesh, posed in the game using an armature fitted to the catapult"
+  date: 2026-12-02
+  ships: true
+- path: assets/models/siege_catapult.glb.js
+  origin: code
+  tool: "Optimized user-supplied catapult mesh with a throwing arm separated at runtime"
+  date: 2026-12-02
+  ships: true
+- path: assets/models/catapult_boulder.glb.js
+  origin: code
+  tool: "Optimized user-supplied boulder mesh for the siege projectile"
+  date: 2026-12-02
+  ships: true
+- path: assets/models/obsidian_golem.glb.js
+  origin: code
+  tool: "Optimized user-supplied Obsidian Golem with a runtime armature for its walk, slam, and collapse"
+  date: 2026-12-03
+  ships: true
