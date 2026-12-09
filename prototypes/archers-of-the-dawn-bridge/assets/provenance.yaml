@@ -9,6 +9,22 @@
 #   date: 2026-01-31
 #   ships: true               # false for a file only the build uses
 #   placeholder: true         # until it is replaced; leave the line out otherwise
+- path: android/app/src/main/res/mipmap-nodpi/ic_launcher_art.png
+  origin: ai
+  tool: "Built-in OpenAI ImageGen for the original elven archer artwork, resized for adaptive and density-specific Android launcher icons"
+  prompt: >-
+    Use case: stylized-concept. Create one original square Android launcher icon illustration for the
+    indie fantasy game Archers of the Dawn Bridge. Show a single silver-haired adult elf archer with
+    one visible pointed ear, a determined expressive face, emerald armor with antique-gold trim, and
+    an elegant gold recurve bow held upright beside her. Tight bust portrait, clean stylized 3D game
+    illustration with broad hand-painted shapes, decisive silhouette, luminous warm golden dawn rim
+    lighting and dark indigo contrast. Suggest the stone bridge at dawn with simple atmospheric
+    silhouettes behind her. The face and recognizable arc of the bow must be contained in the central
+    58% of the square, with the quieter background extending to all edges so the image remains legible
+    in Android circle and squircle masks and at 48 pixels. Deliver a full-bleed square, sharp at icon
+    size, original game art without lettering, frames, logos, or watermarks.
+  date: 2026-12-07
+  ships: true
 - path: vendor/three.js
   origin: licensed
   source: {product: three.js, version: "0.186.1", url: https://threejs.org}
@@ -208,6 +224,19 @@
   tool: "base64 copy of orc_grunt_krea_rig.glb plus its texture, so it loads from a file"
   date: 2026-11-18
   ships: true
+- path: assets/models/orc_death_animation.js
+  origin: code
+  tool: "Animation keyframes from the user-supplied orc_death.fbx, extracted with FBX2glTF for offline playback"
+  source: {vendor: Adobe, product: "Mixamo", url: https://www.mixamo.com}
+  licence: {id: "Mixamo terms (check before release)"}
+  date: 2026-12-08
+  ships: true
+- path: assets/models/hyena_animations.js
+  origin: code
+  source: {product: "Mesh2Motion", url: "https://app.mesh2motion.org/create"}
+  tool: "Animation keyframes extracted from the user-supplied hyena_death.glb, hyena_flip.glb and hyena_sneak.glb exports. Plays on the existing hyena skeleton."
+  date: 2026-12-09
+  ships: true
 - path: assets/models/elefant_walk.glb.js
   origin: code
   tool: "User-supplied elefant.glb with a fitted skeleton and in-place Walk clip, embedded for offline play"
@@ -218,6 +247,57 @@
   source: {author: "தகவலுழவன்", url: "https://commons.wikimedia.org/wiki/File:Elephant_voice_-_trumpeting.ogg"}
   licence: {id: CC0-1.0}
   date: 2026-12-01
+  ships: true
+- path: assets/audio/giant_hyena_call.js
+  origin: cc0
+  source: {author: "sounagix", product: "HyenaLaugh3.wav", url: "https://freesound.org/people/sounagix/sounds/680846/"}
+  licence: {id: CC0-1.0}
+  tool: "Freesound MP3 preview embedded for offline playback"
+  date: 2026-12-04
+  ships: true
+- path: assets/audio/menu_trumpet.wav
+  origin: code
+  source:
+    c4: {author: "Versilian Studios / Sam Hebert", product: "VSCO 2 CE Trumpet sustain C4", url: "https://freesound.org/people/sgossner/sounds/374146/"}
+    fs4: {author: "Versilian Studios / Sam Hebert", product: "VSCO 2 CE Trumpet vibrato sustain F#4", url: "https://freesound.org/people/sgossner/sounds/374173/"}
+    d5: {author: "Versilian Studios / Sam Hebert", product: "VSCO 2 CE Trumpet sustain D5", url: "https://freesound.org/people/sgossner/sounds/374159/"}
+  licence: {id: CC0-1.0, scope: "Source trumpet recordings"}
+  tool: "Original menu melody and arrangement rendered from isolated trumpet notes as a 24 kHz PCM loop"
+  date: 2026-12-07
+  ships: true
+- path: assets/audio/storm_recordings.js
+  origin: cc0
+  source:
+    stormRain: {author: "soundrecorder7", product: "Light Rain", url: "https://freesound.org/people/soundrecorder7/sounds/167034/"}
+    stormThunder: {author: "Dave Welsh", product: "Thunder Clap OWB KY 441x16.wav", url: "https://freesound.org/people/Dave%20Welsh/sounds/194364/"}
+    stormDistant: {author: "Fission9", product: "Distant Thunder 3", url: "https://freesound.org/people/Fission9/sounds/581124/"}
+  licence: {id: CC0-1.0}
+  tool: "Freesound previews edited to 24 kHz mono, with a crossfaded rain loop and filtered, leveled thunder excerpts for offline playback"
+  date: 2026-12-08
+  ships: true
+- path: assets/audio/combat_recordings.js
+  origin: cc0
+  source:
+    eagleCry: {author: "Kinoton", product: "Bald Eagle Calls / Chirps", url: "https://freesound.org/people/Kinoton/sounds/832476/"}
+    bow: {author: "Ali_6868", product: "Bow Release (Bow and Arrow)", url: "https://freesound.org/people/Ali_6868/sounds/384915/"}
+    woodCreak: {author: "Rudmer_Rotteveel", product: "Wood Creak Single V3", url: "https://freesound.org/people/Rudmer_Rotteveel/sounds/502511/"}
+    stoneCrash: {author: "discofield", product: "Stone crash", url: "https://freesound.org/people/discofield/sounds/711657/"}
+    body: {author: "danlucaz", product: "Punch", url: "https://freesound.org/people/danlucaz/sounds/517744/"}
+    armour: {author: "loganzsound", product: "Metal Plate Hit 1", url: "https://freesound.org/people/loganzsound/sounds/784152/"}
+    victory: {author: "joepayne", product: "Clean Trumpet Fanfare", url: "https://freesound.org/people/joepayne/sounds/413201/"}
+    warHorn: {author: "Fenodyrie", product: "Big Horn", url: "https://freesound.org/people/Fenodyrie/sounds/835316/"}
+    mountedWarHorn: {author: "kirmm", product: "Battle_horn_1.wav", url: "https://freesound.org/people/kirmm/sounds/392180/"}
+    archerFall:
+      body: {author: "leonelmail", product: "BODY FALL - V HVY - DIRT", url: "https://freesound.org/people/leonelmail/sounds/504626/"}
+      gear: {author: "taylorb_123", product: "Sword Being Unsheathed", url: "https://freesound.org/people/taylorb_123/sounds/211072/"}
+    defeat:
+      drum: {author: "jannevse", product: "TOM_FLOOR_low_natural_1.wav", url: "https://freesound.org/people/jannevse/sounds/614407/"}
+      gong: {author: "vrodge", product: "Instrument_gong_soft.aif", url: "https://freesound.org/people/vrodge/sounds/119545/"}
+    trollRoar: {author: "celldroid", product: "Bear Angry Growl", url: "https://freesound.org/people/celldroid/sounds/763026/"}
+    ogreRoar: {author: "StormKat2035", product: "Monster Growl", url: "https://freesound.org/people/StormKat2035/sounds/235177/"}
+  licence: {id: CC0-1.0}
+  tool: "Freesound previews edited and mixed at 24 kHz. The longer war horn cuts retain more of the original sustain. The eagle call is a short excerpt of an isolated bald eagle recording. Archer falls mix Foley with a brief equipment scrape. Defeat mixes an acoustic floor tom and soft gong. The troll and ogre growls are filtered, leveled excerpts. stoneTick is an edit of stoneCrash."
+  date: 2026-12-09
   ships: true
 - path: assets/models/rescue_cart.glb.js
   origin: code

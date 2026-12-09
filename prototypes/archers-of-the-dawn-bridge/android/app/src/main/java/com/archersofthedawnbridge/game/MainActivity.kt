@@ -31,6 +31,7 @@ class MainActivity : Activity() {
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
+                mediaPlaybackRequiresUserGesture = false
                 allowFileAccess = false
                 allowContentAccess = false
             }
@@ -81,6 +82,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         gameView.onResume()
+        gameView.evaluateJavascript("window.game?.resume()", null)
     }
 
     override fun onDestroy() {

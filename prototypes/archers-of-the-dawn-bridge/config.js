@@ -51,7 +51,7 @@ window.CONFIG = {
   ogreAt: { value: 80, min: 20, max: 180, step: 1 },           // seconds: the Iron Ogre, final boss
   elephantAt: { value: 54, min: 20, max: 120, step: 1 },      // seconds: first armoured elephant formation
   spawnD: { value: 108, min: 60, max: 150, step: 1 },          // d where everything appears
-  golemAt: { value: 32, min: 15, max: 60, step: 1 },
+  golemAt: { value: 33, min: 15, max: 60, step: 1 },
   golemHp: { value: 600, min: 100, max: 1500, step: 10 },
   levelTwoChargeAt: { value: 20, min: 12, max: 30, step: 0.5 },
   siegeFirstAt: { value: 6, min: 2, max: 20, step: 0.5 },
@@ -74,7 +74,7 @@ window.CONFIG = {
   hordeActiveCap: { value: 150, min: 50, max: 220, step: 5 },   // maximum ordinary horde enemies alive
   waveEvery: { value: 15, min: 5, max: 60, step: 1 },          // seconds between surge waves
   waveFirstAt: { value: 30, min: 5, max: 90, step: 1 },        // seconds: first surge (the "real trouble")
-  waveSize: { value: 16, min: 0, max: 60, step: 1 },           // orcs in the first surge
+  waveSize: { value: 22, min: 0, max: 60, step: 1 },           // orcs in the first surge
   waveGrowth: { value: 8, min: 0, max: 30, step: 1 },          // extra orcs per later surge
   hordeSpreadStart: { value: 0.15, min: 0, max: 0.5, step: 0.01 }, // lx half-spread of orcs at 0 s
   hordeSpreadEnd: { value: 0.43, min: 0.05, max: 0.55, step: 0.01 }, // lx half-spread from 40 s
@@ -92,7 +92,7 @@ window.CONFIG = {
   sprinterHp: { value: 9, min: 4, max: 60, step: 1 },
   giantHyenaHp: { value: 150, min: 40, max: 400, step: 5 },
   giantHyenaSpeed: { value: 22, min: 20, max: 32, step: 1 },
-  elephantHp: { value: 36, min: 15, max: 180, step: 1 },
+  elephantHp: { value: 60, min: 15, max: 180, step: 1 },
   elephantSpeed: { value: 4.8, min: 3, max: 9, step: 0.1 },
   throwerFrom: { value: 18, min: 0, max: 90, step: 1 },        // seconds: axe throwers join
   throwerHp: { value: 4, min: 1, max: 30, step: 1 },
@@ -143,9 +143,8 @@ window.CONFIG = {
   eaglePassDistance: { value: 4, min: 1, max: 8, step: 0.5 },   // metres travelled beyond the impact
 
   // ---- The war horn (before each run) ----
-  hornIntro: { value: 3.6, min: 0, max: 8, step: 0.1 },            // seconds before the battle starts (0 skips it; a tap skips it too)
-  hornLength: { value: 2.8, min: 0.8, max: 6, step: 0.1 },         // seconds the horn blast lasts
-  hornPitch: { value: 87, min: 50, max: 220, step: 1 },            // Hz of the horn's note (lower = deeper)
+  hornIntro: { value: 4.2, min: 0, max: 8, step: 0.1 },            // seconds before the battle starts (0 skips it; a tap skips it too)
+  hornLength: { value: 3.7, min: 0.8, max: 6, step: 0.1 },         // playback limit in seconds for the recorded horn
   hornD: { value: 30, min: 8, max: 90, step: 1 },                  // d where the horn orc stands
   hornerScale: { value: 1.25, min: 0.6, max: 2.5, step: 0.05 },    // the horn orc's size against a grunt
 
