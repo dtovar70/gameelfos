@@ -48,11 +48,12 @@ window.CONFIG = {
 
   // ---- The run ----
   trollAt: { value: 45, min: 10, max: 120, step: 1 },          // seconds: the Cave Troll walks in
-  ogreAt: { value: 80, min: 20, max: 180, step: 1 },           // seconds: the Iron Ogre, final boss
-  elephantAt: { value: 54, min: 20, max: 120, step: 1 },      // seconds: first armoured elephant formation
+  ogreAt: { value: 95, min: 20, max: 180, step: 1 },           // seconds: the Iron Ogre, final boss
+  elephantAt: { value: 7, min: 2, max: 120, step: 1 },        // seconds: first armoured elephant formation
   spawnD: { value: 108, min: 60, max: 150, step: 1 },          // d where everything appears
   golemAt: { value: 33, min: 15, max: 60, step: 1 },
   golemHp: { value: 600, min: 100, max: 1500, step: 10 },
+  dragonHp: { value: 2500, min: 300, max: 6500, step: 50 },
   levelTwoChargeAt: { value: 20, min: 12, max: 30, step: 0.5 },
   siegeFirstAt: { value: 6, min: 2, max: 20, step: 0.5 },
   siegeSecondAt: { value: 16.5, min: 8, max: 26, step: 0.5 },
@@ -90,7 +91,7 @@ window.CONFIG = {
   hyenaSpeed: { value: 14, min: 1, max: 20, step: 0.5 },
   sprinterSpeed: { value: 34, min: 25, max: 55, step: 1 },     // d per second for the flanking hyena
   sprinterHp: { value: 9, min: 4, max: 60, step: 1 },
-  giantHyenaHp: { value: 150, min: 40, max: 400, step: 5 },
+  giantHyenaHp: { value: 235, min: 40, max: 500, step: 5 },
   giantHyenaSpeed: { value: 22, min: 20, max: 32, step: 1 },
   elephantHp: { value: 60, min: 15, max: 180, step: 1 },
   elephantSpeed: { value: 4.8, min: 3, max: 9, step: 0.1 },
@@ -100,9 +101,9 @@ window.CONFIG = {
   throwerStopD: { value: 42, min: 10, max: 90, step: 1 },      // d where throwers plant their feet
   axeEvery: { value: 2.8, min: 0.5, max: 10, step: 0.1 },      // seconds between axes, per thrower
   axeSpeed: { value: 42, min: 10, max: 120, step: 1 },         // d per second
-  trollHp: { value: 650, min: 50, max: 5000, step: 10 },
+  trollHp: { value: 950, min: 50, max: 5000, step: 10 },
   trollSpeed: { value: 3.0, min: 0.5, max: 10, step: 0.1 },
-  ogreHp: { value: 2400, min: 100, max: 20000, step: 50 },
+  ogreHp: { value: 3400, min: 100, max: 20000, step: 50 },
   ogreSpeed: { value: 4.4, min: 0.5, max: 10, step: 0.1 },
   ogreChaseFrom: { value: 42, min: 10, max: 90, step: 1 },     // d where the ogre starts tracking the squad sideways
   ogreChaseSpeed: { value: 0.32, min: 0.05, max: 1, step: 0.01 }, // lx per second

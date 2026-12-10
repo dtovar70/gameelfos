@@ -231,10 +231,17 @@
   licence: {id: "Mixamo terms (check before release)"}
   date: 2026-12-08
   ships: true
+- path: assets/models/boss_roar_animation.js
+  origin: code
+  tool: "Animation keyframes from the user-supplied mutant_roaring.fbx, retargeted to the troll and ogre rigs"
+  source: {vendor: Adobe, product: "Mixamo Mutant Roaring", url: https://www.mixamo.com}
+  licence: {id: "Mixamo terms (check before release)"}
+  date: 2026-12-09
+  ships: true
 - path: assets/models/hyena_animations.js
   origin: code
   source: {product: "Mesh2Motion", url: "https://app.mesh2motion.org/create"}
-  tool: "Animation keyframes extracted from the user-supplied hyena_death.glb, hyena_flip.glb and hyena_sneak.glb exports. Plays on the existing hyena skeleton."
+  tool: "Animation keyframes extracted from the user-supplied hyena_death.glb, hyena_flip.glb, hyena_sneak.glb, hyena_bite.glb and hyena_shake_off.glb exports. The game plays Bite and layers the head and neck tracks of Shake Off on the existing hyena skeleton."
   date: 2026-12-09
   ships: true
 - path: assets/models/elefant_walk.glb.js
@@ -293,6 +300,7 @@
     defeat:
       drum: {author: "jannevse", product: "TOM_FLOOR_low_natural_1.wav", url: "https://freesound.org/people/jannevse/sounds/614407/"}
       gong: {author: "vrodge", product: "Instrument_gong_soft.aif", url: "https://freesound.org/people/vrodge/sounds/119545/"}
+    hyenaSnarl: {author: "DaniloSFX", product: "Dog Angry Snarling", url: "https://freesound.org/people/DaniloSFX/sounds/672732/"}
     trollRoar: {author: "celldroid", product: "Bear Angry Growl", url: "https://freesound.org/people/celldroid/sounds/763026/"}
     ogreRoar: {author: "StormKat2035", product: "Monster Growl", url: "https://freesound.org/people/StormKat2035/sounds/235177/"}
   licence: {id: CC0-1.0}
@@ -328,4 +336,14 @@
   origin: code
   tool: "Optimized user-supplied Obsidian Golem with a runtime armature for its walk, slam, and collapse"
   date: 2026-12-03
+  ships: true
+- path: assets/models/dragon_ceniza.glb
+  origin: ai
+  tool: "Textured model supplied by the user from their Gemini concept for the Ashen Dragon"
+  date: 2026-12-10
+  ships: false
+- path: assets/models/dragon_ceniza.glb.js
+  origin: code
+  tool: "Offline embedding of the user's GLB. The game fits a runtime armature for the wings, neck, jaw, tail and legs."
+  date: 2026-12-10
   ships: true

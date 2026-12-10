@@ -28,8 +28,8 @@ android {
         applicationId = "com.archersofthedawnbridge.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 49
-        versionName = "0.1.48"
+        versionCode = 69
+        versionName = "0.1.68"
     }
 
     compileOptions {
