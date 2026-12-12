@@ -9,8 +9,8 @@ val gameAssets = layout.buildDirectory.dir("generated/gameAssets")
 val stageGameAssets by tasks.registering(Sync::class) {
     from(rootProject.layout.projectDirectory.dir("..")) {
         include("index.html", "config.js", "vendor/**", "assets/**")
-        exclude("assets/models/*.fbx", "assets/models/*.glb", "assets/models/knight.glb.js")
-        exclude("assets/provenance.yaml", "assets/**/.gitignore")
+        exclude("assets/models/*.fbx", "assets/models/*.glb", "assets/models/*.zip", "assets/models/knight.glb.js")
+        exclude("assets/models/Gemini_Generated_Image_qcbqyyqcbqyyqcbq.jpg", "assets/provenance.yaml", "assets/**/.gitignore")
     }
     into(gameAssets)
 }
@@ -28,8 +28,8 @@ android {
         applicationId = "com.archersofthedawnbridge.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 69
-        versionName = "0.1.68"
+        versionCode = 123
+        versionName = "0.1.122"
     }
 
     compileOptions {

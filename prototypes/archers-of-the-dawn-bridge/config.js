@@ -115,7 +115,7 @@ window.CONFIG = {
   orcHitReach: { value: 0.08, min: 0.02, max: 0.3, step: 0.01 },   // lx beyond the squad's edge an orc can still strike
   orcHitEvery: { value: 1.0, min: 0.3, max: 3, step: 0.1 },       // seconds between strikes; each kills archers equal to its strength
   bossHitEvery: { value: 1.6, min: 0.5, max: 5, step: 0.1 },      // seconds between a boss's blows at the squad
-  bossHitArchers: { value: 6, min: 1, max: 50, step: 1 },          // archers each boss blow kills
+  bossHitArchers: { value: 50, min: 50, max: 150, step: 1 },       // archers lost when the troll or ogre lands a blow
   bossLine: { value: 2, min: 0, max: 10, step: 0.5 },          // d where a boss can hit the squad
 
   // ---- Rune banners (left lane) ----

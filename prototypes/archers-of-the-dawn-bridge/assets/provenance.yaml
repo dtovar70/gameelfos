@@ -307,6 +307,11 @@
   tool: "Freesound previews edited and mixed at 24 kHz. The longer war horn cuts retain more of the original sustain. The eagle call is a short excerpt of an isolated bald eagle recording. Archer falls mix Foley with a brief equipment scrape. Defeat mixes an acoustic floor tom and soft gong. The troll and ogre growls are filtered, leveled excerpts. stoneTick is an edit of stoneCrash."
   date: 2026-12-09
   ships: true
+- path: assets/audio/cage_help.js
+  origin: code
+  tool: 'The phrase "Help me!" synthesized offline with Windows System.Speech using Microsoft Zira Desktop (en-US), with light stone reflections and level adjustment'
+  date: 2026-12-11
+  ships: true
 - path: assets/models/rescue_cart.glb.js
   origin: code
   tool: "Texture-aware reduction and offline embedding of the user-supplied rescue cart"
@@ -346,4 +351,61 @@
   origin: code
   tool: "Offline embedding of the user's GLB. The game fits a runtime armature for the wings, neck, jaw, tail and legs."
   date: 2026-12-10
+  ships: true
+- path: assets/models/tree.glb
+  origin: you
+  tool: "Textured forest guardian supplied by the user"
+  date: 2026-12-11
+  ships: false
+- path: assets/models/orc_forest.glb
+  origin: you
+  tool: "Textured forest orc supplied by the user"
+  date: 2026-12-11
+  ships: false
+- path: assets/models/tree.glb.js
+  origin: code
+  tool: "User's Mixamo Hollow Guardian rig and clips, including the running forward flip FBX and a woodland-orc run retargeted to the trees, packed with FBX2glTF and meshoptimizer"
+  date: 2026-12-11
+  ships: true
+- path: assets/models/orc_forest.glb.js
+  origin: code
+  tool: "User's Mixamo forest orc rig and running, spinning melee, overhand throw and walking-to-dying FBXs, plus a walk retargeted from the supplied guardian clip. Converted with FBX2glTF and simplified with meshoptimizer"
+  date: 2026-12-12
+  ships: true
+- path: assets/models/magician.glb
+  origin: you
+  tool: "Textured Storm Mage model supplied by the user"
+  date: 2026-12-12
+  ships: false
+- path: assets/models/magician.glb.js
+  origin: code
+  tool: "User's Mixamo Storm Mage rig with the magic locomotion and spell packs, including lateral walking, and the loose backwards walk, upward cast, and left death FBXs. Converted with FBX2glTF. A short hit reaction reuses the opening of the death take."
+  date: 2026-12-12
+  ships: true
+- path: assets/audio/storm_mage_battle.js
+  origin: external
+  tool: "90-second excerpt of Mars, the Bringer of War by Gustav Holst. Recorded in 1998 by the United States Air Force Heritage of America Band, adapted by Merlin Patterson. Re-encoded with fades for offline playback."
+  source: "https://commons.wikimedia.org/wiki/File:Holst-_mars.ogg"
+  license: "Public Domain Mark 1.0"
+  date: 2026-12-12
+  ships: true
+- path: assets/models/marine_guardian.glb.js
+  origin: code
+  tool: "User's aquatic monster mesh and nine user-supplied Mixamo clips converted and packed for offline use"
+  date: 2026-12-12
+  ships: true
+- path: assets/models/elf_bridge_animations.js
+  origin: code
+  tool: "User-supplied Mixamo archer takes retargeted to the existing elf rig. The dueling impact reaction uses elf_archer_Standing_React_Small_From_Front.fbx."
+  date: 2026-12-12
+  ships: true
+- path: assets/models/sea_finale_models.js
+  origin: code
+  tool: "Offline embedding of the user's ship, squid, and octopus GLBs"
+  date: 2026-12-12
+  ships: true
+- path: assets/audio/sea_finale_audio.js
+  origin: code
+  tool: "Original sea battle score, victory fanfare, creature roars, water impacts and arrow hits composed and synthesized for this game. No external music, recordings, or samples used."
+  date: 2026-12-12
   ships: true
