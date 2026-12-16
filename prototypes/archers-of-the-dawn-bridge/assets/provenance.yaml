@@ -379,7 +379,7 @@
   ships: false
 - path: assets/models/magician.glb.js
   origin: code
-  tool: "User's Mixamo Storm Mage rig with the magic locomotion and spell packs, including lateral walking, and the loose backwards walk, upward cast, and left death FBXs. Converted with FBX2glTF. A short hit reaction reuses the opening of the death take."
+  tool: "User's Mixamo Storm Mage rig with the magic locomotion and spell packs, including lateral walking, and the loose backwards walk, upward cast, and left death FBXs. Converted with FBX2glTF. Boot and lower-leg skin weights were corrected. A short hit reaction reuses the opening of the death take."
   date: 2026-12-12
   ships: true
 - path: assets/audio/storm_mage_battle.js
@@ -406,6 +406,6 @@
   ships: true
 - path: assets/audio/sea_finale_audio.js
   origin: code
-  tool: "Original sea battle score, victory fanfare, creature roars, water impacts and arrow hits composed and synthesized for this game. No external music, recordings, or samples used."
+  tool: "Original sea battle score, victory fanfare, creature roars including the Pulpo Abisal's final cry, water impacts and arrow hits composed and synthesized for this game. No external music, recordings, or samples used."
   date: 2026-12-12
   ships: true

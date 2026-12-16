@@ -186,6 +186,8 @@
             <span><strong>Fire arrows</strong><small>Fire arrows for the first 10 seconds.</small></span></label>
           <label class="reward-card"><input type="radio" name="reward" value="cage">
             <span><strong>Weakened lock</strong><small>The first rescue cart takes 25% fewer hits.</small></span></label>
+          <label class="reward-card" lang="es"><input type="radio" name="reward" value="heart">
+            <span><strong>Corazón extra</strong><small>Empieza el nivel 2 con cuatro corazones.</small></span></label>
         </fieldset>
         <div class="reward-actions">
           <button id="save-reward" type="submit" disabled>Save reward</button>
@@ -1507,15 +1509,18 @@ const FORTRESS_CROSSING = {
   supplies: { d: 16, lx: 0.34 }, rescue: { d: crossingLandingDepth + 46, lx: -0.31 },
   jumpTime: 1.16, shotTime: 0.43,
 };
+const CROSSING_OVERHEAD = { start: FORTRESS_CROSSING.supplies.d + 2, settled: brokenBridge.start - 4.5 };
 const CROSSING_AIM = { hold: 0.16, sightDepth: 24, height: 1.35, range: 62 };
 const CROSSING_ZOOM_LIMIT = 2;
 const SUPPLY_SWIRL_TIME = 1.48;
 const RIVER_Y = -12;
-const CROSSING_LIVES = 3, CROSSING_DEATH_MOTION = 0.94, CROSSING_RESPAWN_DELAY = 1.27;
+const LEVEL_LIVES = 3;
+const CROSSING_DEATH_MOTION = 0.94, CROSSING_RESPAWN_DELAY = 1.27;
 const CROSSING_FALL = { speed: 2.9, gravity: 23, underwater: 0.48 };
 const CROSSING_ROCKS = { speed: 21, interval: 1.24, radius: 0.94, capacity: 5 };
 const FORTRESS_DESCENT = {
   drop: 10.2, startSpeed: 2.7, topSpeed: 6.8, acceleration: 1.8, braking: 10.5, sideSpeed: 4.7, boardHeight: 0.16,
+  fixedSpeed: 4.2, fixedSpeedFrom: FORTRESS_CROSSING.shootApproach,
   barriers: [
     { d: 312, lx: 0, width: 2.8, kind: 'root' },
     { d: 322, lx: -0.73, width: 1.85, kind: 'stone' }, { d: 322, lx: 0.73, width: 1.85, kind: 'timber' },
@@ -1570,7 +1575,7 @@ const FOREST_EAGLES = {
 };
 const FRIENDLY_HYENA = { size: MS * 0.79, range: 1.49, pace: 7.5, bite: 5.7 };
 const DESCENT_WARDS = {
-  height: 3.27, front: 0.47, brakeFloor: 2.35, brakeApproach: 83,
+  height: 3.27, front: 0.47,
   layouts: [
     { d: 767, marks: [[0, 1.52]] },
     { d: 875, marks: [[-2.18, 1.20], [2.18, 1.93]] },
@@ -6675,7 +6680,7 @@ function aimCamera() {
       fov = lerp(fov, 43, focus);
     }
     const overview = crossing.overview;
-    const approachOffset = Math.max(0, brokenBridge.start - 8 - depth);
+    const approachOffset = Math.max(0, CROSSING_OVERHEAD.settled - depth);
     const mid = WZ((brokenBridge.start + brokenBridge.end) * 0.5 - 1.28 * approachOffset);
     const side = player * 0.34 * (1 - overview);
     camera.position.lerp(cutawayEye.set(side + sx * 0.18, 20.2 + sy * 0.2, mid + 2.7), overview);
@@ -7864,6 +7869,7 @@ function renderWorld(t) {
   for (const ally of T.allies) {
     if (ally.type === 'hyena' && t >= ally.readyAt) renderFriendlyHyena(ally, t, n);
   }
+  if (T.sea?.wonAt != null) renderSeaVictoryPack(T, t, n);
   for (const archer of T.fallen) {
     const scale = MS * Math.min(1, (ARCHER_FALL_TIME - archer.age) / 0.25);
     if (fallenPoses.length) {
@@ -8228,11 +8234,12 @@ function drawRewardIcon(x, y, k, kind, t) {
 // Wood-and-iron cage with elf prisoners, a padlock and the counter plaque on top.
 // ---- Scenes ------------------------------------------------------------------------------
 let scene, state, sceneT = 0, animT = 0; // animT drives the figures' animation in every scene
+const FOREST_INTRO_KEY = 'adb-forest-intro-completed-v1';
 let best = 0, bridgeSeen = false, forestArrivalSeen = false;
 try {
   best = Number(localStorage.getItem('adb-best')) || 0;
   bridgeSeen = localStorage.getItem('adb-bridge-seen') === '1';
-  forestArrivalSeen = localStorage.getItem('adb-forest-arrival-seen') === '1';
+  forestArrivalSeen = localStorage.getItem(FOREST_INTRO_KEY) === '1';
 } catch (_) {}
 const rewardForm = document.getElementById('reward-form');
 const saveRewardButton = document.getElementById('save-reward');
@@ -8255,7 +8262,13 @@ const crossingZoomIn = document.getElementById('crossing-zoom-in');
 let crossingZoomGoal = 0;
 const crossingInput = { pointer: null, x: 0, y: 0 };
 const campaignKey = 'adb-campaign-v1';
-const campaign = { level1Cleared: false, level2Cleared: false, level3Cleared: false, level4Cleared: false, reward: null };
+function newCampaign() {
+  return { level1Cleared: false, level2Cleared: false, level3Cleared: false, level4Cleared: false, reward: null, lives: {} };
+}
+function maxLevelLives(level, reward) {
+  return LEVEL_LIVES + Number(level === 2 && reward === 'heart');
+}
+const campaign = newCampaign();
 try {
   const data = JSON.parse(localStorage.getItem(campaignKey));
   if (data?.level1Cleared === true) {
@@ -8264,6 +8277,13 @@ try {
     campaign.level3Cleared = campaign.level2Cleared && data.level3Cleared === true;
     campaign.level4Cleared = campaign.level3Cleared && data.level4Cleared === true;
     if (rewardOptions.some(option => option.value === data.reward)) campaign.reward = data.reward;
+  }
+  for (let level = 1; level <= 4; level++) {
+    const lives = data?.lives?.[level];
+    if ((level === 1 || campaign[`level${level - 1}Cleared`]) &&
+        Number.isInteger(lives) && lives > 0 && lives <= maxLevelLives(level, campaign.reward)) {
+      campaign.lives[level] = lives;
+    }
   }
 } catch (_) { /* storage is optional */ }
 
@@ -8308,6 +8328,7 @@ function selectedReward() {
 function showRewards() {
   const { level } = state;
   const chooseReward = level === 1;
+  const levelTwoStarted = campaign.lives[2] !== undefined;
   document.getElementById('victory-title').textContent = level === 4 && SEA_BOARD_PREVIEW ? 'Prueba del barco completada'
     : level >= 3 ? `Nivel ${level} completado` : chooseReward ? 'Victory' : `Level ${level} complete`;
   document.getElementById('victory-stats').textContent = state.level >= 3
@@ -8318,23 +8339,29 @@ function showRewards() {
   saveRewardButton.hidden = !chooseReward;
   nextLevelButton.hidden = level === 4;
   nextLevelButton.textContent = level >= 3 ? `Continuar al nivel ${level + 1}` : `Continue to Level ${level + 1}`;
-  for (const option of rewardOptions) option.checked = option.value === campaign.reward;
+  for (const option of rewardOptions) {
+    option.checked = option.value === campaign.reward;
+    option.disabled = levelTwoStarted;
+  }
   saveRewardButton.disabled = true;
-  rewardFeedback.textContent = chooseReward && campaign.reward ? 'Reward selected for Level 2.' : '';
+  rewardFeedback.textContent = !chooseReward ? '' : levelTwoStarted ? 'El nivel 2 ya está en curso.'
+    : campaign.reward ? 'Reward selected for Level 2.' : '';
   rewardFeedback.hidden = !chooseReward;
   victoryScreen.hidden = false;
-  const focus = chooseReward ? rewardOptions.find(option => option.checked) || rewardOptions[0] : replayLevelButton;
+  const focus = chooseReward ? levelTwoStarted ? nextLevelButton
+    : rewardOptions.find(option => option.checked) || rewardOptions[0] : replayLevelButton;
   focus.focus({ preventScroll: true });
 }
 
 rewardForm.addEventListener('change', () => {
+  if (campaign.lives[2] !== undefined) return;
   const reward = selectedReward();
   saveRewardButton.disabled = !reward || reward === campaign.reward;
   rewardFeedback.textContent = reward && reward === campaign.reward ? 'Reward selected for Level 2.' : '';
 });
 rewardForm.addEventListener('submit', event => {
   event.preventDefault();
-  if (scene !== 'results' || state.level !== 1 || !state.end?.win) return;
+  if (scene !== 'results' || state.level !== 1 || !state.end?.win || campaign.lives[2] !== undefined) return;
   const reward = selectedReward();
   if (!reward) return;
   campaign.reward = reward;
@@ -8346,8 +8373,8 @@ nextLevelButton.addEventListener('click', () => {
   if (state.level === 2 || state.level === 3) { beginRun(state.level + 1); return; }
   if (state.level !== 1) return;
   const reward = selectedReward();
-  if (reward) { campaign.reward = reward; saveCampaign(); }
-  beginRun(2, reward);
+  if (reward && campaign.lives[2] === undefined) campaign.reward = reward;
+  beginRun(2);
 });
 replayLevelButton.addEventListener('click', () => {
   if (scene === 'results' && state.end?.win) restartRun();
@@ -8361,13 +8388,13 @@ for (const button of levelButtons) {
   button.addEventListener('click', () => {
     if (scene !== 'title' || !levelPicker.open) return;
     const level = Number(button.dataset.level);
-    beginRun(level, level === 2 ? campaign.reward : null);
+    beginRun(level);
   });
 }
 document.getElementById('reward-menu').addEventListener('click', returnToTitle);
 runMenuButton.addEventListener('click', returnToTitle);
 skipBridgeButton.addEventListener('click', () => {
-  if (scene === 'forestArrival' && state.forestBattle.canSkip && !graphicsLost) finishForestArrival(state);
+  if (canSkipForestArrival()) finishForestArrival(state);
   else if (canSkipVolcanicEruption()) finishVolcanicEruption(state);
   else if (canSkipSeaArrival()) finishSeaArrival(state);
   else skipBridgeRaid();
@@ -8465,8 +8492,10 @@ function reset(level = 1, levelReward = null) {
   seed = Number(params.get('seed')) || CONFIG.seed;
   fxSeed = 99;
   const archers = level >= 3 ? 1 : level === 2 ? (levelReward === 'archers' ? 5 : 3) : tune.startArchers;
+  const maxLives = maxLevelLives(level, levelReward);
   state = {
     level, levelReward, stormStrike: 0, fireUntil: level === 2 && levelReward === 'fire' ? 10 : 0,
+    lives: campaign.lives[level] ?? maxLives, maxLives, heartLostAt: -Infinity, retryAt: null,
     hornDuration: level >= 3 ? 0 : level === 2 ? MOUNTED_HORN.duration : tune.hornIntro, hornSkip: null, hornDeparture: null,
     t: 0, score: 0, scorePulse: 0, gained: '', px: 0, archers, peak: archers,
     shown: archers, born: [], shotAt: Array(64).fill(-Infinity), kills: 0, ents: [], arrows: [], visualArrow: 0, axes: [], allies: [],
@@ -8486,7 +8515,7 @@ function reset(level = 1, levelReward = null) {
   if (level >= 3) {
     const d = level === 4 ? VOLCANIC_BRIDGE.start : FORTRESS_CROSSING.start;
     state.crossing = {
-      d, lives: CROSSING_LIVES, death: null, heartLostAt: -Infinity, safeD: d, safeLx: 0,
+      d, death: null, safeD: d, safeLx: 0,
       stride: 0, walkBlend: 0, runBlend: 0, strafeBlend: 0,
       yaw: 0, jumpAge: null, jumpFrame: 0, jumpBlend: 0,
       action: false, aim: null, shoot: null, shotAt: -Infinity, shotAimed: false, shotYaw: 0, bowPitch: 0,
@@ -8579,6 +8608,7 @@ function kickDust(lx, d, size) {
 
 // --- squad size changes ---
 function setArchers(n, why, { joined = false, hits } = {}) {
+  if (state.retryAt !== null) return;
   const before = drawn(), was = state.archers;
   state.archers = Math.max(0, Math.min(tune.maxArchers, Math.round(n)));
   state.peak = Math.max(state.peak, state.archers);
@@ -9407,18 +9437,23 @@ function killEnt(e, hitStop = true) {
 }
 
 // --- end of run ---
+function spendHeart(T) {
+  T.lives--;
+  T.heartLostAt = T.t;
+  if (T.level === 4 && SEA_BOARD_PREVIEW) return;
+  if (T.lives > 0) campaign.lives[T.level] = T.lives;
+  else Object.assign(campaign, newCampaign());
+  saveCampaign();
+}
 function lose(why) {
-  if (state.end) return;
-  const forest = state.forestBattle;
-  if (forest) {
-    if (forest.retryAt !== null || forest.lives <= 0) return;
-    forest.lives--;
-    forest.heartLostAt = state.t;
+  if (state.end || state.retryAt !== null) return;
+  if (!state.crossing) {
+    spendHeart(state);
     sfx('heartBreak');
-    events.push({ forestHeartLost: forest.lives, t: state.t });
-    if (forest.lives > 0) {
-      forest.retryAt = state.t + 1.45;
-      cancelBannerAim(); down.clear();
+    if (state.forestBattle) events.push({ forestHeartLost: state.lives, t: state.t });
+    if (state.lives > 0) {
+      state.retryAt = state.t + 1.45;
+      cancelBannerAim(); down.clear(); drag.dx = 0;
       shake(6.5, 0.38);
       return;
     }
@@ -9429,14 +9464,15 @@ function lose(why) {
   events.push({ lose: why, t: state.t });
 }
 function win() {
-  if (state.end) return;
+  if (state.end || state.retryAt !== null || state.crossing?.death || state.lives <= 0) return;
   awardScore(state.archers * 10);
   state.end = { win: true, t: 2.0 };
   state.reason = ['The bridge holds', 'The Ashen Dragon fell', 'La manada y las arqueras vencieron a los guardianes del bosque',
-    'La arquera venció al Pulpo Abisal y salvó el barco'][state.level - 1];
+    SEA_VICTORY_TEXT][state.level - 1];
   state.gained = `Peak army ${state.peak}  |  ${state.kills} foes slain`;
   if (state.level !== 4 || !SEA_BOARD_PREVIEW) {
     campaign[`level${state.level}Cleared`] = true;
+    delete campaign.lives[state.level];
     saveCampaign();
   }
   if (state.sea?.wonAt == null) sfx('win');
@@ -9477,7 +9513,7 @@ function spawnForestTree(T, reinforcement, lx, d) {
 }
 function callForestReinforcement(T, first) {
   const battle = T.forestBattle;
-  if (battle.secondTree || T.end || battle.retryAt !== null) return;
+  if (battle.secondTree || T.end || T.retryAt !== null) return;
   const side = first.lx > 0.08 ? -1 : 1;
   const tree = spawnForestTree(T, true, side * 0.24, FOREST_BRIDGE_END - 0.5);
   tree.forestEntrance = { time: T.t, depth: tree.d, side, roaring: false };
@@ -9493,7 +9529,7 @@ function callForestReinforcement(T, first) {
   T.banner = { txt: 'OTRO ÁRBOL DESPIERTA', t: 2.8, col: '#ffc28a' };
   events.push({ forestReinforcement: true, t: T.t });
 }
-function startForestArrival(from, lives = CROSSING_LIVES) {
+function startForestArrival(from) {
   const checkpoint = from.forestBattle?.checkpoint ?? {
     score: from.score, archers: from.crossing.cageAt === null ? 5 : 6,
   };
@@ -9502,8 +9538,9 @@ function startForestArrival(from, lives = CROSSING_LIVES) {
   reset(3, from.levelReward);
   const T = state;
   T.crossing = null;
+  T.lives = from.lives;
   T.forestBattle = { age: 0, checkpoint, canSkip: forestArrivalSeen, inIntro: true,
-    nextFlash: 0, lives, heartLostAt: -Infinity, retryAt: null, fallenTrees: [], fallenSaplings: [], fallenEagles: [],
+    nextFlash: 0, fallenTrees: [], fallenSaplings: [], fallenEagles: [],
     guardianReleased: false, secondTree: null, hyenaSerial: 0, saplingsSpawned: 0,
     nextHyenas: 18, nextSapling: 1.1, nextRock: 0, rocks: [],
     nextWaitRoar: PACK_BATTLE.waitRoarEvery - (PACK_BATTLE.introEnd - PACK_BATTLE.cryAt) };
@@ -9529,7 +9566,7 @@ function startForestArrival(from, lives = CROSSING_LIVES) {
   placeForestInvaders(T, 0);
   scene = 'forestArrival'; sceneT = 0;
   startAudio();
-  events.push({ forestArrival: 'start', lives, t: T.t });
+  events.push({ forestArrival: 'start', lives: T.lives, t: T.t });
 }
 function placeForestPack(T, progress) {
   if (!T.allies.length) PACK_YARD.cages.forEach((_, i) => addFriendlyHyena(T, (i - 1.5) * 0.20, -15 - i * 2.7, 0, true));
@@ -9565,16 +9602,23 @@ function placeForestInvaders(T, age) {
     orc.forestTravel = (orc.entranceDepth - orc.d) * DZ;
   }
 }
+function canSkipForestArrival() {
+  return scene === 'forestArrival' && !graphicsLost && state.forestBattle?.canSkip === true;
+}
 function finishForestArrival(T) {
   const battle = T.forestBattle;
+  const watched = battle.age >= PACK_BATTLE.introEnd;
+  if (!battle.inIntro || (!watched && !canSkipForestArrival())) return;
   placeForestInvaders(T, PACK_BATTLE.introEnd);
   battle.inIntro = false;
   placeForestPack(T, 1);
   T.t = 0; T.stormStrike = 0;
   scene = 'play'; sceneT = 0;
   down.clear(); drag.dx = 0;
-  forestArrivalSeen = true;
-  try { localStorage.setItem('adb-forest-arrival-seen', '1'); } catch (_) { /* storage is optional */ }
+  if (watched && !forestArrivalSeen) {
+    forestArrivalSeen = true;
+    try { localStorage.setItem(FOREST_INTRO_KEY, '1'); } catch (_) { /* storage is optional */ }
+  }
   events.push({ forestArrival: 'battle', t: T.t });
 }
 function updateForestArrival(T, dt) {
@@ -9767,7 +9811,7 @@ function advanceForestRocks(T, dt) {
     rock.age += dt;
     if (rock.age < rock.flight || rock.landed) continue;
     rock.landed = true;
-    if (T.end || battle.retryAt !== null) continue;
+    if (T.end || T.retryAt !== null) continue;
     const { lx, d } = rock, radius = FOREST_SAPLING.impactRadius;
     const hits = forestImpact(T, lx, d, radius, radius, 2, 'Una roca en llamas alcanzó a las arqueras', 3);
     const [x, y] = sp(lx, d, 0.46);
@@ -10693,24 +10737,18 @@ function fireCrossingArrow(T, shot) {
 function loseCrossingLife(T, reason) {
   const C = T.crossing;
   if (C.death || T.end) return;
-  C.lives--;
-  C.heartLostAt = T.t;
+  spendHeart(T);
   const riding = C.slideAt !== null;
   C.death = { reason, at: T.t, riding };
   if (riding) breakDescentShield(T, false);
   else sfx('heartBreak');
   cancelCrossingInput(); down.clear();
   if (!C.fall) shake(5, 0.27);
-  events.push({ fortressLifeLost: C.lives, reason, t: T.t });
-}
-function descentBrakeFloor(C) {
-  const { brakeFloor, brakeApproach } = DESCENT_WARDS;
-  const gate = C.wards.find(ward => ward.mode && ward.brokenAt === null && C.d <= ward.d);
-  return gate ? brakeFloor * THREE.MathUtils.smoothstep(C.d, gate.d - brakeApproach, gate.d - brakeApproach + 13) : 0;
+  events.push({ fortressLifeLost: T.lives, reason, t: T.t });
 }
 function respawnCrossing(T) {
   const C = T.crossing;
-  if (!C.lives) {
+  if (!T.lives) {
     lose(C.death.reason);
     return;
   }
@@ -10930,7 +10968,7 @@ function updateFortressCrossing(T, dt) {
     updateMovingDiamonds(C.secondGate, T.t);
     for (const ward of C.wards) if (ward.mode) updateMovingDiamonds(ward, T.t);
   }
-  const approach = volcanic ? 0 : smoothstep(C.d, brokenBridge.start - 27, brokenBridge.start - 8);
+  const approach = volcanic ? 0 : smoothstep(C.d, CROSSING_OVERHEAD.start, CROSSING_OVERHEAD.settled);
   const lastSlabEdge = brokenBridge.tiles.at(-1).d + brokenBridge.size / (2 * DZ);
   const landing = smoothstep(C.d, lastSlabEdge, brokenBridge.end + 3.2);
   C.overview = C.fall ? 1 : approach * (1 - landing);
@@ -10994,13 +11032,27 @@ function updateFortressCrossing(T, dt) {
   const airSpeed = smoothstep(lift, 0.05, 0.38);
   if (riding) {
     const pace = FORTRESS_DESCENT;
-    const throttle = clamp(forward, -1, 1);
-    const targetSpeed = lerp(pace.topSpeed, descentBrakeFloor(C), Math.max(0, -throttle)) + 1.4 * Math.max(0, throttle);
-    const acceleration = pace.acceleration + 1.4 * Math.max(0, throttle);
-    C.slideSpeed += clamp(targetSpeed - C.slideSpeed, -pace.braking * dt, acceleration * dt);
+    let fixedTime = dt;
+    if (C.d < pace.fixedSpeedFrom) {
+      const boost = 1.4 * clamp(forward, 0, 1);
+      const targetSpeed = lerp(pace.topSpeed, 0, clamp(-forward, 0, 1)) + boost;
+      C.slideSpeed += clamp(targetSpeed - C.slideSpeed, -pace.braking * dt, (pace.acceleration + boost) * dt);
+      const remaining = (pace.fixedSpeedFrom - C.d) * DZ;
+      const distance = C.slideSpeed * dt;
+      if (distance >= remaining) {
+        C.d = pace.fixedSpeedFrom;
+        fixedTime = dt - remaining / C.slideSpeed;
+      } else {
+        C.d += distance / DZ;
+        fixedTime = 0;
+      }
+    }
+    if (C.d >= pace.fixedSpeedFrom) {
+      C.slideSpeed = pace.fixedSpeed;
+      C.d = Math.min(route.finish, C.d + pace.fixedSpeed * fixedTime / DZ);
+    }
     C.lean = lerp(C.lean, -side / inputLength, 1 - Math.exp(-dt * 11));
     T.px = clamp(T.px + side / inputLength * pace.sideSpeed * dt / BWW, -route.reach, route.reach);
-    C.d = Math.min(route.finish, C.d + C.slideSpeed * dt / DZ);
   } else {
     const gate = volcanic ? null : [C.gate, C.secondGate].find(gate => gate.openedAt === null || T.t - gate.openedAt < RUNE_GATE.openTime);
     const reach = volcanic ? seaMovementReach(T) : route.reach;
@@ -11068,7 +11120,7 @@ function updateFortressCrossing(T, dt) {
   const movement = Math.hypot(WX(T.px - beforeX), (C.d - beforeDepth) * DZ);
   C.walkBlend = lerp(C.walkBlend, Math.min(1, movement / (route.walk * dt) * 1.6), Math.min(1, dt * 13));
   const strideLength = lerp(lerp(route.walkStride, route.runStride, C.runBlend), route.strafeStride, sideways);
-  C.stride += (forward < -0.1 && sideways < 0.3 ? -1 : 1) * movement / strideLength;
+  C.stride += (!riding && forward < -0.1 && sideways < 0.3 ? -1 : 1) * movement / strideLength;
   if (movement > 0.001) T.moved = true;
   T.camX = lerp(T.camX || 0, WX(T.px) * tune.camFollow, Math.min(1, dt * 7));
 
@@ -11300,7 +11352,7 @@ function launchSkyArrows(T, rain, foes, count) {
 }
 function advanceSkyArrows(T, dt) {
   const rain = T.skyRain;
-  if (T.end || T.forestBattle?.retryAt != null) { T.skyRain = null; return; }
+  if (T.end || T.retryAt !== null) { T.skyRain = null; return; }
   if (!rain.shots.length) {
     const foes = T.ents.filter(forestHordeTarget);
     const needed = SKY_ARROWS.minimum - rain.kills;
@@ -11671,16 +11723,19 @@ function fireBannerShot(T, shot, shooter, count) {
 }
 function updatePlay(dt) {
   const T = state;
-  if (T.forestBattle?.retryAt != null) {
+  if (T.retryAt !== null) {
     T.t += dt;
     updateFx(dt);
-    if (T.t >= T.forestBattle.retryAt) startForestArrival(T, T.forestBattle.lives);
+    if (T.t >= T.retryAt) {
+      if (T.forestBattle) startForestArrival(T);
+      else restartRun();
+    }
     return;
   }
   advanceHornDeparture(T, dt);
   if (T.stop > 0) { T.stop -= dt; return; }
   if (T.end) {
-    if (T.forestBattle) T.t += dt;
+    if (!T.end.win || T.forestBattle) T.t += dt;
     T.end.t -= dt; updateFx(dt); T.shown = T.archers;
     for (const ally of T.allies) if (ally.dive?.pass) advanceEaglePass(ally, dt);
     for (const e of T.ents) if (e.flash > 0) e.flash -= dt;
@@ -12447,13 +12502,14 @@ const crossingHeartHalves = [
   new Path2D('M -20 -18 H 2 L -3 -3 L 3 1 L -2 7 L 0 14 L 0 19 H -20 Z'),
   new Path2D('M 20 -18 H 2 L -3 -3 L 3 1 L -2 7 L 0 14 L 0 19 H 20 Z'),
 ];
-function drawCrossingHearts(T) {
-  const { lives, heartLostAt } = T.crossing ?? T.forestBattle;
+function drawHearts(T) {
+  const { lives, maxLives, heartLostAt } = T;
   const age = T.t - heartLostAt, scale = Math.max(0.88, iconButtonSize() / 58);
-  for (let i = 0; i < CROSSING_LIVES; i++) {
+  const left = T.level <= 2 ? CX - 18 * maxLives * scale : 14;
+  for (let i = 0; i < maxLives; i++) {
     const full = i < lives;
     ctx.save();
-    ctx.translate(14 + (15 + 36 * i) * scale, BTN.pause.y);
+    ctx.translate(left + (18 + 36 * i) * scale, BTN.pause.y);
     ctx.scale(scale, scale);
     ctx.lineWidth = 2.2;
     const ruby = ctx.createLinearGradient(0, -12, 0, 13);
@@ -12549,9 +12605,9 @@ function drawHud(t) {
   }
   if (!T.forestBattle) textO(score, 16, 24, 24 + 2.5 * gain, gain > 0.2 ? '#fff4cf' : '#ffe9b0', '#1a0f1e', 'left');
   ctx.restore();
+  drawHearts(T);
   if (T.forestBattle) {
-    drawCrossingHearts(T);
-    if (!T.end && T.forestBattle.retryAt === null) {
+    if (!T.end && T.retryAt === null) {
       if (!T.forestBattle.guardianReleased) {
         const left = Math.max(0, Math.ceil(PACK_BATTLE.holdTime - T.t));
         textO(`Resiste ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, CX, 45, 22, '#ffe3a0');
@@ -12725,8 +12781,13 @@ function returnToTitle() {
   document.getElementById('play-level-one').focus({ preventScroll: true });
   startMenuMusic();
 }
-function beginRun(level = 1, reward = null) {
+function beginRun(level = 1) {
   if (!canPlayLevel(level)) return;
+  const reward = level === 2 ? campaign.reward : null;
+  if (level === 2 && campaign.lives[2] === undefined) {
+    campaign.lives[2] = maxLevelLives(2, reward);
+    saveCampaign();
+  }
   if (scene === 'title') stopMenuMusic(true);
   stopStormAudio();
   stopVolcanicMusic();
@@ -12737,6 +12798,7 @@ function beginRun(level = 1, reward = null) {
   titleActions.hidden = true;
   runMenuButton.hidden = true;
   canvas.focus({ preventScroll: true });
+  down.clear(); hit.clear(); tap = null;
   reset(level, reward); sceneT = 0;
   const intro = state.hornDuration;
   scene = state.crossing ? 'crossing' : intro > 0 ? 'horn' : 'play';
@@ -12745,7 +12807,7 @@ function beginRun(level = 1, reward = null) {
   if (scene === 'horn') state.banner = { txt: 'THE WAR HORN SOUNDS', t: intro, col: '#ffb070' };
 }
 function restartRun() {
-  beginRun(state.level, state.levelReward);
+  beginRun(state.lives > 0 || (state.level === 4 && SEA_BOARD_PREVIEW) ? state.level : 1);
 }
 const scenes = {
   figures: {
@@ -12806,6 +12868,7 @@ const scenes = {
     },
     draw() {
       iconButton(BTN.mute.x, BTN.mute.y, 'mute');
+      drawHearts(state);
       ctx.save();
       ctx.globalAlpha = 1 - hornExitProgress(state);
       textO(TOUCH ? 'TAP TO SKIP' : 'TAP OR ENTER TO SKIP', CX, 897, 17, '#ffe9b0');
@@ -12823,11 +12886,11 @@ const scenes = {
       const C = state.crossing, { gate, secondGate, rescue } = FORTRESS_CROSSING;
       drawStormBolt();
       iconButton(BTN.pause.x, BTN.pause.y, 'pause'); iconButton(BTN.mute.x, BTN.mute.y, 'mute');
-      drawCrossingHearts(state);
+      drawHearts(state);
       if (state.volcanic) {
         drawVolcanicHUD(state);
       } else if (C.death || C.fall || C.shieldExit) {
-        if (C.death && C.lives > 0) {
+        if (C.death && state.lives > 0) {
           textO(C.slideAt !== null ? 'Volviendo al inicio de la bajada' : 'Volviendo al puente', CX, 113, 21, '#ffe3a0');
         }
       } else if (C.packYardAt !== null && !state.end) {
@@ -12879,13 +12942,15 @@ const scenes = {
     },
     draw() {
       drawOverlayPlay(state.t); drawHud(state.t);
-      if (state.forestBattle?.retryAt != null) textO('Volviendo a la batalla', CX, 132, 24, '#ffe4a6');
+      if (state.retryAt !== null) {
+        textO(state.forestBattle ? 'Volviendo a la batalla' : `Volviendo al nivel ${state.level}`, CX, 132, 24, '#ffe4a6');
+      }
     },
   },
   forestArrival: {
     update(dt) {
       if (pressed('KeyP') || pressed('Escape') || inBtn(tap, BTN.pause)) { pauseGame(); return; }
-      if (pressed('Enter') && state.forestBattle.canSkip) { finishForestArrival(state); return; }
+      if (pressed('Enter') && canSkipForestArrival()) { finishForestArrival(state); return; }
       updateForestArrival(state, dt);
     },
     draw() {
@@ -12947,7 +13012,9 @@ const scenes = {
           : state.t >= goal ? `Survived ${fmt(state.t)}` : `Reached ${fmt(state.t)} of ${fmt(goal)}`;
         text(reached, CX, 546, 15, '#e8cfa0', 'center', 'bold');
       }
-      ctx.globalAlpha = 0.65 + Math.sin(sceneT * 4) * 0.35; textO(TOUCH ? 'TAP TO TRY AGAIN' : 'TAP or R to try again', CX, 594, 22, '#ffffff'); ctx.globalAlpha = 1;
+      ctx.globalAlpha = 0.65 + Math.sin(sceneT * 4) * 0.35;
+      textO(TOUCH ? 'TOCA PARA VOLVER AL NIVEL 1' : 'TOCA O PULSA R PARA VOLVER AL NIVEL 1', CX, 594, 18, '#ffffff');
+      ctx.globalAlpha = 1;
     },
   },
   results: {
@@ -12975,7 +13042,7 @@ function drawFrame() {
   titleActions.hidden = scene !== 'title';
   runMenuButton.hidden = scene !== 'pause' && scene !== 'over';
   const forestIntro = scene === 'forestArrival', eruption = canSkipVolcanicEruption(), seaArrival = canSkipSeaArrival();
-  const canSkip = eruption || seaArrival || (forestIntro ? state.forestBattle.canSkip : scene === 'bridgeRaid' && state.bridgeRaid?.canSkip);
+  const canSkip = eruption || seaArrival || canSkipForestArrival() || (scene === 'bridgeRaid' && state.bridgeRaid?.canSkip);
   skipBridgeButton.hidden = graphicsLost || !canSkip;
   skipBridgeButton.toggleAttribute('data-eruption', eruption);
   const skipLabel = forestIntro || eruption || seaArrival ? 'Saltar escena ' : 'Skip ';
