@@ -84,15 +84,6 @@ function startVolcanicBridge(T) {
     nextGuardWave: Infinity, guardWave: 0, hazards: [], impacts: [],
   };
   initializeSeaFinale(T);
-  if (SEA_BOARD_PREVIEW) {
-    const V = T.volcanic;
-    V.eaglesSpawned = true; V.eaglesLeft = 0;
-    V.eruptedAt = -2;
-    for (const gate of V.gates) gate.openedAt = -2;
-    V.mage.hp = 0; V.mage.deadAt = -2;
-    T.crossing.d = FOREST_BRIDGE_END - 10;
-    volcanicCheckpoint(T, T.crossing.d);
-  }
 }
 function volcanicForwardLimit(T) {
   const V = T.volcanic;
@@ -236,7 +227,15 @@ function advanceVolcanicMeteors(T, dt) {
   let impactSound = false;
   T.meteors = T.meteors.filter(shot => {
     shot.age += dt;
-    if (shot.age < shot.flight) return true;
+    if (shot.age < shot.flight) {
+      if (levelFourVolcanicArt && !shot.warned && !shot.scenic && shot.age >= shot.flight * 0.41) {
+        shot.warned = true;
+        if (volcanicNearPlayer(T, shot.lx, shot.d, 11) && soundAllowed('volcanicMeteorWarning', 0.37)) {
+          playCombat('wing', 0.37, 0, 'wing', 0.82);
+        }
+      }
+      return true;
+    }
     addVolcanicFissure(T, shot);
     V.impacts.push({ kind: 'fire', lx: shot.lx, d: shot.d, h: shot.scenic ? 0.6 : 0.38, at: T.t,
       size: shot.scenic ? 2.7 : 1.55 });
@@ -692,6 +691,16 @@ function traceVolcanicShot(T, ray, range, aiming = false) {
 function volcanicAimPoint(T, ray) {
   return traceVolcanicShot(T, ray, 58, true);
 }
+function volcanicAimCue(T, hit) {
+  const M = T.volcanic.mage;
+  if (hit.surface === 'mageCrystal' || hit.surface === 'mage') {
+    const ready = hit.surface === 'mageCrystal' ? volcanicCrystalLit(hit.target, T.t)
+      : M.binding !== null && T.t < M.binding.until;
+    return { color: ready ? '#9df0ff' : '#ded3c7', blocked: !ready };
+  }
+  if (['eagle', 'diamond', 'orc'].includes(hit.surface)) return { color: '#aaf4dd', blocked: false };
+  return null;
+}
 function damageVolcanicTarget(T, hit, arrow) {
   const V = T.volcanic;
   const [x, y] = sp(hit.lx, hit.d, hit.h);
@@ -839,7 +848,7 @@ function drawVolcanicHUD(T) {
     if (T.t - V.cinematicAt > 0.85) label = 'ERUPCIÓN';
   } else if (V.eaglesSpawned && V.eaglesLeft) {
     label = `Águilas negras · ${V.eaglesLeft} de 4`;
-    if (T.t < T.ents[0].born + 4) detail = 'Derríbalas para seguir';
+    detail = T.t < T.ents[0].born + 4 ? 'Derríbalas para seguir' : 'Sal de la marca cuando se lancen';
   } else if (M.startedAt !== null) {
     label = 'MAGO DE LA TORMENTA';
     const width = 156;
@@ -864,6 +873,7 @@ function drawVolcanicHUD(T) {
       if (T.t - V.eruptedAt < 11.5) detail = 'Salta sobre las grietas ardientes';
     } else if (T.t < 4 && !V.eaglesSpawned) {
       label = 'EL PUENTE DEL BOSQUE';
+    if (levelFourVolcanicArt && T.t > 0.32) detail = 'Avanza · Mantén Disparar para apuntar';
     }
   }
   if (label) textO(label, CX, 101, 22, '#ffe3a0');
@@ -960,7 +970,13 @@ function makeVolcanicPeak(parent, peak) {
   mesh.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   mesh.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   mesh.setIndex(indices);
-  volcanicMesh(group, mesh, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }), 0, 0, 0);
+  if (levelFourVolcanicArt) {
+    const craterRock = volcanicOrnament((MOBILE ? 'volcanoMobile' : 'volcano') + VOLCANIC_BRIDGE.peaks.indexOf(peak), [
+      new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide, color: 0xe9c4b9 }),
+      new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide, color: 0xffa371 }),
+    ]);
+    group.add(craterRock);
+  } else volcanicMesh(group, mesh, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }), 0, 0, 0);
 
   const lava = new THREE.BufferGeometry(), strands = [], uv = [], faces = [];
   for (let tributary = 0; tributary < 5; tributary++) {
@@ -1013,7 +1029,8 @@ function makeVolcanicPeak(parent, peak) {
       paint.fillStyle = puff; paint.fillRect(0, 0, 64, 64);
     }
   });
-  const smoke = Array.from({ length: 8 }, (_, i) => volcanicSprite(group, ashTexture, i < 2 ? 0x613c43 : 0x292738, 0.6, false));
+  const smoke = Array.from({ length: 8 }, (_, i) => volcanicSprite(group, ashTexture,
+    i < 2 ? 0x72483a : 0x363844, 0.6, false));
   const lavaBits = volcanicInstances(group, new THREE.IcosahedronGeometry(1, 0), 24, true);
   return { peak, group, lavaMaterial, crater, core, smoke, lavaBits };
 }
@@ -1039,15 +1056,41 @@ function makeVolcanicGate(parent, depth, bombGate) {
     add(rubble, G.box, basalt, 0, 0, h, 0.01, width - 1.02, band, 0.62);
     add(rubble, G.box, trim, 0, 0, h + band * 0.45, 0.34, width - 1.10, 0.062, 0.05);
   }
-  const frame = volcanicMesh(root, build(parts), MAT, 0, 0, 0);
-  const gateMaterial = MAT.map(material => material.clone());
+  const rebuilt = Boolean(levelFourVolcanicArt);
+  const gateMaterial = (rebuilt ? volcanicSurface : MAT).map(material => material.clone());
   for (const material of gateMaterial) material.transparent = true;
-  const ironwork = volcanicMesh(root, build(rubble), gateMaterial, 0, 0, 0);
+  const frame = rebuilt ? new THREE.Group() : volcanicMesh(root, build(parts), MAT, 0, 0, 0);
+  const ironwork = rebuilt ? new THREE.Group() : volcanicMesh(root, build(rubble), gateMaterial, 0, 0, 0);
+  if (rebuilt) {
+    root.add(frame, ironwork);
+    for (const side of [-1, 1]) {
+      const pillar = volcanicOrnament('tower');
+      pillar.position.x = side * (width / 2 - 0.55);
+      pillar.receiveShadow = true;
+      frame.add(pillar);
+    }
+    const matrix = new THREE.Matrix4();
+    const span = width - 1.4;
+    const bars = new THREE.InstancedMesh(volcanicPropGeometry('bar'), gateMaterial, 23);
+    for (let i = 0; i < bars.count; i++) {
+      matrix.makeTranslation((i / (bars.count - 1) - 0.5) * span, 0, 0);
+      bars.setMatrixAt(i, matrix);
+    }
+    const rails = new THREE.InstancedMesh(volcanicPropGeometry('rail'), gateMaterial, 4);
+    for (const [i, y] of [0.73, 2.21, 3.58, 4.93].entries()) {
+      matrix.makeScale(span / 2, 1, 1).setPosition(0, y, 0);
+      rails.setMatrixAt(i, matrix);
+    }
+    bars.receiveShadow = rails.receiveShadow = true;
+    ironwork.add(bars, rails);
+  }
   frame.receiveShadow = ironwork.receiveShadow = true;
   const jewelMaterial = fortressRubies.material.clone();
   jewelMaterial.color.copy(fortressRubyRed);
+  if (rebuilt) jewelMaterial.color.setHex(bombGate ? 0xffcd6b : 0xff5973);
   const jewelRim = fortressRubyRims.material.clone();
   jewelRim.color.copy(fortressRubyTrim);
+  if (rebuilt) jewelRim.color.setHex(bombGate ? 0x9e6849 : 0xac746d);
   const trimMaterial = new THREE.MeshStandardMaterial({ color: 0x865b50, metalness: 0.44, roughness: 0.54 });
   const gems = Array.from({ length: bombGate ? 1 : 4 }, () => {
     const mount = new THREE.Group();
@@ -1059,7 +1102,30 @@ function makeVolcanicGate(parent, depth, bombGate) {
   const fragments = volcanicInstances(root, new THREE.DodecahedronGeometry(1, 0), 44);
   const sparks = volcanicInstances(root, new THREE.IcosahedronGeometry(1, 0), 25, true);
   let bomb = null, chains = null;
-  if (bombGate) {
+  if (bombGate && rebuilt) {
+    bomb = new THREE.Group();
+    root.add(bomb);
+    bomb.add(volcanicOrnament('bomb'));
+    const indicators = [];
+    for (let i = 0; i < 5; i++) {
+      const marker = volcanicMesh(bomb, new THREE.SphereGeometry(0.031, 8, 5),
+        new THREE.MeshBasicMaterial({ color: 0x694034, toneMapped: false }),
+        (i - 2) * 0.13, 0.339 + 0.041 * (2 - Math.abs(i - 2)), 0.501);
+      indicators.push(marker);
+    }
+    bomb.userData.indicators = indicators;
+    const fuse = volcanicSprite(bomb, glowTex, 0xff942c, 0.87);
+    fuse.position.set(0.38, 0.775, 0.176);
+    bomb.userData.fuse = fuse;
+    chains = new THREE.Group();
+    root.add(chains);
+    for (const side of [-1, 1]) {
+      const chain = volcanicOrnament('chain');
+      chain.position.set(side * 0.70, 2.20, 0.41);
+      chain.scale.x = side;
+      chains.add(chain);
+    }
+  } else if (bombGate) {
     bomb = new THREE.Group();
     root.add(bomb);
     const steel = new THREE.MeshStandardMaterial({ color: 0x342934, roughness: 0.55, metalness: 0.70 });
@@ -1127,9 +1193,17 @@ function makeVolcanicMage(parent) {
   });
   const staff = new THREE.Group();
   arms[1].add(staff); staff.position.set(0.05, -0.83, 0.15);
-  volcanicMesh(staff, new THREE.CylinderGeometry(0.057, 0.081, 2.67, 8), stone, 0, 0.25, 0);
-  volcanicMesh(staff, new THREE.TorusGeometry(0.19, 0.052, 7, 16), rim, 0, 1.67, 0);
-  volcanicMesh(staff, new THREE.OctahedronGeometry(1, 0), crystal, 0, 1.73, 0, 0.13, 0.27, 0.13);
+  if (levelFourVolcanicArt) {
+    staff.add(volcanicOrnament('staff'));
+    const prism = volcanicOrnament('crystal', new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.26,
+      metalness: 0.16, emissive: 0x37a8c8, emissiveIntensity: 0.55 }));
+    prism.position.y = 1.716;
+    staff.add(prism);
+  } else {
+    volcanicMesh(staff, new THREE.CylinderGeometry(0.057, 0.081, 2.67, 8), stone, 0, 0.25, 0);
+    volcanicMesh(staff, new THREE.TorusGeometry(0.19, 0.052, 7, 16), rim, 0, 1.67, 0);
+    volcanicMesh(staff, new THREE.OctahedronGeometry(1, 0), crystal, 0, 1.73, 0, 0.13, 0.27, 0.13);
+  }
   const aura = volcanicSprite(root, glowTex, 0x368bff, 0.44);
   const mage = { root, body, arms, staff, aura, cloth, rig: null };
   loadVolcanicMageRig(mage).catch(error => console.warn('model magician did not load', error));
@@ -1176,7 +1250,8 @@ async function loadVolcanicMageRig(art) {
   model.traverse(object => {
     if (object.isSkinnedMesh) mesh = object;
     if (object.isBone) {
-      for (const name of ['RightHand', 'RightHandIndex1', 'LeftHand', 'LeftHandIndex1', 'Spine1', 'Spine2', 'Neck']) {
+      for (const name of ['RightHand', 'RightHandIndex1', 'LeftHand', 'LeftHandIndex1', 'Spine1', 'Spine2', 'Neck',
+        'Head', 'LeftArm', 'RightArm', 'RightForeArm']) {
         if (object.name.endsWith(name)) joints[name] = object;
       }
     }
@@ -1189,6 +1264,11 @@ async function loadVolcanicMageRig(art) {
     throw new Error('Missing Storm Mage rig or animation');
   }
   mesh.frustumCulled = false;
+  if (levelFourVolcanicArt) {
+    mesh.material.map = volcanicTexture('magician');
+    mesh.material.roughness = 0.87;
+    mesh.material.color.setHex(0xe7edff);
+  }
   mesh.material.emissiveMap = mesh.material.map;
   const frame = new THREE.Group();
   frame.add(model);
@@ -1233,7 +1313,9 @@ async function loadVolcanicMageRig(art) {
   const shockJoints = [joints.Spine1, joints.Spine2, joints.Neck].filter(joint => joint && ['idle', 'hit'].every(
     name => actions[name].getClip().tracks.some(track => track.name === `${joint.name}.quaternion`)))
     .map(joint => ({ joint, sampled: new THREE.Quaternion() }));
-  art.rig = { model, mesh, frame, baseY, soles, groundOffset: 0, mixer, actions, legMotion, shockJoints,
+  const windupBones = ['Spine2', 'Head', 'LeftArm', 'RightArm', 'RightForeArm'].flatMap(name =>
+    joints[name] ? [{ name, joint: joints[name], rest: new THREE.Quaternion(), posed: false }] : []);
+  art.rig = { model, mesh, frame, baseY, soles, groundOffset: 0, mixer, actions, legMotion, shockJoints, windupBones,
     castHand, castIndex, staffHand, staffIndex, gripRest, orbRelease };
   events.push({ model: 'magician', clips: Object.keys(actions) });
 }
@@ -1280,7 +1362,8 @@ function renderVolcanicGate(T, gate, art) {
   const bomb = gate.need === 5;
   const age = gate.openedAt === null ? 0 : T.t - gate.openedAt;
   const fading = gate.openedAt !== null, pulse = Math.max(0, 1 - (T.t - gate.hitAt) * 3.6);
-  art.ironwork.visible = !fading || age < 0.63;
+  art.ironwork.visible = !fading || age < 0.64;
+  if (levelFourVolcanicArt && !bomb) art.ironwork.position.y = 5.15 * THREE.MathUtils.smoothstep(age, 0, 0.62);
   for (const mat of art.gateMaterial) {
     mat.opacity = fading ? Math.max(0, 1 - age * 1.62) ** 1.65 : 1;
     mat.depthWrite = !fading;
@@ -1295,8 +1378,17 @@ function renderVolcanicGate(T, gate, art) {
   if (art.bomb) {
     art.bomb.visible = art.chains.visible = !fading;
     art.bomb.scale.setScalar(0.91 + gate.hits * 0.145 + pulse * 0.10);
-    art.bomb.position.set(0, 2.30, WZ(gate.diamonds[0].d - gate.d) - 0.55);
-    art.bomb.userData.fuse.scale.setScalar(0.39 + 0.18 * pulse + gate.hits * 0.05 + 0.09 * Math.sin(T.t * 15));
+    const target = gate.diamonds[0];
+    const z = WZ(target.d - gate.d);
+    if (levelFourVolcanicArt) {
+      // Keep the entire front of the shell behind the ray-test plane even at maximum charge.
+      art.bomb.position.set(0, target.h, z - art.bomb.scale.x * 0.65);
+      art.chains.position.z = art.bomb.position.z - 0.13;
+      for (const [index, marker] of art.bomb.userData.indicators.entries()) {
+        marker.material.color.setHex(index < gate.hits ? 0xffab48 : 0x694034);
+      }
+    } else art.bomb.position.set(0, 2.30, z - 0.55);
+    art.bomb.userData.fuse.scale.setScalar(0.36 + 0.13 * pulse + gate.hits * 0.046 + 0.08 * Math.sin(T.t * 15));
   }
   const rubbleCount = fading && age < 1.17 ? Math.floor(art.fragments.instanceMatrix.count * (1 - age / 1.19)) : 0;
   for (let i = 0; i < rubbleCount; i++) {
@@ -1323,6 +1415,29 @@ function renderVolcanicGate(T, gate, art) {
 
 const volcanicMageGrip = new THREE.Quaternion(), volcanicMageRootRotation = new THREE.Quaternion();
 const volcanicMageLegPose = new THREE.Quaternion();
+const mageWindupBasis = new THREE.Quaternion(), mageWindupDelta = new THREE.Quaternion(), mageWindupEuler = new THREE.Euler();
+const mageIdleAngles = [0, 0, 0];
+function poseMageWindup(art, kind, phase) {
+  const frames = levelFourVolcanicArt?.motion[kind];
+  if (!frames || phase <= 0 || phase >= 1) return;
+  const next = frames.findIndex(([at]) => at >= phase);
+  const [start, first] = frames[next - 1], [end, last] = frames[next];
+  const weight = THREE.MathUtils.smoothstep(phase, start, end);
+  const rad = Math.PI / 180;
+  for (const bone of art.rig.windupBones) {
+    const a = first[bone.name] ?? mageIdleAngles, b = last[bone.name] ?? mageIdleAngles;
+    const x = (a[0] + (b[0] - a[0]) * weight) * rad;
+    const y = (a[1] + (b[1] - a[1]) * weight) * rad;
+    const z = (a[2] + (b[2] - a[2]) * weight) * rad;
+    if (!x && !y && !z) continue;
+    bone.rest.copy(bone.joint.quaternion);
+    bone.posed = true;
+    bone.joint.getWorldQuaternion(mageWindupBasis);
+    mageWindupBasis.premultiply(volcanicMageRootRotation).normalize();
+    mageWindupDelta.setFromEuler(mageWindupEuler.set(x, y, z, 'YXZ')).multiply(mageWindupBasis);
+    bone.joint.quaternion.multiply(mageWindupBasis.invert().multiply(mageWindupDelta)).normalize();
+  }
+}
 function renderVolcanicMageRig(T, art) {
   const M = T.volcanic.mage, rig = art.rig;
   const elapsed = T.t - Math.max(M.flashAt, M.binding?.at ?? -Infinity);
@@ -1336,6 +1451,10 @@ function renderVolcanicMageRig(T, art) {
     : M.gait ? M.stride % 1 : T.t % rig.actions.idle.getClip().duration / rig.actions.idle.getClip().duration;
   if (rig.shockApplied) {
     for (const { joint, sampled } of rig.shockJoints) joint.quaternion.copy(sampled);
+  }
+  for (const bone of rig.windupBones) if (bone.posed) {
+    bone.joint.quaternion.copy(bone.rest);
+    bone.posed = false;
   }
   sampleBlendedActor(rig, M, clip, phase, T.t);
   rig.shockApplied = shock > 0;
@@ -1356,6 +1475,10 @@ function renderVolcanicMageRig(T, art) {
   art.root.position.set(WX(M.lx), 0, WZ(M.d));
   const recoil = M.cast && elapsed < 0.21 ? 0.055 * Math.sin(Math.PI * elapsed / 0.21) : 0;
   art.root.rotation.set(-recoil, M.yaw, 0);
+  if (timing && !dead && !rig.shockApplied) {
+    art.root.getWorldQuaternion(volcanicMageRootRotation).invert();
+    poseMageWindup(art, M.cast.kind, phase);
+  }
   if (!dead) {
     // The lowest sole supports the pose while the other foot can still lift.
     rig.frame.position.y = rig.baseY;
@@ -1366,7 +1489,7 @@ function renderVolcanicMageRig(T, art) {
   const support = dead ? 1 - THREE.MathUtils.smoothstep(T.t - M.deadAt, 0, 0.26) : 1;
   rig.frame.position.y = rig.baseY + rig.groundOffset * support;
   rig.mesh.material.emissive.setHex(shock > 0 ? 0xb6e8ff : elapsed < 0.16 ? 0x54bfff : 0xbbccf1);
-  rig.mesh.material.emissiveIntensity = Math.max(elapsed < 0.16 ? 0.50 : 0.17, shock * 0.87);
+  rig.mesh.material.emissiveIntensity = Math.max(elapsed < 0.16 ? 0.47 : 0.25, shock * 0.74);
 
   volcanicMagePalm(rig.staffHand, rig.staffIndex, volcanicArtPoint);
   art.staff.position.copy(art.root.worldToLocal(volcanicArtPoint));
@@ -1382,8 +1505,8 @@ function renderVolcanicMageRig(T, art) {
   const age = T.t - M.cast.at;
   const flare = Math.max(...timing.releases.map(release => Math.max(0, 1 - Math.abs(age - release) / 0.22)));
   const windup = THREE.MathUtils.smoothstep(age, 0.05, 0.39) * (1 - THREE.MathUtils.smoothstep(phase, 0.75, 1));
-  art.aura.scale.setScalar(0.45 + 0.82 * windup + 0.84 * flare);
-  art.aura.material.opacity = 0.20 + 0.42 * windup + 0.32 * flare;
+  art.aura.scale.setScalar(0.37 + 0.53 * windup + 0.55 * flare);
+  art.aura.material.opacity = 0.16 + 0.29 * windup + 0.30 * flare;
 }
 
 function renderVolcanicMage(T, art) {
@@ -1670,12 +1793,72 @@ function buildVolcanicArt() {
     return bolt;
   });
   const warnings = makeVolcanicWarnings(root);
-  // Keep spell and impact light on effect meshes to avoid a second lighting pass over the forest.
-  const meteorGlow = new THREE.PlaneGeometry(2.8, 2.8).rotateX(-Math.PI / 2);
-  const meteorShadows = meteorBodies.map(() => volcanicMesh(root, meteorGlow,
-    new THREE.MeshBasicMaterial({ color: 0xff9045, map: glowTex, transparent: true, depthWrite: false,
-      blending: THREE.AdditiveBlending }), 0, 0, 0));
-  return { root, peaks, gates, mage, shield, spellBodies, spellTails, wavePieces, spellOrbs, impactLights, impactRings, bolts, warnings, meteorShadows };
+  const warningPlane = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+  const meteorShadows = makeVolcanicFootprints(root, warningPlane, meteorBodies.length, 0xffa33e);
+  const eagleWarnings = makeVolcanicFootprints(root, warningPlane, VOLCANIC_BRIDGE.eagleCount, 0xffd279);
+  const fissureWarnings = makeVolcanicFootprints(root, warningPlane, 5, 0xff641f);
+  const floorWarnings = [...meteorShadows, ...eagleWarnings, ...fissureWarnings];
+  return { root, peaks, gates, mage, shield, spellBodies, spellTails, wavePieces, spellOrbs, impactLights,
+    impactRings, bolts, warnings, meteorShadows, eagleWarnings, fissureWarnings, floorWarnings };
+}
+function makeVolcanicFootprints(root, geometry, count, color) {
+  return Array.from({ length: count }, () => volcanicMesh(root, geometry, new THREE.ShaderMaterial({
+    uniforms: { progress: { value: 0 }, opacity: { value: 0 }, warningColor: { value: new THREE.Color(color) } },
+    transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1,
+    vertexShader: `
+      varying vec2 warningUV;
+      void main() {
+        warningUV = uv * 2.0 - 1.0;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      varying vec2 warningUV;
+      uniform float progress, opacity;
+      uniform vec3 warningColor;
+      void main() {
+        float r = length(warningUV);
+        float outline = smoothstep(0.88, 0.92, r) * (1.0 - smoothstep(0.96, 1.0, r));
+        float remaining = 0.88 - 0.66 * progress;
+        float moving = 1.0 - smoothstep(0.019, 0.046, abs(r - remaining));
+        float fill = (1.0 - smoothstep(0.95, 0.99, r)) * (0.12 + 0.12 * progress);
+        gl_FragColor = vec4(warningColor, opacity * (fill + outline * 0.81 + moving * 0.65));
+        #include <colorspace_fragment>
+      }`,
+  }), 0, 0, 0));
+}
+function setVolcanicFootprint(mesh, lx, d, radius, progress, opacity) {
+  mesh.visible = true;
+  mesh.position.set(WX(lx), 0.049, WZ(d));
+  mesh.scale.set(radius, 1, radius);
+  mesh.material.uniforms.progress.value = progress;
+  mesh.material.uniforms.opacity.value = opacity;
+}
+function renderVolcanicDanger(T, art) {
+  const V = T.volcanic, C = T.crossing;
+  for (const mesh of art.floorWarnings) mesh.visible = false;
+  if (T.end || C.death || V.cinematicAt !== null || V.mage.deadAt !== null) return;
+  for (const [i, meteor] of T.meteors.entries()) {
+    const marker = art.meteorShadows[i];
+    const progress = meteor.age / meteor.flight;
+    if (!marker || meteor.scenic || progress < 0.24 || progress >= 1) continue;
+    const warning = THREE.MathUtils.smoothstep(progress, 0.24, 0.92);
+    setVolcanicFootprint(marker, meteor.lx, meteor.d, VOLCANIC_METEORS.impactRadius, warning, 0.37 + 0.56 * warning);
+  }
+  for (const eagle of T.ents) {
+    if (!eagle.dive || eagle.dead || eagle.kind !== 'forestEagle') continue;
+    const age = T.t - eagle.dive.at, marker = art.eagleWarnings[eagle.index];
+    if (!marker || age < 0.06 || age >= VOLCANIC_EAGLE_DIVE.strikeAt) continue;
+    const p = THREE.MathUtils.clamp(age / VOLCANIC_EAGLE_DIVE.strikeAt, 0, 1);
+    setVolcanicFootprint(marker, eagle.dive.targetLx, eagle.dive.targetD, 1.27, p, 0.40 + 0.44 * p);
+  }
+  let used = 0;
+  for (const crack of V.fissures) {
+    if (used >= art.fissureWarnings.length) break;
+    const age = T.t - crack.at;
+    if (age < VOLCANIC_METEORS.heatDelay || age >= VOLCANIC_METEORS.heatTime || Math.abs(crack.d - C.d) > 52) continue;
+    const energy = 1 - THREE.MathUtils.smoothstep(age, VOLCANIC_METEORS.heatTime - 0.48, VOLCANIC_METEORS.heatTime);
+    setVolcanicFootprint(art.fissureWarnings[used++], crack.lx, crack.d, VOLCANIC_METEORS.fissureRadius, 1, energy * 0.46);
+  }
 }
 const volcanicSpellSide = new THREE.Vector3(), volcanicSpellNormal = new THREE.Vector3();
 function renderVolcanicSpells(T, art) {
@@ -1702,19 +1885,21 @@ function renderVolcanicSpells(T, art) {
     }
     if (bodies >= art.spellBodies.instanceMatrix.count) continue;
     const orb = item.kind === 'orb', blade = item.kind === 'blade';
-    const radius = orb ? 0.32 : blade ? 0.20 : 0.084;
+    const radius = orb ? 0.24 : blade ? 0.20 : 0.084;
     const q = volcanicSpellPoint(item, p, volcanicArtPoint);
     volcanicSpellPoint(item, p - 0.02, volcanicArtTail);
     volcanicArtDir.subVectors(q, volcanicArtTail).normalize();
     volcanicInstanceAt(art.spellBodies, bodies++, q, radius, orb ? radius * 1.20 : blade ? 1.10 : 0.57,
-      blade ? 0.44 : radius, orb ? 0xe1faff : blade ? 0x826cff : 0xc7f5ff, volcanicArtDir);
+      blade ? 0.44 : radius, orb ? 0x65b9f1 : blade ? 0x826cff : 0xc7f5ff, volcanicArtDir);
     if (orb && orbs < art.spellOrbs.length) {
       const visual = art.spellOrbs[orbs++], spin = age * 11;
       visual.group.visible = true;
       visual.group.position.copy(q);
-      visual.group.scale.setScalar(0.85 + 0.19 * Math.sin(age * 25) + p * 0.24);
+      visual.group.scale.setScalar(0.75 + 0.13 * Math.sin(age * 25) + p * 0.23);
       visual.halo.material.rotation = spin * 0.35;
-      visual.core.material.opacity = 0.84 + 0.13 * Math.sin(age * 31);
+      visual.halo.material.opacity = 0.44;
+      visual.core.material.color.setHex(0x7bd1fc);
+      visual.core.material.opacity = 0.63 + 0.10 * Math.sin(age * 31);
       visual.rings[0].rotation.set(spin * 1.06, spin * 0.63, 0);
       visual.rings[1].rotation.set(1.18 + spin * 0.61, -spin, spin * 0.42);
       visual.rings[0].scale.setScalar(0.57);
@@ -1722,7 +1907,7 @@ function renderVolcanicSpells(T, art) {
     }
     volcanicSpellSide.crossVectors(volcanicArtDir, volcanicUp).normalize();
     volcanicSpellNormal.crossVectors(volcanicSpellSide, volcanicArtDir).normalize();
-    const steps = orb ? 18 : blade ? 12 : 8;
+    const steps = orb ? (MOBILE ? 12 : 16) : blade ? 12 : 8;
     for (let i = 0; i < steps && tails < art.spellTails.instanceMatrix.count; i++) {
       const phase = i / steps, behind = p - phase * (orb ? 0.56 : 0.26);
       if (behind < 0) continue;
@@ -1739,15 +1924,7 @@ function renderVolcanicSpells(T, art) {
   finishVolcanicInstances(art.spellBodies, bodies);
   finishVolcanicInstances(art.spellTails, tails);
   finishVolcanicInstances(art.wavePieces, waves);
-  for (const [i, shadow] of art.meteorShadows.entries()) {
-    const meteor = T.meteors[i];
-    const age = meteor ? meteor.age / meteor.flight : 0;
-    shadow.visible = Boolean(!T.end && meteor && !meteor.scenic && age > 0.45);
-    if (!shadow.visible) continue;
-    shadow.position.set(WX(meteor.lx), 0.031, WZ(meteor.d));
-    shadow.material.opacity = 0.08 + (age - 0.45) * 0.85;
-    shadow.scale.setScalar(1.1 + age * 0.49);
-  }
+  renderVolcanicDanger(T, art);
 
   let boltCount = 0;
   for (const bolt of art.bolts) bolt.visible = false;
