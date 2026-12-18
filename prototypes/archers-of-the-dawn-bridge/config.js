@@ -22,8 +22,8 @@ window.CONFIG = {
   orcGlow: { value: 0.2, min: 0, max: 1, step: 0.05 },             // the orc texture again as self-light
   hyenaBrightness: { value: 1.35, min: 0.5, max: 3, step: 0.05 },   // keep the mount readable against its rider
   hyenaGlow: { value: 0.15, min: 0, max: 1, step: 0.05 },
-  elephantBrightness: { value: 1.45, min: 0.5, max: 3, step: 0.05 },
-  elephantGlow: { value: 0.18, min: 0, max: 1, step: 0.05 },
+  elephantBrightness: { value: 0.9, min: 0.5, max: 3, step: 0.05 },
+  elephantGlow: { value: 0.05, min: 0, max: 1, step: 0.05 },
   eagleBrightness: { value: 1.45, min: 0.5, max: 3, step: 0.05 },
   eagleGlow: { value: 0.18, min: 0, max: 1, step: 0.05 },
   trollBrightness: { value: 1.4, min: 0.5, max: 3, step: 0.05 },  // multiplies the troll's texture colour

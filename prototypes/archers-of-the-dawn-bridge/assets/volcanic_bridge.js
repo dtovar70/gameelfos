@@ -10,14 +10,26 @@ const VOLCANIC_METEORS = {
 const VOLCANIC_EAGLE_DIVE = {
   firstAt: 2.35, stagger: 1.05, lockAt: 0.42, strikeAt: 1.22, finishAt: 2.16, rest: 2.40, restStep: 0.30,
 };
+const VOLCANIC_RIDERS = {
+  lanes: [-3.32, 0, 3.32], ranks: [[0, 1, 2], [2, 1, 0], [1, 0, 2]],
+  pause: 1.78, draw: 0.59, stagger: 0.095, recovery: 0.31, arrowSpeed: 20.5, impactRadius: 0.88,
+  targetSpacing: 1.40, mountYaw: [0.14, -0.09, -0.14],
+  pace: 3.7, firstDistance: 6.6, rankSpacing: 2.65, mountScale: 0.86, seatHeight: 3.62, seatZ: -0.57,
+};
+const VOLCANIC_RIDER_FALL = { offSaddle: 0.82, hold: 0.20, sink: 0.48 };
+function volcanicRiderFallEnd() {
+  return VOLCANIC_RIDER_FALL.offSaddle + window.HORSE_GUARD_ANIMATIONS.death.duration +
+    VOLCANIC_RIDER_FALL.hold + VOLCANIC_RIDER_FALL.sink;
+}
 const VOLCANIC_MAGE = {
   entry: 300, stand: 275, height: 3.06, maxLife: 12,
-  deathTime: 1.78, hitTime: 0.34, bindingTime: 5, bindingHits: 4, crystalRadius: 0.61,
+  deathTime: 1.78, hitTime: 0.34, bindingTime: 3, crystalRadius: 0.61,
   crystalCycle: 3.25, crystalLitTime: 2.12, shockInterval: 0.76,
+  shieldCycle: ['fixed', 'moving', 'blink'],
   crystalLayouts: [
     [[-4.15, 1.63, -1.35], [4.10, 2.22, -0.85], [0.10, 4.37, -1.6]],
-    [[-3.94, 2.54, -0.85], [4.38, 1.55, -1.75], [0.72, 4.46, -0.8]],
-    [[-4.48, 1.88, -1.70], [4.25, 2.43, -0.85], [-0.65, 4.22, -1.4]],
+    [[-3.62, 2.95, -1.85], [2.80, 1.41, -0.78], [1.30, 4.65, -1.57]],
+    [[-2.48, 1.38, -0.72], [3.63, 2.80, -1.92], [-1.20, 3.98, -0.65]],
   ],
   order: ['orb', 'lightning', 'sky', 'wave', 'lightning', 'blades'],
   spells: {
@@ -69,6 +81,7 @@ function startVolcanicBridge(T) {
   T.crossing.crossed = true;
   T.volcanic = {
     walked: 0, eaglesSpawned: false, eaglesLeft: VOLCANIC_BRIDGE.eagleCount, fallenEagles: [],
+    riders: { wave: 0, defeated: 0, pairs: [], fallen: [], shots: [], at: Infinity, limit: null, startedAt: null, clearedAt: null },
     cinematicAt: null, eruptedAt: null, nextMeteor: Infinity, meteorCount: 0,
     fissures: [], graceUntil: 0,
     gates: VOLCANIC_BRIDGE.gates.map((d, i) => ({
@@ -79,7 +92,7 @@ function startVolcanicBridge(T) {
     })),
     mage: { kind: 'volcanicMage', d: VOLCANIC_MAGE.entry, lx: 0, hw: 0.108, dep: 2.2, hp: VOLCANIC_MAGE.maxLife, max: VOLCANIC_MAGE.maxLife,
       startedAt: null, deadAt: null, nextCast: Infinity, flashAt: -Infinity, spell: 0, cast: null,
-      yaw: 0, gait: null, stride: 0, crystals: [], crystalRound: 0, binding: null, shieldHitAt: -Infinity },
+      yaw: 0, gait: null, stride: 0, crystals: [], crystalRound: 0, shieldStep: 0, binding: null, shieldHitAt: -Infinity },
     duel: { health: VOLCANIC_DUEL.maxHealth, beforeHit: VOLCANIC_DUEL.maxHealth, hitAt: -Infinity },
     nextGuardWave: Infinity, guardWave: 0, hazards: [], impacts: [],
   };
@@ -88,6 +101,9 @@ function startVolcanicBridge(T) {
 function volcanicForwardLimit(T) {
   const V = T.volcanic;
   if (V.eaglesLeft) return VOLCANIC_BRIDGE.eagleGate;
+  if (V.riders.defeated < VOLCANIC_RIDERS.ranks.length * VOLCANIC_RIDERS.lanes.length) {
+    return V.riders.limit ?? VOLCANIC_BRIDGE.eagleGate;
+  }
   const gate = V.gates.find(gate => gate.openedAt === null || T.t - gate.openedAt < 0.80);
   if (gate) return gate.d - 7;
   return V.mage.deadAt === null ? VOLCANIC_BRIDGE.finish - 14 : seaForwardLimit(T);
@@ -101,6 +117,8 @@ function resetVolcanicThreats(T) {
   V.graceUntil = T.t + 1.25;
   V.hazards.length = 0;
   V.impacts.length = 0;
+  V.riders.shots.length = 0;
+  if (V.riders.limit !== null && V.riders.pairs.some(pair => pair.deadAt === null)) V.riders.at = T.t + 1.9;
   V.mage.cast = null;
   if (V.mage.binding) raiseVolcanicShield(T);
   V.mage.nextCast = T.t + 1.4;
@@ -128,6 +146,7 @@ function updateVolcanicDiamonds(T) {
   const bomb = bombGate.diamonds[0];
   bomb.d = bombGate.d - (2.7 + bombGate.hits * 0.32);
   bomb.size = 0.30 + bombGate.hits * 0.035;
+  updateVolcanicCrystals(T);
 }
 function awakenVolcanicEagles(T) {
   const V = T.volcanic, C = T.crossing;
@@ -194,6 +213,119 @@ function advanceVolcanicEagles(T, dt) {
 }
 function volcanicNearPlayer(T, lx, d, radius) {
   return Math.hypot(WX(T.px - lx), (T.crossing.d - d) * DZ) < radius;
+}
+
+function spawnVolcanicRiders(T) {
+  const raid = T.volcanic.riders, { ranks, lanes } = VOLCANIC_RIDERS;
+  const formation = ranks[raid.wave++];
+  raid.startedAt ??= T.t;
+  raid.pairs = lanes.map((x, slot) => {
+    const rank = formation.indexOf(slot);
+    const hp = raid.wave === 1 ? 3 : 4;
+    const d = raid.limit + 59 + rank * 8.6;
+    return { slot, rank, lx: x / BWW, d, yaw: VOLCANIC_RIDERS.mountYaw[slot], ready: false,
+      walk: 0, motion: 0, deadAt: null, hitAt: -Infinity, hp, max: hp };
+  });
+  raid.at = T.t + 2.14;
+  sfx('elephantTrumpet');
+  events.push({ volcanicRiderWave: raid.wave, count: raid.pairs.length, t: T.t });
+}
+
+function volcanicRiderSeatHeight(pair) {
+  return VOLCANIC_RIDERS.seatHeight + Math.sin(pair.walk * 5.2) * pair.motion * 0.07;
+}
+const volcanicRiderUp = new THREE.Vector3(0, 1, 0);
+function volcanicRiderBowOffset(draw, point) {
+  return point.set(0.39, 0.29 + draw * 0.38, 0.35 + draw * 0.07);
+}
+function volcanicRiderBow(pair, draw, point) {
+  volcanicRiderBowOffset(draw, point);
+  point.z += VOLCANIC_RIDERS.seatZ;
+  point.applyAxisAngle(volcanicRiderUp, pair.yaw);
+  point.x += WX(pair.lx);
+  point.y += volcanicRiderSeatHeight(pair);
+  point.z += WZ(pair.d);
+  return point;
+}
+
+function volcanicRiderArrow(shot, time, point) {
+  const progress = THREE.MathUtils.clamp((time - shot.release) / shot.flight, 0, 1);
+  point.lerpVectors(shot.start, shot.end, progress);
+  point.y += 1.66 * Math.sin(Math.PI * progress);
+  return point;
+}
+
+function advanceVolcanicRiders(T, dt) {
+  const V = T.volcanic, raid = V.riders;
+  const rules = VOLCANIC_RIDERS, total = rules.ranks.length * rules.lanes.length;
+  if (raid.limit === null || raid.defeated === total) return;
+  if (raid.pairs.every(pair => pair.deadAt !== null)) {
+    if (T.t >= raid.at) spawnVolcanicRiders(T);
+    return;
+  }
+  const { clamp, lerp } = THREE.MathUtils;
+  const x = WX(T.px), d = T.crossing.d;
+  const reach = WX(seaMovementReach(T));
+  const center = clamp(x, -reach + 3.45, reach - 3.45);
+  const sweep = Math.sin((T.t - raid.startedAt) * 0.88);
+  for (const pair of raid.pairs) {
+    if (pair.deadAt !== null) continue;
+    const front = rules.firstDistance + pair.rank * rules.rankSpacing;
+    const oscillation = Math.sin((T.t - raid.startedAt) * 1.32 + pair.rank * 0.8);
+    const targetX = clamp(center + rules.lanes[pair.slot] + 1.08 * sweep, -reach, reach);
+    const dx = targetX - WX(pair.lx), dz = (pair.d - d) * DZ - front - 0.67 * oscillation;
+    const distance = Math.hypot(dx, dz);
+    const travel = Math.min(distance, rules.pace * dt);
+    if (distance > 1e-5) {
+      pair.lx += dx * travel / (distance * BWW);
+      pair.d -= dz * travel / (distance * DZ);
+    }
+    const yaw = Math.atan2(x - WX(pair.lx) + 1.1 * dx, Math.max(4.1, (pair.d - d) * DZ));
+    pair.yaw = lerp(pair.yaw, clamp(yaw, -0.81, 0.81), Math.min(1, dt * 4.2));
+    pair.motion = lerp(pair.motion, Math.min(1, travel / (dt * 1.6)), Math.min(1, dt * 9));
+    pair.walk += travel / rules.pace;
+    pair.ready ||= (pair.d - d) * DZ <= front + 3.5;
+  }
+  if (raid.shots.length) {
+    updateVolcanicRiderVolley(T, raid, rules);
+    return;
+  }
+  if (T.t < Math.max(raid.at, V.graceUntil)) return;
+  const living = raid.pairs.filter(pair => pair.deadAt === null);
+  if (!living.every(pair => pair.ready)) return;
+  const spread = (living.length - 1) * rules.targetSpacing / 2;
+  const volleyCenter = clamp(x, -reach + spread, reach - spread);
+  raid.shots = living.map((pair, i) => {
+    const x = volleyCenter - spread + i * rules.targetSpacing;
+    const at = T.t + pair.rank * rules.stagger;
+    return { pair, lx: x / BWW, d, at, release: at + rules.draw, start: null, flight: null,
+      end: new THREE.Vector3(x, 0.23, WZ(d)) };
+  });
+}
+
+function updateVolcanicRiderVolley(T, raid, rules) {
+  for (const shot of raid.shots) {
+    if (!shot.start && T.t >= shot.release) {
+      shot.start = volcanicRiderBow(shot.pair, 1, new THREE.Vector3());
+      shot.flight = THREE.MathUtils.clamp(shot.start.distanceTo(shot.end) / rules.arrowSpeed, 0.47, 0.91);
+      bowSound(1);
+      events.push({ volcanicRiderArrow: shot.pair.slot, wave: raid.wave, lx: shot.lx, d: shot.d, t: T.t });
+    }
+    if (!shot.start || T.t < shot.release + shot.flight) continue;
+    shot.landed = true;
+    T.volcanic.impacts.push({ kind: 'fire', lx: shot.lx, d: shot.d, h: 0.18, at: T.t, size: 1.5 });
+    if (soundAllowed('riderArrowImpact', 0.13)) {
+      playCombat('splinter', 0.36);
+      playCombat('wing', 0.22, 0.025);
+    }
+    if (T.crossing.lift < 0.60 && volcanicNearPlayer(T, shot.lx, shot.d, rules.impactRadius)) {
+      loseCrossingLife(T, 'Una flecha de fuego alcanzó a la arquera');
+      raid.shots.length = 0;
+      return;
+    }
+  }
+  raid.shots = raid.shots.filter(shot => !shot.landed);
+  if (!raid.shots.length) raid.at = T.t + rules.recovery;
 }
 
 function launchVolcanicMeteor(T, scenic) {
@@ -274,6 +406,7 @@ function finishVolcanicEruption(T) {
 function advanceVolcanicBridge(T, dt, previousD) {
   const C = T.crossing, V = T.volcanic, route = VOLCANIC_BRIDGE;
   V.impacts = V.impacts.filter(impact => T.t - impact.at < 1.20);
+  if (V.riders.fallen.length) V.riders.fallen = V.riders.fallen.filter(pair => T.t - pair.deadAt < volcanicRiderFallEnd());
   if (V.cinematicAt !== null) {
     const age = T.t - V.cinematicAt;
     advanceVolcanicMeteors(T, dt);
@@ -285,6 +418,8 @@ function advanceVolcanicBridge(T, dt, previousD) {
     if (V.walked >= route.eagleDelay - 1e-6) awakenVolcanicEagles(T);
   }
   advanceVolcanicEagles(T, dt);
+  if (C.death) return;
+  advanceVolcanicRiders(T, dt);
   if (C.death) return;
   if (V.eruptedAt === null && C.d >= route.eruption) {
     V.cinematicAt = V.eruptedAt = T.t;
@@ -314,37 +449,55 @@ function advanceVolcanicBridge(T, dt, previousD) {
 }
 
 function raiseVolcanicShield(T) {
-  const M = T.volcanic.mage, { crystalLayouts, bindingHits } = VOLCANIC_MAGE;
+  const M = T.volcanic.mage, { crystalLayouts, shieldCycle } = VOLCANIC_MAGE;
   const { clamp } = THREE.MathUtils;
-  const round = M.crystalRound++;
+  if (M.binding && M.hp < M.binding.startHp) M.shieldStep = (M.shieldStep + 1) % shieldCycle.length;
+  const mode = shieldCycle[M.shieldStep];
   const x = clamp(WX(M.lx), -1.25, 1.25);
   const d = clamp(M.d, VOLCANIC_MAGE.stand, VOLCANIC_MAGE.stand + 10);
   M.binding = null;
-  M.crystals = crystalLayouts[round % crystalLayouts.length].map(([offset, h, forward], index) => ({
-    lx: (x + offset) / BWW, h, d: d + forward / DZ, baseLx: (x + offset) / BWW, baseH: h,
-    born: T.t, phase: index * 0.76, hitAt: null, moving: M.hp <= bindingHits && index === 2,
-  }));
+  M.crystals = crystalLayouts[0].map(([offset, h, forward], slot) => {
+    const lx = (x + offset) / BWW, depth = d + forward / DZ;
+    return { lx, h, d: depth, baseLx: lx, baseH: h, baseD: depth, mode, slot,
+      born: T.t, phase: slot * 0.76, hitAt: null };
+  });
+  updateVolcanicCrystals(T);
   M.nextCast = T.t + 0.8;
-  events.push({ volcanicMageShield: round + 1, t: T.t });
+  events.push({ volcanicMageShield: ++M.crystalRound, mode, t: T.t });
+}
+
+function volcanicCrystalAge(gem, time) {
+  return Math.max(0, time - gem.born) + gem.phase;
 }
 
 function volcanicCrystalLit(gem, time) {
   const { crystalCycle, crystalLitTime } = VOLCANIC_MAGE;
-  return (time - gem.born + gem.phase) % crystalCycle < crystalLitTime;
+  return gem.hitAt === null && (gem.mode !== 'blink' || volcanicCrystalAge(gem, time) % crystalCycle < crystalLitTime);
 }
 
 function updateVolcanicCrystals(T) {
+  const { crystalLayouts, crystalCycle } = VOLCANIC_MAGE;
   for (const gem of T.volcanic.mage.crystals) {
-    if (!gem.moving || gem.hitAt !== null) continue;
-    const age = T.t - gem.born;
-    gem.lx = gem.baseLx + Math.sin(age * 1.53) * 1.28 / BWW;
-    gem.h = gem.baseH + Math.sin(age * 1.93) * 0.38;
+    if (gem.hitAt !== null) continue;
+    const age = volcanicCrystalAge(gem, T.t);
+    if (gem.mode === 'moving') {
+      const inward = gem.slot === 2 ? 0 : gem.slot === 0 ? 0.54 : -0.54;
+      gem.lx = gem.baseLx + (inward + Math.sin(age * 1.53) * 1.10) / BWW;
+      gem.h = gem.baseH + Math.sin(age * 1.93) * 0.48;
+    } else if (gem.mode === 'blink') {
+      const cycle = Math.floor(age / crystalCycle);
+      const [baseX, baseH, baseD] = crystalLayouts[0][gem.slot];
+      const [x, h, d] = crystalLayouts[(cycle + 1) % crystalLayouts.length][gem.slot];
+      gem.lx = gem.baseLx + (x - baseX) / BWW;
+      gem.h = gem.baseH + h - baseH;
+      gem.d = gem.baseD + (d - baseD) / DZ;
+    }
   }
 }
 
 function bindVolcanicMage(T) {
   const V = T.volcanic, M = V.mage;
-  M.binding = { at: T.t, until: T.t + VOLCANIC_MAGE.bindingTime, hits: 0, nextShockAt: T.t };
+  M.binding = { at: T.t, until: T.t + VOLCANIC_MAGE.bindingTime, nextShockAt: T.t, startHp: M.hp };
   M.cast = M.gait = null;
   V.hazards.length = 0;
   V.impacts.push({ kind: 'blue', lx: M.lx, d: M.d, h: 1.25, at: T.t, size: 2.15 });
@@ -622,6 +775,7 @@ function volcanicWaveHalfWidth(progress) {
 const volcanicBox = new THREE.Box3(), volcanicHit = new THREE.Vector3();
 const volcanicCrystalBounds = new THREE.Sphere();
 const volcanicShotRay = new THREE.Ray(), volcanicShotDelta = new THREE.Vector3();
+const volcanicMountRay = new THREE.Ray(), volcanicMountCenter = new THREE.Vector3(), volcanicMountHit = new THREE.Vector3();
 function traceVolcanicShot(T, ray, range, aiming = false) {
   const V = T.volcanic, { origin, direction } = ray;
   let distance = range, surface = 'air', target = null;
@@ -651,7 +805,7 @@ function traceVolcanicShot(T, ray, range, aiming = false) {
     }
   }
   for (const gem of V.mage.crystals) {
-    if (gem.hitAt !== null) continue;
+    if (!volcanicCrystalLit(gem, T.t)) continue;
     const center = volcanicCrystalBounds.center.set(WX(gem.lx), gem.h, WZ(gem.d));
     volcanicCrystalBounds.radius = VOLCANIC_MAGE.crystalRadius;
     const hit = ray.intersectSphere(volcanicCrystalBounds, volcanicHit);
@@ -677,6 +831,35 @@ function traceVolcanicShot(T, ray, range, aiming = false) {
     }
     distance = depth; surface = bird ? 'eagle' : mage ? 'mage' : 'orc'; target = entity;
   }
+  let riderAim = null;
+  const mountScale = VOLCANIC_RIDERS.mountScale;
+  for (const pair of V.riders.pairs) {
+    if (pair.deadAt !== null) continue;
+    const x = WX(pair.lx), z = WZ(pair.d), saddle = volcanicRiderSeatHeight(pair);
+    volcanicMountCenter.set(x, 0, z);
+    volcanicMountRay.origin.copy(origin).sub(volcanicMountCenter).applyAxisAngle(volcanicRiderUp, -pair.yaw);
+    volcanicMountRay.direction.copy(direction).applyAxisAngle(volcanicRiderUp, -pair.yaw);
+    for (const [width, bottom, top, back, front] of [
+      [1.08 * mountScale, 0.10, 4.12 * mountScale, -2.22 * mountScale, 2.25 * mountScale],
+      [1.62 * mountScale, 2.35 * mountScale, 4.12 * mountScale, 0.97 * mountScale, 2.16 * mountScale],
+      [0.59, saddle - 0.28, saddle + 0.93, VOLCANIC_RIDERS.seatZ - 0.29, VOLCANIC_RIDERS.seatZ + 0.53],
+    ]) {
+      volcanicBox.min.set(-width, bottom, back);
+      volcanicBox.max.set(width, top, front);
+      const hit = volcanicMountRay.intersectBox(volcanicBox, volcanicMountHit);
+      if (!hit) continue;
+      const depth = volcanicMountRay.origin.distanceTo(hit);
+      if (depth > distance) continue;
+      distance = depth; surface = 'rider'; target = pair;
+      volcanicHit.copy(hit).applyAxisAngle(volcanicRiderUp, pair.yaw).add(volcanicMountCenter);
+      // The archer fires from below the camera. Aim just inside the surface so the arrow reaches the target.
+      if (aiming) {
+        riderAim ??= new THREE.Vector3();
+        riderAim.copy(hit).clamp(volcanicBox.min.addScalar(0.08), volcanicBox.max.addScalar(-0.08))
+          .applyAxisAngle(volcanicRiderUp, pair.yaw).add(volcanicMountCenter);
+      }
+    }
+  }
   for (const entity of seaShotTargets(T)) {
     seaShotBounds(T, entity, volcanicBox);
     const hit = ray.intersectBox(volcanicBox, volcanicHit);
@@ -685,7 +868,8 @@ function traceVolcanicShot(T, ray, range, aiming = false) {
     if (depth > distance + 1e-5) continue;
     distance = depth; surface = entity.type; target = entity;
   }
-  ray.at(distance, volcanicHit);
+  if (surface === 'rider' && riderAim) volcanicHit.copy(riderAim);
+  else ray.at(distance, volcanicHit);
   return { lx: volcanicHit.x / BWW, d: -volcanicHit.z / DZ, h: volcanicHit.y, surface, target };
 }
 function volcanicAimPoint(T, ray) {
@@ -698,7 +882,7 @@ function volcanicAimCue(T, hit) {
       : M.binding !== null && T.t < M.binding.until;
     return { color: ready ? '#9df0ff' : '#ded3c7', blocked: !ready };
   }
-  if (['eagle', 'diamond', 'orc'].includes(hit.surface)) return { color: '#aaf4dd', blocked: false };
+  if (['eagle', 'diamond', 'orc', 'rider'].includes(hit.surface)) return { color: '#aaf4dd', blocked: false };
   return null;
 }
 function damageVolcanicTarget(T, hit, arrow) {
@@ -711,7 +895,11 @@ function damageVolcanicTarget(T, hit, arrow) {
     V.fallenEagles.push(eagle);
     V.eaglesLeft--;
     T.ents = T.ents.filter(e => !e.dead);
-    if (!V.eaglesLeft) volcanicCheckpoint(T, T.crossing.d);
+    if (!V.eaglesLeft) {
+      volcanicCheckpoint(T, T.crossing.d);
+      V.riders.limit = Math.min(VOLCANIC_BRIDGE.eagleGate + 6, T.crossing.d + 18);
+      V.riders.at = T.t + VOLCANIC_RIDERS.pause;
+    }
     sfx('eagle'); burst(x, y, 12, '#847087', 150, 0.50, 2.4, 'shard');
     events.push({ volcanicEagleKilled: eagle.index, remaining: V.eaglesLeft, t: T.t });
   } else if (hit.surface === 'diamond') {
@@ -729,6 +917,32 @@ function damageVolcanicTarget(T, hit, arrow) {
       awardScore(bomb ? 430 : 320);
       events.push({ volcanicGateOpened: gate.d, t: T.t });
     }
+  } else if (hit.surface === 'rider') {
+    const pair = hit.target, raid = V.riders;
+    if (pair.deadAt !== null) return;
+    pair.hitAt = T.t;
+    playCombat('armour', 0.33);
+    burst(x, y, 6, '#ffd49e', 110, 0.28, 1.9, 'shard');
+    if (--pair.hp === 0) {
+      pair.deadAt = T.t;
+      pair.fall = startEnemyFall({ kind: 'elephant', lx: pair.lx, d: pair.d, yaw: pair.yaw }, VOLCANIC_RIDERS.mountScale);
+      raid.fallen.push(pair);
+      T.kills++; awardScore(320);
+      raid.defeated++;
+      if (raid.pairs.every(other => other.deadAt !== null)) {
+        raid.shots.length = 0;
+        raid.at = T.t + VOLCANIC_RIDERS.pause;
+      } else {
+        const queued = raid.shots.length;
+        raid.shots = raid.shots.filter(shot => shot.pair !== pair || shot.start);
+        if (queued && !raid.shots.length) raid.at = T.t + VOLCANIC_RIDERS.recovery;
+      }
+      if (raid.defeated === VOLCANIC_RIDERS.ranks.length * VOLCANIC_RIDERS.lanes.length) {
+        raid.clearedAt = T.t;
+        volcanicCheckpoint(T, T.crossing.d);
+      }
+      events.push({ volcanicRiderKilled: pair.slot, wave: raid.wave, defeated: raid.defeated, t: T.t });
+    }
   } else if (hit.surface === 'orc') {
     const orc = hit.target;
     orc.hp -= 5; orc.flash = 0.13;
@@ -737,12 +951,7 @@ function damageVolcanicTarget(T, hit, arrow) {
   } else if (hit.surface === 'seaBanner' || hit.surface === 'guardian' || hit.surface === 'octopus') {
     damageSeaTarget(T, hit, arrow);
   } else if (hit.surface === 'mageCrystal') {
-    if (!volcanicCrystalLit(hit.target, T.t)) {
-      V.impacts.push({ kind: 'blue', lx: hit.lx, d: hit.d, h: hit.h, at: T.t, size: 0.55 });
-      playCombat('armour', 0.25, 0, 'armour', 1.24);
-      events.push({ volcanicCrystalBlocked: true, t: T.t });
-      return;
-    }
+    if (!V.mage.crystals.includes(hit.target) || !volcanicCrystalLit(hit.target, T.t)) return;
     hit.target.hitAt = T.t;
     burst(x, y, 14, '#ffcf70', 170, 0.44, 2.6, 'shard');
     V.impacts.push({ kind: 'blue', lx: hit.lx, d: hit.d, h: hit.h, at: T.t, size: 0.94 });
@@ -751,6 +960,7 @@ function damageVolcanicTarget(T, hit, arrow) {
     if (V.mage.crystals.every(gem => gem.hitAt !== null)) bindVolcanicMage(T);
   } else if (hit.surface === 'mage') {
     const mage = V.mage;
+    if (mage.deadAt !== null) return;
     if (!mage.binding || T.t >= mage.binding.until) {
       mage.shieldHitAt = T.t;
       V.impacts.push({ kind: 'blue', lx: hit.lx, d: hit.d, h: hit.h, at: T.t, size: 0.84 });
@@ -758,7 +968,6 @@ function damageVolcanicTarget(T, hit, arrow) {
       return;
     }
     mage.flashAt = T.t;
-    mage.binding.hits++;
     V.impacts.push({ kind: 'blue', lx: hit.lx, d: hit.d, h: hit.h, at: T.t, size: 0.71 });
     playCombat('armour', 0.37);
     if (--mage.hp <= 0) {
@@ -772,12 +981,11 @@ function damageVolcanicTarget(T, hit, arrow) {
       T.allies.length = 0;
       T.ents.length = 0;
       events.push({ volcanicMage: 'defeated', t: T.t });
-    } else if (mage.binding.hits >= VOLCANIC_MAGE.bindingHits) raiseVolcanicShield(T);
+    }
   }
 }
 function advanceVolcanicArrows(T, dt) {
   const C = T.crossing;
-  updateVolcanicCrystals(T);
   for (const arrow of T.arrows) {
     if (arrow.hitAt !== null) {
       arrow.dead = T.t - arrow.hitAt > 0.29;
@@ -794,7 +1002,7 @@ function advanceVolcanicArrows(T, dt) {
     if (hit.surface !== 'air') {
       damageVolcanicTarget(T, hit, arrow);
       C.aimImpact = { ...hit, at: T.t };
-      if (['eagle', 'mage', 'mageCrystal', 'orc', 'seaBanner', 'guardian', 'octopus'].includes(hit.surface)) arrow.dead = true;
+      if (['eagle', 'mage', 'mageCrystal', 'orc', 'rider', 'seaBanner', 'guardian', 'octopus'].includes(hit.surface)) arrow.dead = true;
       else Object.assign(arrow, { lx: hit.lx, d: hit.d, h: hit.h, hitAt: T.t });
     } else if (arrow.target) {
       arrow.remaining -= travel;
@@ -808,10 +1016,12 @@ function advanceVolcanicArrows(T, dt) {
   T.arrows = T.arrows.filter(arrow => !arrow.dead);
 }
 
+const volcanicBridgeEye = new THREE.Vector3(), volcanicBridgeTarget = new THREE.Vector3();
 function aimVolcanicCamera(T, sx, sy) {
-  if (T.volcanic.mage.deadAt !== null && T.crossing.d >= FOREST_BRIDGE_END - 96) return aimSeaCamera(T, sx, sy);
   const { lerp, smoothstep } = THREE.MathUtils;
   const C = T.crossing, V = T.volcanic, z = WZ(C.d), x = WX(T.px);
+  const harbour = V.mage.deadAt === null ? 0 : smoothstep(T.t - V.mage.deadAt, 0.12, 1.90);
+  if (harbour === 1) return aimSeaCamera(T, sx, sy);
   const impactZone = V.eruptedAt === null ? 0 : 1 - smoothstep(C.d,
     VOLCANIC_BRIDGE.meteorCheckpoint - 7, VOLCANIC_BRIDGE.meteorCheckpoint + 11);
   const nextGate = V.gates.find(gate => gate.openedAt === null);
@@ -824,6 +1034,15 @@ function aimVolcanicCamera(T, sx, sy) {
   camera.position.set(x * 0.94 + sx * 0.23 + separation * 0.13, 4.05 + 1.6 * wide + sy * 0.21, z + 7.1 + 2.3 * wide + duelRoom * 1.65);
   cameraTarget.set(x * (0.90 - gateView * 0.05) + separation * 0.32, lookY, z - 10.0);
   let fov = 46 + wide * 12 + 4.1 * duelRoom + (duel ? 3.4 : 0);
+  if (V.riders.startedAt !== null) {
+    const raidView = smoothstep(T.t - V.riders.startedAt, 0, 0.75) * (1 - smoothstep(T.t - (V.riders.clearedAt ?? Infinity), 0, 0.78));
+    camera.position.x *= 1 - 0.16 * raidView;
+    camera.position.y += 0.27 * raidView;
+    camera.position.z += 1.1 * raidView;
+    cameraTarget.x *= 1 - 0.28 * raidView;
+    cameraTarget.y += 0.35 * raidView;
+    fov += 3.7 * raidView;
+  }
   camera.position.sub(cameraTarget).multiplyScalar(Math.pow(0.90, C.zoom)).add(cameraTarget);
   if (V.cinematicAt !== null) {
     const age = T.t - V.cinematicAt;
@@ -831,6 +1050,14 @@ function aimVolcanicCamera(T, sx, sy) {
     camera.position.lerp(cutawayEye.set(x * 0.84 + sx * 0.18, 7.7 + sy * 0.28, z + 18.6 - 0.8 * view), view);
     cameraTarget.lerp(cutawayTarget.set(x * 0.12, 5.0, z - 45), view);
     fov = lerp(fov, 57, view);
+  }
+  if (harbour > 0) {
+    volcanicBridgeEye.copy(camera.position);
+    volcanicBridgeTarget.copy(cameraTarget);
+    const harbourFov = aimSeaCamera(T, sx, sy);
+    camera.position.lerpVectors(volcanicBridgeEye, camera.position, harbour);
+    cameraTarget.lerpVectors(volcanicBridgeTarget, cameraTarget, harbour);
+    fov = lerp(fov, harbourFov, harbour);
   }
   return fov;
 }
@@ -849,19 +1076,33 @@ function drawVolcanicHUD(T) {
   } else if (V.eaglesSpawned && V.eaglesLeft) {
     label = `Águilas negras · ${V.eaglesLeft} de 4`;
     detail = T.t < T.ents[0].born + 4 ? 'Derríbalas para seguir' : 'Sal de la marca cuando se lancen';
+  } else if (V.riders.limit !== null && V.riders.defeated < VOLCANIC_RIDERS.ranks.length * VOLCANIC_RIDERS.lanes.length) {
+    const { riders } = V;
+    label = riders.wave ? `Jinetes de fuego · Oleada ${riders.wave}/3` : 'Jinetes de fuego';
+    detail = riders.shots.length ? '¡Esquiva la ráfaga de fuego!' : `${riders.defeated}/9 derribados`;
+    for (const pair of riders.pairs) {
+      if (pair.deadAt !== null) continue;
+      const [x, y] = sp(pair.lx, pair.d - VOLCANIC_RIDERS.seatZ / DZ, volcanicRiderSeatHeight(pair) + 1.17);
+      if (x < 18 || x > W - 18 || y < 151 || y > H - 150) continue;
+      ctx.fillStyle = '#211710'; ctx.fillRect(x - 20, y, 40, 5);
+      ctx.fillStyle = '#ffbd58'; ctx.fillRect(x - 19, y + 1, 38 * pair.hp / pair.max, 3);
+    }
   } else if (M.startedAt !== null) {
     label = 'MAGO DE LA TORMENTA';
     const width = 156;
     ctx.fillStyle = '#0b0e20'; ctx.fillRect(CX - width / 2, 116, width, 8);
     ctx.fillStyle = '#65bcff'; ctx.fillRect(CX - width / 2, 116, width * M.hp / M.max, 8);
     ctx.strokeStyle = '#a3c3e7'; ctx.lineWidth = 1; ctx.strokeRect(CX - width / 2, 116, width, 8);
-    for (let left = VOLCANIC_MAGE.bindingHits; left < M.max; left += VOLCANIC_MAGE.bindingHits) {
+    const cycleLength = VOLCANIC_MAGE.shieldCycle.length;
+    for (let left = cycleLength; left < M.max; left += cycleLength) {
       const x = CX - width / 2 + width * left / M.max;
       ctx.strokeStyle = '#121c38'; ctx.beginPath(); ctx.moveTo(x, 116); ctx.lineTo(x, 124); ctx.stroke();
     }
     if (M.deadAt === null) {
+      const mode = M.crystals[0].mode;
+      const hint = mode === 'fixed' ? 'Diamantes fijos' : mode === 'moving' ? 'Diamantes móviles' : 'Dispara cuando aparezcan';
       detail = M.binding ? `Encadenado · dispara · ${Math.ceil(M.binding.until - T.t)} s`
-        : `Dispara a los cristales encendidos · ${M.crystals.filter(gem => gem.hitAt !== null).length}/${M.crystals.length}`;
+        : `${hint} · ${M.crystals.filter(gem => gem.hitAt !== null).length}/${M.crystals.length}`;
     }
   } else {
     const gate = V.gates.find(gate => gate.openedAt === null && C.d > gate.d - 40);
@@ -1265,7 +1506,7 @@ async function loadVolcanicMageRig(art) {
   }
   mesh.frustumCulled = false;
   if (levelFourVolcanicArt) {
-    mesh.material.map = volcanicTexture('magician');
+    if (!model.userData.authoredTripo) mesh.material.map = volcanicTexture('magician');
     mesh.material.roughness = 0.87;
     mesh.material.color.setHex(0xe7edff);
   }
@@ -1552,10 +1793,8 @@ function makeVolcanicShield(root) {
   const gemMaterial = new THREE.MeshStandardMaterial({
     color: 0xffcc70, emissive: 0xbb4d16, emissiveIntensity: 0.85, roughness: 0.32, flatShading: true,
   });
-  const dimGem = new THREE.MeshStandardMaterial({ color: 0x424956, roughness: 0.56, flatShading: true });
   const gemEdges = new THREE.EdgesGeometry(gemGeometry);
   const edgeMaterial = new THREE.LineBasicMaterial({ color: 0xffe4ab, toneMapped: false });
-  const dimEdge = new THREE.LineBasicMaterial({ color: 0x737e90, toneMapped: false });
   const gemRing = new THREE.TorusGeometry(0.63, 0.033, 6, 28);
   const ringMaterial = new THREE.MeshBasicMaterial({ color: 0xffbd4f, toneMapped: false });
   const crystals = VOLCANIC_MAGE.crystalLayouts[0].map(() => {
@@ -1567,7 +1806,7 @@ function makeVolcanicShield(root) {
     const ring = volcanicMesh(group, gemRing, ringMaterial, 0, 0, 0);
     const glow = volcanicSprite(group, glowTex, 0xff8837, 0.48);
     glow.scale.setScalar(2.30);
-    return { group, gem, edges, ring, glow };
+    return { group, gem, ring };
   });
   const barrier = volcanicMesh(root, new THREE.SphereGeometry(1, 24, 16),
     new THREE.MeshBasicMaterial({ color: 0x74bcff, transparent: true, opacity: 0.09, depthWrite: false,
@@ -1593,7 +1832,7 @@ function makeVolcanicShield(root) {
     return line;
   });
   const sparks = volatileSpark(root, 1, 10);
-  return { crystals, gemMaterial, dimGem, edgeMaterial, dimEdge, barrier, links, anchors, arcs, sparks };
+  return { crystals, barrier, links, anchors, arcs, sparks };
 }
 
 const mageChainTwist = new THREE.Quaternion().setFromAxisAngle(volcanicUp, Math.PI / 2);
@@ -1617,17 +1856,15 @@ function renderVolcanicShield(T, art) {
   const alive = M.startedAt !== null && M.deadAt === null;
   for (const [index, crystal] of art.crystals.entries()) {
     const gem = M.crystals[index];
-    crystal.group.visible = alive && gem != null && gem.hitAt === null;
+    crystal.group.visible = alive && gem != null && volcanicCrystalLit(gem, T.t);
     if (!crystal.group.visible) continue;
     const age = T.t - gem.born;
-    const lit = volcanicCrystalLit(gem, T.t);
+    const visibleAge = gem.mode === 'blink' ? volcanicCrystalAge(gem, T.t) % VOLCANIC_MAGE.crystalCycle : age;
     crystal.group.position.set(WX(gem.lx), gem.h, WZ(gem.d));
-    crystal.group.scale.setScalar(0.48 + smoothstep(age, 0, 0.29) * 0.52);
-    crystal.gem.material = lit ? art.gemMaterial : art.dimGem;
-    crystal.edges.material = lit ? art.edgeMaterial : art.dimEdge;
-    crystal.ring.visible = crystal.glow.visible = lit;
-    crystal.gem.rotation.y = age * 2.1 + index;
-    crystal.ring.rotation.set(Math.PI / 2 + Math.sin(age * 2.8) * 0.27, 0.24 * Math.cos(age * 2.1), 0);
+    crystal.group.scale.setScalar(0.73 + smoothstep(visibleAge, 0, 0.19) * 0.27);
+    const rotationAge = gem.mode === 'fixed' ? 0 : age;
+    crystal.gem.rotation.y = rotationAge * 2.1 + index;
+    crystal.ring.rotation.set(Math.PI / 2 + Math.sin(rotationAge * 2.8) * 0.27, 0.24 * Math.cos(rotationAge * 2.1), 0);
   }
   const x = WX(M.lx), z = WZ(M.d);
   const bound = alive && M.binding !== null;
@@ -1793,13 +2030,14 @@ function buildVolcanicArt() {
     return bolt;
   });
   const warnings = makeVolcanicWarnings(root);
+  const raid = makeVolcanicRaid(root);
   const warningPlane = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
   const meteorShadows = makeVolcanicFootprints(root, warningPlane, meteorBodies.length, 0xffa33e);
   const eagleWarnings = makeVolcanicFootprints(root, warningPlane, VOLCANIC_BRIDGE.eagleCount, 0xffd279);
   const fissureWarnings = makeVolcanicFootprints(root, warningPlane, 5, 0xff641f);
   const floorWarnings = [...meteorShadows, ...eagleWarnings, ...fissureWarnings];
   return { root, peaks, gates, mage, shield, spellBodies, spellTails, wavePieces, spellOrbs, impactLights,
-    impactRings, bolts, warnings, meteorShadows, eagleWarnings, fissureWarnings, floorWarnings };
+    impactRings, bolts, warnings, raid, meteorShadows, eagleWarnings, fissureWarnings, floorWarnings };
 }
 function makeVolcanicFootprints(root, geometry, count, color) {
   return Array.from({ length: count }, () => volcanicMesh(root, geometry, new THREE.ShaderMaterial({
@@ -1832,6 +2070,295 @@ function setVolcanicFootprint(mesh, lx, d, radius, progress, opacity) {
   mesh.scale.set(radius, 1, radius);
   mesh.material.uniforms.progress.value = progress;
   mesh.material.uniforms.opacity.value = opacity;
+}
+
+function cloneVolcanicMount(rig, group) {
+  const actor = rig.root.clone(true), originals = [], copies = [];
+  rig.root.traverse(object => originals.push(object));
+  actor.traverse(object => copies.push(object));
+  const clones = new Map(originals.map((object, index) => [object, copies[index]]));
+  const materials = [];
+  for (const { sm, ims } of rig.parts) {
+    if (!sm) continue;
+    const skin = clones.get(sm);
+    skin.bind(new THREE.Skeleton(sm.skeleton.bones.map(bone => clones.get(bone)), sm.skeleton.boneInverses), sm.bindMatrix);
+    skin.material = ims[0][0].material.clone();
+    materials.push({ material: skin.material, emissive: skin.material.emissive.clone() });
+    skin.castShadow = true;
+    skin.frustumCulled = false;
+  }
+  const normalized = new THREE.Group();
+  normalized.matrixAutoUpdate = false;
+  normalized.matrix.copy(rig.norm);
+  normalized.add(actor);
+  group.add(normalized);
+  const bones = Object.fromEntries(Object.entries(rig.bones).map(([name, bone]) => [name, clones.get(bone)]));
+  return { actor, bones, materials };
+}
+
+function makeVolcanicRaid(root) {
+  const leather = new THREE.MeshStandardMaterial({ color: 0x452416, roughness: 0.92 });
+  const blanket = new THREE.MeshStandardMaterial({ color: 0x722e23, roughness: 0.94 });
+  const bronze = new THREE.MeshStandardMaterial({ color: 0x98663e, roughness: 0.64, metalness: 0.31 });
+  const bowGeometry = mBow();
+  const fallenBow = bowGeometry.clone();
+  bowGeometry.groups = bowGeometry.groups.filter(group => group.materialIndex !== 2);
+  const bowMaterials = archerGearMaterials();
+  const cord = new THREE.MeshStandardMaterial({ color: 0xf0d39c, roughness: 0.86 });
+  const dim = new THREE.MeshBasicMaterial({ map: glowTex, color: 0x2a1917, depthWrite: false, transparent: true, opacity: 0.53 });
+  const shadowGeometry = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+  const pairs = VOLCANIC_RIDERS.lanes.map(() => {
+    const group = new THREE.Group(), seat = new THREE.Group(), mountGroup = new THREE.Group();
+    const saddleFrame = new THREE.Group(), saddle = new THREE.Group();
+    root.add(group, saddleFrame); group.add(seat, mountGroup); saddleFrame.add(saddle);
+    mountGroup.scale.setScalar(VOLCANIC_RIDERS.mountScale);
+    saddleFrame.scale.setScalar(VOLCANIC_RIDERS.mountScale);
+    const shadow = volcanicMesh(root, shadowGeometry, dim, 0, 0.043, 0, 1.68, 1, 3);
+    saddle.scale.setScalar(1 / VOLCANIC_RIDERS.mountScale);
+    volcanicMesh(saddle, G.sph, leather, 0, -0.24, -0.04, 0.62, 0.32, 0.76);
+    volcanicMesh(saddle, G.sph, bronze, 0, -0.10, -0.42, 0.50, 0.12, 0.12);
+    for (const side of [-1, 1]) {
+      const flap = volcanicMesh(saddle, G.box, blanket, side * 0.51, -0.48, -0.04, 0.085, 0.67, 0.78);
+      flap.rotation.z = side * 0.48;
+      const border = volcanicMesh(saddle, G.box, bronze, side * 0.65, -0.77, -0.04, 0.095, 0.045, 0.78);
+      border.rotation.z = flap.rotation.z;
+    }
+    const bow = volcanicMesh(seat, bowGeometry, bowMaterials, 0, 0, 0, 0.67, 0.67, 0.67);
+    const strings = [-1, 1].map(() => volcanicMesh(seat, G.cyl, cord, 0, 0, 0));
+    const spark = volcanicSprite(seat, glowTex, 0xff8a2b, 0);
+    return { group, seat, mountGroup, saddleFrame, saddle, shadow, bow, strings, spark };
+  });
+  const wood = new THREE.MeshBasicMaterial({ color: 0x996546 });
+  const hot = new THREE.MeshBasicMaterial({ color: 0xffdf89, toneMapped: false });
+  const warnings = makeVolcanicFootprints(root, shadowGeometry, pairs.length, 0xff791d);
+  const flights = warnings.map(warning => {
+    const arrow = new THREE.Group();
+    root.add(arrow);
+    volcanicMesh(arrow, G.cyl, wood, 0, -0.47, 0, 0.045, 1.00, 0.045);
+    volcanicMesh(arrow, G.cone, hot, 0, 0, 0, 0.125, 0.24, 0.125);
+    volcanicMesh(arrow, G.box, bronze, 0, -0.87, 0, 0.19, 0.22, 0.035);
+    volcanicMesh(arrow, G.box, bronze, 0, -0.87, 0, 0.035, 0.22, 0.19);
+    volcanicSprite(arrow, glowTex, 0xffa136, 0.91).scale.setScalar(1.18);
+    const tail = Array.from({ length: 6 }, (_, i) => volcanicSprite(root, glowTex, i < 2 ? 0xffa32f : 0xf9591c, 0));
+    return { warning, arrow, tail };
+  });
+  return { pairs, flights, ready: false, root, fallen: [], fallenBow, bowMaterials };
+}
+
+function prepareVolcanicRaid(art) {
+  const elephant = RIGS.find(rig => rig.spec.crowd === 'elephant');
+  const orc = RIGS.find(rig => rig.spec.unifiedOrc && rig.spec.animatedSaddle);
+  if (!elephant || !orc) return;
+  art.orc = orc;
+  for (const model of art.pairs) {
+    model.mount = cloneVolcanicMount(elephant, model.mountGroup);
+    const { actor } = model.mount;
+    model.mixer = new THREE.AnimationMixer(actor);
+    model.walk = model.mixer.clipAction(elephant.act.Walk.getClip()).play();
+    model.walk.paused = true;
+    model.rider = cloneVolcanicMount(orc, model.seat);
+    const { bones } = model.rider;
+    for (const [side, sign] of [['Left', 1], ['Right', -1]]) {
+      aimBone(bones[side + 'UpLeg'], bones[side + 'Leg'], sign * 0.86, -0.45, 0.46);
+      aimBone(bones[side + 'Leg'], bones[side + 'Foot'], sign * 0.52, -0.83, 0.05);
+    }
+    const fingers = {};
+    for (const [name, bone] of Object.entries(bones)) {
+      if (name.startsWith('LeftHand')) fingers[name.replace('Left', 'Right')] = bone;
+    }
+    weaponFingerPose(fingers, AXE_FINGERS);
+    model.armRest = Object.entries(bones).filter(([name]) => /^(Left|Right)(Arm|ForeArm|Hand)$/.test(name))
+      .map(([, bone]) => [bone, bone.quaternion.clone()]);
+  }
+  art.ready = true;
+}
+
+const riderShoulder = new THREE.Vector3(), riderReach = new THREE.Vector3(), riderBend = new THREE.Vector3();
+const riderElbow = new THREE.Vector3(), riderWrist = new THREE.Vector3(), riderNock = new THREE.Vector3();
+const riderDirection = new THREE.Vector3(), riderBand = new THREE.Vector3();
+function aimVolcanicRiderArm(bones, side, sign, target) {
+  const arm = bones[side + 'Arm'], elbow = bones[side + 'ForeArm'], hand = bones[side + 'Hand'];
+  arm.getWorldPosition(riderShoulder);
+  elbow.getWorldPosition(riderElbow);
+  hand.getWorldPosition(riderWrist);
+  const a = riderShoulder.distanceTo(riderElbow), b = riderElbow.distanceTo(riderWrist);
+  riderReach.subVectors(target, riderShoulder);
+  const distance = THREE.MathUtils.clamp(riderReach.length(), Math.abs(a - b) + 0.0001, a + b - 0.0001);
+  riderReach.normalize();
+  riderBend.set(sign * 0.76, -0.65, -0.23).addScaledVector(riderReach, -riderBend.dot(riderReach)).normalize();
+  const along = (distance ** 2 + a ** 2 - b ** 2) / (2 * distance);
+  riderElbow.copy(riderReach).multiplyScalar(along).addScaledVector(riderBend, Math.sqrt(Math.max(0, a ** 2 - along ** 2)));
+  aimBone(arm, elbow, riderElbow.x, riderElbow.y, riderElbow.z);
+  riderWrist.copy(riderReach).multiplyScalar(distance).sub(riderElbow);
+  aimBone(elbow, hand, riderWrist.x, riderWrist.y, riderWrist.z);
+}
+
+function renderVolcanicRider(T, pair, model, shot) {
+  const { clamp, smoothstep } = THREE.MathUtils;
+  const { group, seat, mountGroup, bow, strings, spark } = model;
+  group.position.set(WX(pair.lx), 0, WZ(pair.d));
+  group.rotation.y = pair.yaw;
+  mountGroup.visible = true;
+  model.walk.setEffectiveWeight(pair.motion);
+  model.walk.time = (pair.walk * 1.4 + pair.rank * 0.24) % model.walk.getClip().duration;
+  model.mixer.update(0);
+  seat.position.set(0, volcanicRiderSeatHeight(pair), VOLCANIC_RIDERS.seatZ);
+  const glow = (1 - smoothstep(T.t - pair.hitAt, 0.012, 0.17)) * 0.53;
+  for (const { material, emissive } of [...model.mount.materials, ...model.rider.materials]) {
+    material.emissive.copy(emissive);
+    material.emissive.r += glow;
+    material.emissive.g += glow * 0.38;
+  }
+  const aiming = Boolean(shot);
+  const draw = aiming ? smoothstep(T.t - shot.at, 0, 0.47) * (1 - smoothstep(T.t - shot.release, 0.03, 0.24)) : 0;
+  volcanicRiderBowOffset(draw, bow.position);
+  const pitch = aiming ? Math.atan2(shot.end.x - WX(pair.lx), Math.max(1, shot.end.z - WZ(pair.d))) - pair.yaw : 0;
+  bow.rotation.set(-0.10, 1.24 + draw * 0.26 + clamp(pitch, -0.64, 0.64) * draw, 0.18 * (1 - draw));
+  group.updateMatrixWorld(true);
+  for (const [bone, rest] of model.armRest) bone.quaternion.copy(rest);
+  const { bones } = model.rider;
+  riderNock.copy(bow.position).add(riderBand.set(-0.014, -0.045, -0.043));
+  aimVolcanicRiderArm(bones, 'Left', 1, seat.localToWorld(riderNock));
+  if (aiming) {
+    riderNock.set(0.13 + draw * 0.24, -0.027, 0).applyMatrix4(bow.matrix);
+    aimVolcanicRiderArm(bones, 'Right', -1, seat.localToWorld(riderNock));
+  }
+  riderNock.set(BOW_TIP.x + draw * 0.40, 0, 0).applyMatrix4(bow.matrix);
+  if (aiming && draw > 0.05) {
+    bones.RightHand.getWorldPosition(riderWrist);
+    riderNock.lerp(seat.worldToLocal(riderWrist), draw * 0.71);
+  }
+  for (const [i, string] of strings.entries()) {
+    riderBand.set(BOW_TIP.x, (i ? 1 : -1) * BOW_TIP.y, 0).applyMatrix4(bow.matrix);
+    string.position.copy(riderNock).lerp(riderBand, 0.5);
+    riderDirection.subVectors(riderBand, riderNock);
+    string.scale.set(0.014, riderDirection.length(), 0.014);
+    string.quaternion.setFromUnitVectors(volcanicUp, riderDirection.normalize());
+  }
+  spark.visible = aiming && !shot.start && draw > 0.12;
+  if (spark.visible) {
+    spark.position.copy(bow.position);
+    spark.scale.setScalar(0.57 + 0.34 * draw);
+    spark.material.opacity = 0.82 * draw;
+  }
+}
+
+function renderVolcanicRiderFalls(T, raid, art) {
+  const { clamp, lerp, smoothstep } = THREE.MathUtils;
+  const { offSaddle, hold, sink } = VOLCANIC_RIDER_FALL;
+  for (const corpse of art.fallen) corpse.group.visible = false;
+  if (!art.ready) return;
+  const active = raid.fallen.filter(pair => T.t - pair.deadAt < volcanicRiderFallEnd());
+  for (const pair of active) {
+    let corpse = art.fallen.find(actor => actor.subject === pair);
+    if (!corpse) {
+      corpse = art.fallen.find(actor => !active.includes(actor.subject));
+      if (!corpse) {
+        const group = new THREE.Group();
+        group.name = 'Orco arquero caído';
+        art.root.add(group);
+        const rider = cloneVolcanicMount(art.orc, group);
+        const mixer = new THREE.AnimationMixer(rider.actor);
+        const death = mixer.clipAction(orcArcherClip(rider.bones, 'death'));
+        const bow = volcanicMesh(group, art.fallenBow, art.bowMaterials, 0, 0, 0, 0.67, 0.67, 0.67);
+        corpse = { group, rider, mixer, death, bow };
+        art.fallen.push(corpse);
+      }
+      corpse.death.stop();
+      const mounted = art.pairs[pair.slot].rider.bones;
+      for (const [name, bone] of Object.entries(corpse.rider.bones)) {
+        bone.position.copy(mounted[name].position);
+        bone.quaternion.copy(mounted[name].quaternion);
+      }
+      corpse.death.reset().play();
+      corpse.death.paused = true;
+      corpse.subject = pair;
+    }
+    const { group, death, rider, bow } = corpse;
+    const duration = death.getClip().duration;
+    const age = T.t - pair.deadAt;
+    const slide = smoothstep(age, 0.02, offSaddle);
+    const drop = clamp(age / offSaddle, 0, 1);
+    const groundAge = age - offSaddle;
+    const settle = smoothstep(groundAge, duration + hold, duration + hold + sink);
+    // The mounted rig is centered on the hips. Restore its standing floor as the rider lands.
+    const floor = -art.orc.norm.elements[13];
+    const side = -pair.fall.side;
+    riderBand.set(side * slide * 2.62, lerp(volcanicRiderSeatHeight(pair), floor, drop ** 2) - 0.94 * settle,
+      lerp(VOLCANIC_RIDERS.seatZ, 1.88, slide)).applyAxisAngle(volcanicRiderUp, pair.yaw);
+    group.position.set(WX(pair.lx) + riderBand.x, riderBand.y, WZ(pair.d) + riderBand.z);
+    group.rotation.set(-0.23 * Math.sin(Math.PI * drop), pair.yaw + side * slide * 0.17,
+      -side * 0.72 * Math.sin(Math.PI * drop), 'YXZ');
+    group.visible = true;
+    death.time = clamp(groundAge, 0, duration - 1e-5);
+    death.setEffectiveWeight(smoothstep(age, 0.02, offSaddle));
+    corpse.mixer.update(0);
+    group.worldToLocal(rider.bones.LeftHand.getWorldPosition(riderWrist));
+    bow.position.copy(riderWrist);
+    bow.rotation.set(-0.2, Math.PI * 0.5, lerp(0.14, 1.46, smoothstep(groundAge, 0.3, duration)));
+  }
+}
+
+function renderVolcanicRiderSaddle(pair, model) {
+  const { saddle, saddleFrame, shadow } = model;
+  const fall = pair.fall, scale = VOLCANIC_RIDERS.mountScale;
+  saddle.position.set(0, volcanicRiderSeatHeight(pair) / scale, VOLCANIC_RIDERS.seatZ / scale);
+  if (fall) {
+    const poses = enemyFallPoses.elephant;
+    const progress = Math.min(1, fall.age / fall.motion);
+    const pose = poses[Math.round(progress * (poses.length - 1))];
+    const settled = THREE.MathUtils.smoothstep(progress, 0, 1);
+    fallenAnimalPosition(fall, pose, scale, settled, saddleFrame.position);
+    saddleFrame.rotation.set(pose.pitch, fall.yaw, fall.side * pose.roll, 'YXZ');
+  } else {
+    saddleFrame.position.set(WX(pair.lx), 0, WZ(pair.d));
+    saddleFrame.rotation.set(0, pair.yaw, 0);
+  }
+  shadow.position.set(saddleFrame.position.x, 0.043, saddleFrame.position.z);
+}
+
+function renderVolcanicRiderShot(T, shot, art) {
+  const { warning, arrow, tail } = art;
+  warning.visible = Boolean(shot);
+  arrow.visible = Boolean(shot?.start);
+  for (const sprite of tail) sprite.visible = false;
+  if (!shot) return;
+  const until = shot.release + (shot.flight ?? 0.59);
+  const progress = THREE.MathUtils.clamp((T.t - shot.at) / (until - shot.at), 0, 1);
+  setVolcanicFootprint(warning, shot.lx, shot.d, VOLCANIC_RIDERS.impactRadius * 1.04, progress, 0.92);
+  if (!shot.start) return;
+  volcanicRiderArrow(shot, T.t, arrow.position);
+  volcanicRiderArrow(shot, T.t - 0.015, riderBand);
+  if (arrow.position.distanceToSquared(riderBand) > 1e-6) {
+    arrow.quaternion.setFromUnitVectors(volcanicUp, riderDirection.subVectors(arrow.position, riderBand).normalize());
+  } else arrow.quaternion.setFromUnitVectors(volcanicUp, riderDirection.subVectors(shot.end, shot.start).normalize());
+  for (const [i, sprite] of tail.entries()) {
+    const time = T.t - (i + 1) * 0.019;
+    if (time < shot.release) break;
+    sprite.visible = true;
+    volcanicRiderArrow(shot, time, sprite.position);
+    sprite.position.y += i * 0.031;
+    const life = 1 - i / tail.length;
+    sprite.scale.setScalar((0.49 + i * 0.057) * (0.93 + 0.10 * Math.sin(i * 4 + T.t * 40)));
+    sprite.material.opacity = life * 0.82;
+  }
+}
+
+function renderVolcanicRaid(T, art) {
+  const raid = T.volcanic.riders;
+  if (raid.pairs.length && !art.ready) prepareVolcanicRaid(art);
+  for (const [slot, model] of art.pairs.entries()) {
+    const pair = raid.pairs[slot], fall = pair?.fall;
+    const shot = !T.crossing.death && !T.end ? raid.shots.find(arrow => arrow.pair === pair) : null;
+    const ready = art.ready && Boolean(pair);
+    model.group.visible = ready && !fall;
+    model.mountGroup.visible = model.group.visible;
+    model.saddleFrame.visible = model.shadow.visible = ready && (!fall || fall.age < fall.fadeAt);
+    if (model.group.visible) renderVolcanicRider(T, pair, model, shot);
+    if (model.saddleFrame.visible) renderVolcanicRiderSaddle(pair, model);
+    renderVolcanicRiderShot(T, shot, art.flights[slot]);
+  }
+  renderVolcanicRiderFalls(T, raid, art);
 }
 function renderVolcanicDanger(T, art) {
   const V = T.volcanic, C = T.crossing;
@@ -1982,5 +2509,6 @@ function renderVolcanicBridge(T) {
   renderVolcanicMage(T, art.mage);
   renderVolcanicShield(T, art.shield);
   renderVolcanicWarnings(T, art.warnings);
+  renderVolcanicRaid(T, art.raid);
   renderVolcanicSpells(T, art);
 }

@@ -71,8 +71,21 @@
   .title-actions button { min-height: 52px; border-color: #d0aaf2; color: #fff3df;
     font-size: 16px; background: linear-gradient(180deg, #674197, #482768); box-shadow: 0 9px 24px #28112da8; }
   .title-actions button:hover { background: linear-gradient(180deg, #774ba9, #563178); }
-  .title-actions :is(#play-level-one, #open-levels) { min-height: 44px; font-size: 14px; border-color: #a5826b; background: #302437; }
-  .title-actions :is(#play-level-one, #open-levels):hover { background: #48344e; }
+  .title-actions :is(#play-level-one, #open-levels, #try-horse) { min-height: 44px; font-size: 14px; border-color: #a5826b; background: #302437; }
+  .title-actions :is(#play-level-one, #open-levels, #try-horse):hover { background: #48344e; }
+  #try-horse { grid-column: 1 / -1; }
+  #horse-trial-controls { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+  .horse-trial-top, .horse-trial-bottom { position: absolute; inset-inline: 4%; display: flex; justify-content: space-between; gap: 8px; }
+  .horse-trial-top { top: 2%; }
+  .horse-trial-bottom { bottom: 5%; align-items: end; }
+  .horse-trial-steer { display: flex; gap: 8px; }
+  #horse-trial-controls button { box-sizing: border-box; min-width: 46px; min-height: 44px; padding: 0 12px; border-radius: 8px;
+    border: 1px solid #e1bd80; background: #2b2035e8; color: #fff0cf; font: bold 15px Georgia, serif;
+    box-shadow: 0 3px 10px #120b1c56; pointer-events: auto; touch-action: manipulation; cursor: pointer; }
+  #horse-trial-controls button:active { background: #684a66; }
+  #horse-trial-controls #horse-trial-jump { min-width: 74px; min-height: 59px; font-size: 17px; border-radius: 14px;
+    background: #664939ed; }
+  #horse-trial-controls #horse-trial-retry { margin-inline: auto; }
   #level-picker { width: min(calc(100% - 24px), 345px); max-height: calc(100% - 24px); overflow: auto;
     box-sizing: border-box; padding: clamp(16px, 3vh, 24px); border: 1px solid #b48d5d; border-radius: 13px;
     background-color: #251a30;
@@ -128,6 +141,21 @@
   <div class="title-actions" id="title-actions" hidden>
     <button type="button" id="play-level-one">Play Level 1</button>
     <button type="button" id="open-levels" aria-haspopup="dialog" aria-controls="level-picker">Niveles</button>
+    <button type="button" id="try-horse">Probar caballo</button>
+  </div>
+  <div id="horse-trial-controls" lang="es" hidden>
+    <div class="horse-trial-top">
+      <button type="button" id="horse-trial-exit">Volver al menú</button>
+      <button type="button" id="horse-trial-pause">Pausa</button>
+    </div>
+    <div class="horse-trial-bottom">
+      <div class="horse-trial-steer" id="horse-trial-steer">
+        <button type="button" data-horse-lane="-1" aria-label="Ir a la izquierda">←</button>
+        <button type="button" data-horse-lane="1" aria-label="Ir a la derecha">→</button>
+      </div>
+      <button type="button" id="horse-trial-retry" hidden>Repetir prueba</button>
+      <button type="button" id="horse-trial-jump">Saltar</button>
+    </div>
   </div>
   <dialog id="level-picker" lang="es" aria-labelledby="levels-title">
     <h2 id="levels-title">Niveles</h2>
@@ -146,6 +174,10 @@
       </button>
       <button class="level-choice" type="button" data-level="4" aria-label="Nivel 4 Bloqueado" disabled>
         4 <span class="level-indicator" aria-hidden="true" hidden>✓</span>
+        <span class="level-lock" aria-hidden="true"></span>
+      </button>
+      <button class="level-choice" type="button" data-level="5" aria-label="Nivel 5 Bloqueado" disabled>
+        5 <span class="level-indicator" aria-hidden="true" hidden>✓</span>
         <span class="level-lock" aria-hidden="true"></span>
       </button>
     </div>
@@ -229,11 +261,13 @@
 <script src="assets/models/siege_catapult.glb.js"></script>
 <script src="assets/models/catapult_boulder.glb.js"></script>
 <script src="assets/models/obsidian_golem.glb.js"></script>
+<script src="assets/models/levelTwoMotion.js"></script>
 <script src="assets/models/dragon_ceniza.glb.js"></script>
 <script src="assets/models/tree.glb.js"></script>
 <script src="assets/models/levelThreeBridgeArt.js"></script>
 <script src="assets/models/levelThreePolishArt.js"></script>
 <script src="assets/models/levelThreeSceneArt.js"></script>
+<script src="assets/models/levelThreeWaterAndChain.js"></script>
 <script src="assets/models/levelThreeBurningRocks.js"></script>
 <script src="assets/models/levelFourVolcanicArt.js"></script>
 <script src="assets/models/orc_forest.glb.js"></script>
@@ -248,6 +282,7 @@
 <script src="assets/models/troll_krea_rig.glb.js"></script>
 <script src="assets/models/trollPreviewArt.js"></script>
 <script src="assets/models/ogre_krea_rig.glb.js"></script>
+<script src="assets/models/ogre_tripo_rig.glb.js"></script>
 <script src="assets/models/ironOgreMaterial.js"></script>
 <script src="assets/models/magician.glb.js"></script>
 <script src="assets/models/marine_guardian.glb.js"></script>
@@ -255,6 +290,9 @@
 <script src="assets/volcanic_bridge.js"></script>
 <script src="assets/models/levelFourSeaArt.js"></script>
 <script src="assets/sea_finale.js"></script>
+<script src="assets/horse_trial.js"></script>
+<script src="assets/models/horse_guard_animations.js"></script>
+<script src="assets/horse_level.js"></script>
 <script src="assets/level_one_water.js"></script>
 <script src="assets/models/levelOneBridgeEdgeArt.js"></script>
 <script src="assets/models/levelOneDrawbridgeArt.js"></script>
@@ -409,6 +447,7 @@ function pauseGame() {
   drag.on = false; drag.dx = 0;
   cancelBannerAim();
   cancelCrossingInput();
+  if (scene === 'horseTrial') horseTrial.pause();
   if ((scene === 'play' || scene === 'bridgeRaid' || scene === 'crossing' || scene === 'forestArrival') && !state.end) scene = 'pause';
 }
 document.addEventListener('visibilitychange', () => {
@@ -498,6 +537,7 @@ function startAudio() {
   if (state.level === 2 && !audio.clips.dragonRoar) {
     audio.clips.dragonRoar = makeDragonRoar(audio.ac);
     audio.clips.dragonBreath = makeDragonBreath(audio.ac);
+    combatSampleBank('golemStoneStep');
   }
   if (state.level === 1 && !audio.samples?.trollStep) {
     combatSampleBank('trollStep');
@@ -551,8 +591,9 @@ const combatSounds = {
   latch: { duration: 0.17, pitch: 490, ring: 0.053, body: 0.18, snap: 0.53, air: 0.05 },
   wing: { duration: 0.36, pitch: 76, ring: 0.115, body: 0.032, snap: 0, air: 0.85, rise: 0.057, tail: 0.095 },
   footfall: { duration: 0.23, pitch: 68, ring: 0.064, body: 0.49, snap: 0.19, air: 0.36, grit: 0.015, tail: 0.056, lowNoise: true },
-  trollStep: { duration: 0.24, pitch: 103, ring: 0.068, body: 0.48, snap: 0.38, air: 0.37, grit: 0.013, tail: 0.059 },
-  ogreStep: { duration: 0.32, pitch: 77, ring: 0.095, body: 0.55, snap: 0.31, air: 0.43, grit: 0.017, tail: 0.088 },
+  golemStoneStep: { duration: 0.24, pitch: 49, ring: 0.048, body: 0.63, snap: 0.41, air: 0.34, grit: 0.008, tail: 0.048 },
+  trollStep: { duration: 0.20, pitch: 75, ring: 0.038, body: 0.55, snap: 0.16, air: 0.32, grit: 0.008, tail: 0.049, lowNoise: true },
+  ogreStep: { duration: 0.27, pitch: 60, ring: 0.052, body: 0.65, snap: 0.20, air: 0.38, grit: 0.010, tail: 0.063, lowNoise: true },
   ogreFall: { duration: 0.43, pitch: 60, ring: 0.115, body: 0.53, snap: 0.49, air: 0.42, grit: 0.045, tail: 0.12, lowNoise: true },
   waterSplash: { duration: 0.54, pitch: 95, ring: 0.047, body: 0.33, snap: 0.41, air: 1.25, grit: 0.019, rise: 0.018, tail: 0.15 },
   rubyCrack: { duration: 0.23, pitch: 1420, ring: 0.041, body: 0.22, snap: 0.67, air: 0.29, grit: 0.008, rise: 0.007, tail: 0.046 },
@@ -772,13 +813,15 @@ function arrowImpact(target) {
     playCombat(sample, volume * (levelOne ? 0.79 : 1), 0, sample, 1, levelOne);
   }
 }
-function golemStep(golem, distance) {
-  const stride = 1.9;
-  if (distance <= 0 || golem.d > 62) return;
-  golem.stride = (golem.stride ?? stride) - distance;
-  if (golem.stride > 0) return;
-  golem.stride += stride;
-  if (soundAllowed('footfall', 0.22)) playCombat('footfall', 0.15 + 0.43 * (1 - golem.d / 62));
+function golemStep(golem) {
+  if (!soundAllowed('golemStoneStep', 0.14)) return;
+  const { lerp, smoothstep } = THREE.MathUtils;
+  const proximity = 1 - smoothstep(golem.d, GOLEM_SLAM.stopDepth, GOLEM_SLAM.startDepth);
+  const volume = lerp(0.24, 0.69, proximity);
+  playCombat('golemStoneStep', volume * 0.78);
+  const stone = audio.clips.stoneCrash;
+  if (stone) playSample(stone, volume * 0.53, 0.008, 1.18, 0.15);
+  else playCombat('splinter', volume * 0.25, 0.008, 'splinter', 0.86);
 }
 function sfx(name) {
   if (!soundAllowed(name, name === 'kill' ? 0.18 : name === 'eagleCry' ? 0.14 : name === 'eagle' || name === 'archerFall' ? 0.24 : 0)) return;
@@ -797,6 +840,11 @@ function sfx(name) {
       break;
     case 'cage': playCombat('latch', 0.42); playCombat('splinter', 0.66, 0.028); playCombat('latch', 0.19, 0.096); break;
     case 'cageHelp': if (audio.clips.cageHelp) playSample(audio.clips.cageHelp, 0.91); break;
+    case 'archersJoin':
+      tone(523, 0.23, 'sine', 0.18);
+      tone(659, 0.27, 'sine', 0.15, 0, 0.085);
+      tone(1047, 0.35, 'sine', 0.12, 0, 0.17);
+      break;
     case 'chest':
       playCombat('latch', 0.60);
       playCombat('footfall', 0.27, 0.07);
@@ -1394,16 +1442,26 @@ function mClub() {
   return build(p).translate(0, -0.3, 0);
 }
 // The ogre's war hammer: an iron-banded haft along +y from the grip end, a heavy iron head with a spike on top.
-function mHammer() {
+function mHammer(grip = null) {
   const p = M(), haft = '#4a3626';
-  add(p, new THREE.CylinderGeometry(0.07, 0.065, 1.7, 8), haft, 0, 0, 0.85, 0);
-  for (const y of [0.2, 0.75, 1.3]) add(p, new THREE.CylinderGeometry(0.085, 0.085, 0.08, 8), C.iron, 1, 0, y, 0);
-  add(p, G.cyl, C.leather, 0, 0, 0.3, 0, 0.085, 0.3, 0.085);                                       // leather wrap at the grip
+  add(p, new THREE.CylinderGeometry(0.07, 0.065, 1.7, 8, grip ? 8 : 1), haft, 0, 0, 0.85, 0);
+  for (const y of grip ? [0.065, 0.75, 1.3] : [0.2, 0.75, 1.3]) {
+    add(p, new THREE.CylinderGeometry(0.085, 0.085, 0.08, 8), C.iron, 1, 0, y, 0);
+  }
+  add(p, G.cyl, C.leather, 0, 0, 0.3, 0, 0.085, grip ? 0.40 : 0.3, 0.085);                                       // leather wrap at the grip
   add(p, G.box, C.iron, 1, 0, 1.72, 0, 0.75, 0.38, 0.38);                                         // the head
   for (const s of [1, -1]) add(p, G.box, C.steel, 1, s * 0.4, 1.72, 0, 0.06, 0.44, 0.44);         // striking faces
   add(p, G.box, C.steel, 1, 0, 1.72, 0, 0.78, 0.08, 0.4);                                         // a bright band round the head
   add(p, G.cone, C.steel, 1, 0, 2.05, 0, 0.09, 0.3, 0.09);                                        // spike on top
-  return build(p);
+  const hammer = build(p);
+  if (!grip) return hammer;
+  const positions = hammer.attributes.position;
+  for (let i = 0; i < positions.count; i++) {
+    const taper = THREE.MathUtils.lerp(grip.shaftScale, 1, THREE.MathUtils.smoothstep(positions.getY(i), 0.51, 0.72));
+    positions.setXYZ(i, positions.getX(i) * taper, positions.getY(i) - 0.3, positions.getZ(i) * taper);
+  }
+  hammer.computeVertexNormals();
+  return hammer;
 }
 // The shape follows the hand's Y axis from the mouthpiece to the hollow bell.
 function mHorn(withHandle = false) {
@@ -1603,7 +1661,7 @@ const RUNE_STYLE = {
   pulseBad: { edge: '#f48fdb', value: '#ffe3ff', outline: '#3a1c41', cloth: ['#532953', '#824582', '#f48fdb', '#f5c486'] },
 };
 const DIVINE_RUNE = { at: 35, depth: 102, stopDepth: 88, hp: 12, radius: 5.7, targets: 14, effectTime: 0.86 };
-const FIRE_CAGE = { arrivals: [15, 41, 66, 88], depth: 67, radius: 5.2, burnTime: 1.55, effectTime: 1.78 };
+const FIRE_CAGE = { arrivals: [15, 41, 66, 88], depth: 67, radius: 7.1, burnTime: 1.55, effectTime: 1.78 };
 const runeKind = e => e.runeReward ?? (e.pulse != null ? (e.good ? 'pulseGood' : 'pulseBad') : e.divine ? 'divine' : e.good ? 'good' : 'bad');
 const CART = { deck: 0.62, rampTop: 1.2, rampEnd: 2.36, scale: 0.94, exit: 0.68 };
 const CHEST_HINGE = { y: 0.92, z: -0.72 };
@@ -1776,7 +1834,18 @@ const SIEGE = {
   windup: 0.60, flight: 1.02, recoil: 0.59, radius: 1.18,
   approachSpeed: 5.1, stride: 2.05, settleDistance: 2.8,
 };
-const GOLEM_STRIDE = 3.05;
+const LEVEL_TWO_MOTION = window.LEVEL_TWO_MOTION;
+const GOLEM_STRIDE = LEVEL_TWO_MOTION?.running.stride ?? 3.05;
+const GOLEM_STEP_CONTACTS = LEVEL_TWO_MOTION?.running.contacts ?? [0, 0.5];
+const BRUTE_KICK = LEVEL_TWO_MOTION?.kick;
+const BRUTE_STRAFE_LEFT = LEVEL_TWO_MOTION?.strafeLeft;
+const BRUTE_STRAFE_RIGHT = LEVEL_TWO_MOTION?.strafeRight;
+const BRUTE_DEATH = LEVEL_TWO_MOTION?.bruteDeath;
+const BRUTE_SCALE = 0.88;
+const BRUTE_KICK_DEPTH = BRUTE_KICK ? Math.hypot(...BRUTE_KICK.hit) * BRUTE_SCALE / DZ + 0.15 : 0;
+const SIEGE_BRUTES = { arrivals: [9, 28, 46], capacity: 4, size: BRUTE_SCALE, speed: 6.6, kickRecovery: 0.45 };
+const WAVE_CHEST = { at: 21, depth: 68, lane: 0.46, hitsPerSide: 3 };
+const SEA_WAVES = { count: 3, interval: 0.43, start: -7, end: 119, travel: 2.25, bossDamage: 0.08 };
 const OGRE_ESCORTS = 6;
 const METEOR = { flight: 1.42, radius: 2.05, damage: 5, opening: [0.95, 2.20, 3.45, 4.70] };
 const DRAGON_BOSS = { entrance: 3.5, ground: 3.10, flight: 4.65, entranceRoar: 0.63, returnRoarLead: 1.90,
@@ -1956,6 +2025,7 @@ const IM = {
   soloFight: inst(new THREE.BufferGeometry(), 70),
   hornMount: inst(new THREE.BufferGeometry(), 1),
   eagleFlap: inst(new THREE.BufferGeometry(), 6), eagleGlide: inst(new THREE.BufferGeometry(), 6),
+  tripoEagleFlap: inst(new THREE.BufferGeometry(), 6), tripoEagleGlide: inst(new THREE.BufferGeometry(), 6),
   forestEagleFlap: inst(new THREE.BufferGeometry(), Math.max(FOREST_EAGLES.count, VOLCANIC_BRIDGE.eagleCount)),
   forestEagleGlide: inst(new THREE.BufferGeometry(), Math.max(FOREST_EAGLES.count, VOLCANIC_BRIDGE.eagleCount)),
   thrower: inst(mThrower(), 140),
@@ -2010,6 +2080,12 @@ function paintedPropGeometry(source) {
   return geometry;
 }
 const levelThreePolish = window.LEVEL_THREE_POLISH;
+const levelThreeWaterAndChain = window.LEVEL_THREE_WATER_AND_CHAIN;
+function forestDetailTexture(picture) {
+  const texture = new THREE.TextureLoader().load('data:image/webp;base64,' + picture);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
 const polishGeometries = new Map();
 function polishGeometry(key) {
   if (!polishGeometries.has(key)) polishGeometries.set(key, paintedPropGeometry(levelThreePolish.props[key]));
@@ -2148,12 +2224,13 @@ if (levelThreePolish) {
 }
 const pulseSeals = new THREE.InstancedMesh(new THREE.RingGeometry(0.28, 0.365, 6),
   new THREE.MeshBasicMaterial({ toneMapped: false }), 24);
+const captiveIron = forestDetailTexture(levelThreeWaterAndChain.iron);
 const captiveCollars = new THREE.InstancedMesh(new THREE.TorusGeometry(0.167, 0.045, 6, 15).scale(1, 1.12, 0.8),
-  new THREE.MeshStandardMaterial({ metalness: 0.60, roughness: 0.48, color: 0xd4b58e, emissive: 0x524035,
-    emissiveIntensity: 0.62 }), 12);
-const captiveChains = new THREE.InstancedMesh(new THREE.TorusGeometry(0.091, 0.029, 4, 8).scale(0.64, 1.42, 1),
-  new THREE.MeshStandardMaterial({ metalness: 0.60, roughness: 0.52, color: 0xb6a798, emissive: 0x51413a,
-    emissiveIntensity: 0.57 }), 144);
+  new THREE.MeshStandardMaterial({ map: captiveIron, metalness: 0.55, roughness: 0.55, color: 0xb9a48d,
+    emissiveMap: captiveIron, emissive: 0x7d6956, emissiveIntensity: 0.49 }), 12);
+const captiveChains = new THREE.InstancedMesh(paintedPropGeometry(levelThreeWaterAndChain.chain),
+  new THREE.MeshStandardMaterial({ map: captiveIron, vertexColors: true, metalness: 0.55, roughness: 0.53,
+    color: 0xe0d7c6, emissiveMap: captiveIron, emissive: 0x9c8874, emissiveIntensity: 0.58 }), 144);
 for (const mesh of [pulseSeals, captiveCollars, captiveChains]) {
   mesh.count = 0; mesh.frustumCulled = false; world.add(mesh);
 }
@@ -2167,11 +2244,12 @@ const animalFallMaterials = {};
 const ENEMY_FALL_CAP = 18, ENEMY_FALL_FRAMES = 18, ENEMY_FALL_FADE = 0.32;
 const HYENA_FALL = { motion: 1.16, linger: 0.20, settle: 0.79, dust: 0.65, sink: 1.3 };
 const HYENA_FLIP_TIME = 0.91;
-const HYENA_RUN_STRIDE = 2.3; // metres per cycle for the unscaled model
+const HYENA_RUN_STRIDE = 1.74; // metres per cycle for the unscaled Tripo hyena
 const HYENA_SHAKE_CYCLES = 2;
 const HYENA_BITE = { impact: 0.24, duration: 0.59, contactFrame: 0.63 };
 const HYENA_RUN_CAP = IM.wolf.instanceMatrix.count + IM.hyena.instanceMatrix.count;
 const ENEMY_FALL = {
+  siegeBrute: { motion: 0.92, linger: 0.18, settle: 0.66, dust: 0.88, sink: 1.9 },
   grunt: { motion: 1.05, linger: 0.20, settle: 0.59, dust: 0.55, sink: 1.3 },
   thrower: { motion: 1.05, linger: 0.20, settle: 0.59, dust: 0.55, sink: 1.3 },
   hyena: HYENA_FALL,
@@ -2235,7 +2313,9 @@ const arrowEmbers = new THREE.Points(arrowEmberGeometry, new THREE.ShaderMateria
         vec2 q = abs(gl_PointCoord - 0.5);
         float crossWidth = min(q.x + 0.18 * q.y, q.y + 0.18 * q.x);
         float star = (1.0 - smoothstep(0.038, 0.096, crossWidth)) * (1.0 - smoothstep(0.12, 0.48, max(q.x, q.y)));
-        vec3 tint = mix(vec3(0.60, 0.25, 1.0), vec3(1.0, 0.90, 1.0), star);
+        vec3 tint = style.y < -2.5
+          ? mix(vec3(1.0, 0.71, 0.23), vec3(1.0, 1.0, 0.84), star)
+          : mix(vec3(0.60, 0.25, 1.0), vec3(1.0, 0.90, 1.0), star);
         gl_FragColor = vec4(tint, (star * 0.92 + fade * 0.25) * style.x);
       } else if (style.y < -0.5) {
         vec3 gold = mix(vec3(0.93, 0.55, 0.10), vec3(1.0, 0.98, 0.65), heat);
@@ -2259,7 +2339,7 @@ const MODEL_SPEC = { // dimensions and rotation into the game's axes
     rescue_cart: { mesh: IM.rescueCart, size: [2.24, 0.98, 4.6], yaw: -Math.PI / 2, textureLimit: 768 },
   }),
   supply_chest: { mesh: IM.supplyChest, lid: IM.chestLid, size: [2.15, 1.55, 1.63], yaw: 0, textureLimit: 768 },
-  siege_goblin: { mesh: IM.siegeGoblin, size: [3.72, 3.82, 1.60], yaw: 0, textureLimit: 768, paint: tintSiegeGoblin },
+  siege_goblin: { mesh: IM.siegeGoblin, authoredSkin: true, textureLimit: 1024 },
   siege_catapult: { mesh: IM.siegeCatapult, arm: IM.siegeArm, size: [2.55, 2.50, 3.80], yaw: 0, textureLimit: 768 },
   catapult_boulder: { mesh: IM.boulder, size: [0.84, 0.83, 0.87], yaw: 0, airborne: true, matte: true, textureLimit: 512 },
   obsidian_golem: { mesh: golemShell, size: [6.2, 5.5, 2.28], yaw: 0, textureLimit: 1024 },
@@ -2280,10 +2360,16 @@ function glbBuffer(b64) {
   for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
   return u.buffer;
 }
-function makeTrollClub(art) {
+function makeTrollClub(art, shaftScale = 1) {
   const { positions, colors, indices, counts } = art.club;
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(glbBuffer(positions)), 3));
+  const vertices = new Float32Array(glbBuffer(positions));
+  for (let i = 0; i < vertices.length; i += 3) {
+    const taper = THREE.MathUtils.lerp(shaftScale, 1, THREE.MathUtils.smoothstep(vertices[i + 1], 0.25, 0.58));
+    vertices[i] *= taper;
+    vertices[i + 2] *= taper;
+  }
+  geometry.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(glbBuffer(colors)), 3, true));
   geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(glbBuffer(indices)), 1));
   let start = 0;
@@ -2327,7 +2413,7 @@ function modelIndex(name, part, original, compact = false) {
 let modelStatus = 'no models';
 // A small GLB reader: geometry at once (positions, uvs, normals, indices, node transforms),
 // the texture when its image has decoded. Enough for the image-to-3D exports we use.
-function readGLB(buf) {
+function readGLB(buf, readSkin = false) {
   const dv = new DataView(buf);
   if (dv.getUint32(0, true) !== 0x46546C67) throw new Error('not a GLB');
   let off = 12, json = null, bin = null;
@@ -2359,6 +2445,11 @@ function readGLB(buf) {
       g.setAttribute('position', new THREE.BufferAttribute(acc(pr.attributes.POSITION), 3));
       if (pr.attributes.TEXCOORD_0 !== undefined) g.setAttribute('uv', new THREE.BufferAttribute(acc(pr.attributes.TEXCOORD_0), 2));
       if (pr.attributes.NORMAL !== undefined) g.setAttribute('normal', new THREE.BufferAttribute(acc(pr.attributes.NORMAL), 3));
+      const { JOINTS_0, WEIGHTS_0 } = pr.attributes;
+      if (readSkin && JOINTS_0 !== undefined && WEIGHTS_0 !== undefined) {
+        g.setAttribute('skinIndex', new THREE.BufferAttribute(acc(JOINTS_0), 4));
+        g.setAttribute('skinWeight', new THREE.BufferAttribute(acc(WEIGHTS_0), 4, Boolean(json.accessors[WEIGHTS_0].normalized)));
+      }
       if (pr.indices !== undefined) g.setIndex(new THREE.BufferAttribute(acc(pr.indices), 1));
       g.applyMatrix4(world); geos.push({ g, mat: pr.material });
     }
@@ -2433,51 +2524,15 @@ function splitSiegeArm(geometry) {
   geometry.setIndex(frame);
   return moving;
 }
-function tintSiegeGoblin(canvas, geometry) {
-  const { width, height } = canvas;
-  const mask = document.createElement('canvas');
-  mask.width = width; mask.height = height;
-  const layer = mask.getContext('2d');
-  const { position, uv } = geometry.attributes, indices = geometry.index.array;
-  // Mark exposed skin on the fitted geometry, including the hands beside the trousers.
-  layer.fillStyle = layer.strokeStyle = '#fff';
-  layer.lineWidth = 1.7;
-  for (let offset = 0; offset < indices.length; offset += 3) {
-    const a = indices[offset], b = indices[offset + 1], c = indices[offset + 2];
-    const y = (position.getY(a) + position.getY(b) + position.getY(c)) / 3;
-    const x = Math.abs((position.getX(a) + position.getX(b) + position.getX(c)) / 3);
-    if (y < 1.72 && (y < 0.96 || x < 1.14)) continue;
-    layer.beginPath();
-    layer.moveTo(uv.getX(a) * width, uv.getY(a) * height);
-    layer.lineTo(uv.getX(b) * width, uv.getY(b) * height);
-    layer.lineTo(uv.getX(c) * width, uv.getY(c) * height);
-    layer.closePath(); layer.fill(); layer.stroke();
-  }
-  const paint = canvas.getContext('2d'), image = paint.getImageData(0, 0, width, height);
-  const opacity = layer.getImageData(0, 0, width, height).data, pixels = image.data;
-  for (let i = 0; i < pixels.length; i += 4) {
-    if (!opacity[i + 3]) continue;
-    const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
-    // Keep warm details in the snout and near-neutral highlights on the tusks.
-    const olive = THREE.MathUtils.smoothstep(g / Math.max(1, r), 0.66, 0.83)
-      * THREE.MathUtils.smoothstep((g - b) / Math.max(1, g), 0.12, 0.33);
-    const mix = olive * opacity[i + 3] / 255;
-    const light = r * 0.28 + g * 0.57 + b * 0.15;
-    pixels[i] = THREE.MathUtils.lerp(r, 0.94 * light + 10, mix);
-    pixels[i + 1] = THREE.MathUtils.lerp(g, 0.86 * light + 8, mix);
-    pixels[i + 2] = THREE.MathUtils.lerp(b, 1.08 * light + 20, mix);
-  }
-  paint.putImageData(image, 0, 0);
-}
 async function loadModel(name, spec) {
   const b64 = window.GLB?.[name];
   if (!b64) return null;
   try {
-    const { geo: g, image } = readGLB(glbBuffer(b64));
+    const { geo: g, image } = readGLB(glbBuffer(b64), spec.authoredSkin);
     if (!g) throw new Error('no mesh');
     g.setIndex(modelIndex(name, 0, g.index));
     if (spec.prepare) spec.prepare(g);
-    else {
+    else if (spec.size) {
       g.rotateY(spec.yaw);
       g.computeBoundingBox();
       const bb = g.boundingBox, size = bb.getSize(new THREE.Vector3());
@@ -2549,16 +2604,16 @@ async function loadModel(name, spec) {
   }
 }
 const modelAssets = Object.fromEntries(Object.entries(MODEL_SPEC).map(([name, spec]) => [name, loadModel(name, spec)]));
-const siegeCrews = [];
+const siegeCrews = [], siegeBrutes = [];
 const SIEGE_ARM_REST = [-1, 1].map(side => ({
-  anchor: new THREE.Vector3(side * 0.83, 2.69, -0.04),
-  joint: new THREE.Vector3(side * 1.23, 2.12, 0.10),
-  tip: new THREE.Vector3(side * 1.56, 1.57, 0.20),
+  anchor: new THREE.Vector3(side * 0.87, 2.70, -0.115),
+  joint: new THREE.Vector3(side * 1.31, 2.08, -0.19),
+  tip: new THREE.Vector3(side * 1.62, 1.48, 0.045),
 }));
 const SIEGE_LEG_REST = [-1, 1].map(side => ({
-  anchor: new THREE.Vector3(side * 0.51, 1.41, -0.115),
-  joint: new THREE.Vector3(side * 0.60, 0.77, 0.025),
-  tip: new THREE.Vector3(side * 0.76, 0.30, -0.17),
+  anchor: new THREE.Vector3(side * 0.52, 1.42, -0.105),
+  joint: new THREE.Vector3(side * 0.63, 0.78, 0.025),
+  tip: new THREE.Vector3(side * 0.755, 0.285, -0.125),
 }));
 function makeLimb(parent, bones, { anchor, joint, tip }, withFoot = false) {
   const upper = new THREE.Bone(), lower = new THREE.Bone();
@@ -2571,48 +2626,23 @@ function makeLimb(parent, bones, { anchor, joint, tip }, withFoot = false) {
   }
   return { upper, lower, foot, anchor, tip, upperVector: joint.clone().sub(anchor), lowerVector: tip.clone().sub(joint) };
 }
-function makeSiegeCrew(asset) {
-  const geometry = asset.geometry.clone();
-  const count = geometry.attributes.position.count;
-  const joints = new Uint16Array(count * 4), weights = new Float32Array(count * 4);
-  const positions = geometry.attributes.position;
-  for (let i = 0; i < count; i++) {
-    const x = positions.getX(i), y = positions.getY(i), distance = Math.abs(x);
-    const index = i * 4;
-    if (y < 1.62 && distance < 1.13) {
-      const leg = (1 - THREE.MathUtils.smoothstep(y, 1.04, 1.62)) * THREE.MathUtils.smoothstep(distance, 0.08, 0.28);
-      const lower = 1 - THREE.MathUtils.smoothstep(y, 0.64, 0.91);
-      const foot = 1 - THREE.MathUtils.smoothstep(y, 0.22, 0.38);
-      const upper = x < 0 ? 5 : 8;
-      joints[index + 1] = upper;
-      joints[index + 2] = upper + 1;
-      joints[index + 3] = upper + 2;
-      weights[index] = 1 - leg;
-      weights[index + 1] = leg * (1 - lower);
-      weights[index + 2] = leg * lower * (1 - foot);
-      weights[index + 3] = leg * lower * foot;
-      continue;
-    }
-    const influence = THREE.MathUtils.smoothstep(distance, 0.68, 1.14)
-      * THREE.MathUtils.smoothstep(y, 0.90, 1.17) * (1 - THREE.MathUtils.smoothstep(y, 2.94, 3.38));
-    const lower = THREE.MathUtils.smoothstep(distance, 1.09, 1.44);
-    const upper = x < 0 ? 1 : 3;
-    joints[index + 1] = upper; joints[index + 2] = upper + 1;
-    weights[index] = 1 - influence; weights[index + 1] = influence * (1 - lower); weights[index + 2] = influence * lower;
-  }
-  geometry.setAttribute('skinIndex', new THREE.BufferAttribute(joints, 4));
-  geometry.setAttribute('skinWeight', new THREE.BufferAttribute(weights, 4));
-  for (let index = 0; index < SIEGE.crews; index++) {
-    const material = asset.material.clone(), mesh = new THREE.SkinnedMesh(geometry, material);
+function makeSiegeCrew({ geometry, material }, pool, capacity) {
+  if (!geometry.hasAttribute('skinIndex') || !geometry.hasAttribute('skinWeight')) return;
+  for (let index = 0; index < capacity; index++) {
+    const mesh = new THREE.SkinnedMesh(geometry, material.clone());
     const root = new THREE.Bone(), bones = [root];
     const arms = SIEGE_ARM_REST.map(arm => makeLimb(root, bones, arm));
     const legs = SIEGE_LEG_REST.map(leg => makeLimb(root, bones, leg, true));
     mesh.add(root); mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(bones));
     mesh.castShadow = true; mesh.visible = false; mesh.frustumCulled = false; world.add(mesh);
-    siegeCrews.push({ mesh, root, arms, legs });
+    pool.push({ mesh, root, arms, legs });
   }
 }
-modelAssets.siege_goblin.then(asset => { if (asset) makeSiegeCrew(asset); });
+modelAssets.siege_goblin.then(asset => {
+  if (!asset) return;
+  makeSiegeCrew(asset, siegeCrews, SIEGE.crews);
+  makeSiegeCrew(asset, siegeBrutes, SIEGE_BRUTES.capacity);
+});
 
 let golemRig;
 modelAssets.obsidian_golem.then(async asset => {
@@ -2646,11 +2676,20 @@ modelAssets.obsidian_golem.then(async asset => {
   }, true));
   const pos = geometry.attributes.position;
   const joints = new Uint16Array(pos.count * 4), weights = new Float32Array(pos.count * 4);
+  const plates = window.OBSIDIAN_GOLEM_PLATES ? new Uint8Array(glbBuffer(window.OBSIDIAN_GOLEM_PLATES)) : null;
   const smooth = THREE.MathUtils.smoothstep;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), side = x < 0 ? 0 : 1, distance = Math.abs(x);
     const offset = i * 4;
-    if (y < 0.97 || (y < 2.50 && distance < 1.41)) {
+    // The detached stone plates follow their nearest joint as a single piece.
+    const region = plates?.[i];
+    if (region === 1) {
+      joints.set([1, 2 + side * 2, 0, 0], offset);
+      weights.set([0.46, 0.54, 0, 0], offset);
+    } else if (region >= 2 && region <= 5) {
+      joints[offset] = region === 5 ? 8 + side * 3 : (region === 2 ? 2 : 3) + side * 2;
+      weights[offset] = 1;
+    } else if (y < 0.97 || (y < 2.50 && distance < 1.41)) {
       // The feet keep a rigid boot while the knee and hip bend.
       const leg = (1 - smooth(y, 1.90, 2.50)) * smooth(distance, 0.08, 0.35);
       const shin = 1 - smooth(y, 1.10, 1.49), foot = 1 - smooth(y, 0.28, 0.57);
@@ -2691,7 +2730,8 @@ modelAssets.obsidian_golem.then(async asset => {
 });
 // -- Skinned figures: each rig animates one model, and every frame its pose is copied into
 // plain geometry that a crowd shares as instances (the crowd moves as one) or that a boss wears.
-const HYENA_SADDLE = new THREE.Vector3(0, 1.22, -0.18); // in the GLB's bind pose, centred on the leather seat
+// The mount and the rider share the anchor fitted to the saddle in the bind pose.
+const HYENA_SADDLE = new THREE.Vector3().fromArray(window.TRIPO_HYENA_SADDLE ?? [0, 1.22, -0.18]);
 const MOUNTED_HORN = { duration: 3.1, arrival: 0.76, soundAt: 0.98, blast: 1.99, startDepth: 49 };
 const RIG_SPECS = [
   { glb: 'elfTripo', clip: 'aim', left: 'left', right: 'right', height: 1.8, crowd: 'archer', prop: 'bow', bright: 'archer' },
@@ -2712,13 +2752,20 @@ const RIG_SPECS = [
   { glb: 'orcTripo', unifiedOrc: true, clip: null, height: 1.72, crowd: 'hornMount', mounted: true, mountedHorn: true, prop: 'horn', bright: 'orc' },
   { glb: 'eagle', clip: 'Flap', wingspan: 2.7, crowd: 'eagleFlap', bright: 'eagle' },
   { glb: 'eagle', clip: 'Glide', wingspan: 2.7, crowd: 'eagleGlide', bright: 'eagle' },
+  { glb: 'eagleTripo', clip: 'Flap', wingspan: 2.7, crowd: 'tripoEagleFlap', bright: 'eagle' },
+  { glb: 'eagleTripo', clip: 'Glide', wingspan: 2.7, crowd: 'tripoEagleGlide', bright: 'eagle' },
   { glb: 'trollk', clip: 'walk', fight: 'attack', fightWhen: () => state.ents.some(e => e.type === 'boss' && e.kind === 'troll' && e.swing),
     strikePose: duration => bossStrikePose('troll', duration),
     height: 3.9, prop: 'club', bright: 'troll', bosses: [['TROLL', null, 1]] },                                        // the person's own cave troll
   { glb: 'ogrek', clip: 'walk', fight: 'attack', groundAttack: true, fightWhen: () => state.ents.some(e => e.type === 'boss' && e.kind === 'ogre' && e.swing),
     strikePose: duration => bossStrikePose('ogre', duration),
-    height: 3.9, prop: 'hammer', bright: 'ogre', bosses: [['OGRE', null, 1.15],
+    height: 3.9, prop: 'hammer', bright: 'ogre', bosses: [
+      ...(window.GLB?.ogreTripo ? [] : [['OGRE', null, 1.15]]),
       ...Array.from({ length: OGRE_ESCORTS }, (_, i) => [`ESCORT_${i}`, null, 1])] },
+  { glb: 'ogreTripo', tripoOgre: true, clip: 'walk', fight: 'attack', groundAttack: true,
+    fightWhen: () => state.ents.some(e => e.type === 'boss' && e.kind === 'ogre' && e.swing),
+    strikePose: duration => bossStrikePose('ogre', duration),
+    height: 3.9, prop: 'hammer', bright: 'ogre', bosses: [['OGRE', null, 1.15]] },
   { glb: 'orckUnified', unifiedOrc: true, clip: null, height: 2.1, prop: 'horn', bright: 'orc', bosses: [['HORNER', null, 1]], hornActor: true },
   { glb: 'orcTripo', unifiedOrc: true, clip: null, height: 2.1, prop: 'horn', bright: 'orc', bosses: [['TRIPO_HORNER', null, 1]], hornActor: true, tripoHorn: true },
 ];
@@ -2782,9 +2829,19 @@ function introHornAnimation(bones, clip = window.INTRO_HORN_ACTION) {
   for (const track of tracks) track.rest = track.bone.quaternion.clone();
   return { ...clip, tracks };
 }
+function introHornRoarLoading(T) {
+  const actor = TRIPO_HORNER.userData;
+  return Boolean(T.hornRoar && !actor.ready && !actor.loadFailed);
+}
+function finishHornIntro() {
+  scene = 'play';
+  sceneT = 0;
+  state.banner = { txt: 'TO WAR!', t: 1.2, col: '#ffd55a' };
+}
 function introHornTiming(T) {
   const departure = Math.max(T.hornDuration * 0.48, T.hornDuration - HORN_DEPARTURE_LEAD);
-  return { cue: Math.min(window.INTRO_HORN_ACTION?.cue ?? 0.35, departure * 0.7), departure };
+  const cue = (window.INTRO_HORN_ACTION?.cue ?? 0.35) + (T.hornRoar?.lead ?? 0);
+  return { cue: Math.min(cue, departure * 0.7), departure };
 }
 function introHornTime(signal, timing, clip) {
   if (signal < timing.cue) return THREE.MathUtils.lerp(0, clip.cue, signal / timing.cue);
@@ -2808,6 +2865,14 @@ function poseIntroHorn(clip, T, signal, stride) {
     if (skip) aimed.copy(sampleHornRotation(keys, from, hornSkipKey).slerp(aimed, leave));
     bone.quaternion.slerp(aimed, 1 - stride);
   }
+  if (!clip.jaw) return 0;
+  const weight = frame => {
+    const index = Math.min(clip.jaw.length - 2, Math.floor(frame));
+    return THREE.MathUtils.lerp(clip.jaw[index], clip.jaw[index + 1], Math.min(1, frame - index));
+  };
+  const mouth = weight(time * clip.fps);
+  const opening = skip ? THREE.MathUtils.lerp(weight(from), mouth, leave) : mouth;
+  return opening * 0.78 * (1 - stride);
 }
 function weaponFingerPose(bones, directions) {
   const hand = bones.RightHand;
@@ -2825,6 +2890,42 @@ function weaponFingerPose(bones, directions) {
     }
   }
   return grip;
+}
+const ogreHammerHead = [[0, 1.90, 0]];
+for (const x of [-0.43, 0.43]) for (const y of [1.20, 1.64]) for (const z of [-0.22, 0.22]) {
+  ogreHammerHead.push([x, y, z]);
+}
+const hammerImpactTurn = new THREE.Quaternion();
+const hammerImpactUp = new THREE.Vector3(), hammerImpactAxis = new THREE.Vector3(), hammerImpactPoint = new THREE.Vector3();
+function fitOgreHammerImpact(R, time) {
+  const { lerp, smoothstep } = THREE.MathUtils;
+  if (time < 1.49 || time > 2.08) return;
+  const face = smoothstep(time, 1.57, OGRE_SLAM_FRAME) * (1 - smoothstep(time, 1.70, 1.87));
+  const hand = R.bones.RightHand, group = R.targets[0], grip = R.hammerPart.grip;
+  hammerImpactUp.set(0, 1, 0).applyQuaternion(hammerImpactTurn.copy(group.quaternion).invert());
+  const wristHeight = hand.getWorldPosition(hammerImpactPoint).applyMatrix4(R.norm).dot(hammerImpactUp);
+  hammerImpactUp.applyQuaternion(hand.getWorldQuaternion(hammerImpactTurn).invert());
+  hammerImpactAxis.crossVectors(R.hammerAxis, hammerImpactUp).normalize();
+  if (hammerImpactAxis.lengthSq() < 1e-6) return;
+  const height = pitch => {
+    hammerImpactTurn.setFromAxisAngle(hammerImpactAxis, pitch);
+    let lowest = Infinity;
+    for (const p of ogreHammerHead) {
+      const point = hammerImpactPoint.fromArray(p).multiplyScalar(tune.ogreHammerSize).applyMatrix4(grip);
+      lowest = Math.min(lowest, point.applyQuaternion(hammerImpactTurn).dot(hammerImpactUp));
+    }
+    return wristHeight + lowest;
+  };
+  const floor = 0.035, clearance = height(0);
+  const target = lerp(Math.max(floor, clearance), floor, face);
+  if (Math.abs(clearance - target) < 0.006) return;
+  let lo = -0.43, hi = 0.43;
+  for (let i = 0; i < 9; i++) {
+    const pitch = (lo + hi) / 2;
+    if (height(pitch) < target) lo = pitch;
+    else hi = pitch;
+  }
+  hand.quaternion.multiply(hammerImpactTurn.setFromAxisAngle(hammerImpactAxis, hi));
 }
 function groundOgreAttack(attack) {
   // Keep the lower body in its opening stance during the overhead windup.
@@ -2980,14 +3081,23 @@ function applyCrossingLook(rig, active) {
 }
 function makeRig(spec) {
   const b64 = window.GLB && window.GLB[spec.glb];
-  if (!b64 || !THREE.GLTFLoader) return;
+  if (!b64 || !THREE.GLTFLoader) {
+    if (spec.tripoHorn) TRIPO_HORNER.userData.loadFailed = true;
+    return;
+  }
   new THREE.GLTFLoader().parseAsync(glbBuffer(b64), '').then(async gltf => {
     const axe = spec.prop === 'axe' ? await modelAssets.orc_axe : null;
     const trollArt = spec.glb === 'trollk' ? window.TROLL_PREVIEW_ART : null;
+    const tripoTroll = spec.glb === 'trollk' ? window.TRIPO_TROLL_GRIP : null;
+    const tripoOgre = spec.tripoOgre ? window.TRIPO_OGRE_GRIP : null;
+    const fittedGrip = tripoOgre ?? tripoTroll;
     const ogreArt = spec.glb === 'ogrek' ? window.IRON_OGRE_MATERIAL : null;
     const root = gltf.scene; root.updateMatrixWorld(true);
     const skinned = []; root.traverse(o => { if (o.isSkinnedMesh) skinned.push(o); });
-    if (!skinned.length) return;
+    if (!skinned.length) {
+      if (spec.tripoHorn) TRIPO_HORNER.userData.loadFailed = true;
+      return;
+    }
     const clip = gltf.animations.find(a => a.name === spec.clip);
     if (spec.clip && !clip) throw new Error('missing clip ' + spec.clip);
     if (spec.saddle || spec.wingspan) {
@@ -3039,10 +3149,14 @@ function makeRig(spec) {
     const tripoMap = tripoCrowd ? await sharedRigTexture(texs.bodymat) : null;
     if (tripoCrowd && !tripoMap) throw new Error('Missing Tripo orc texture');
     const mats = [];
-    const animalSurface = (spec.glb === 'elephant' || spec.glb === 'hyena') && Boolean(skinned[0].material.normalMap);
-    const eagleSurface = spec.glb === 'eagle' && Boolean(skinned[0].material.normalMap);
+    const animalSurface = spec.glb === 'hyena'
+      ? Boolean(window.TRIPO_HYENA_SADDLE || skinned[0].material.normalMap)
+      : spec.glb === 'elephant' && Boolean(skinned[0].geometry.attributes.normal);
+    const eagleSurface = spec.glb === 'eagleTripo'
+      ? Boolean(skinned[0].geometry.attributes.normal)
+      : spec.glb === 'eagle' && Boolean(skinned[0].material.normalMap);
     const hornBody = spec.hornActor || spec.mountedHorn;
-    const enemyEagle = spec.wingspan ? IM[spec.crowd === 'eagleGlide' ? 'forestEagleGlide' : 'forestEagleFlap'] : null;
+    const enemyEagle = spec.glb === 'eagle' ? IM[spec.clip === 'Glide' ? 'forestEagleGlide' : 'forestEagleFlap'] : null;
     const ogreMaps = ogreArt && Promise.all([
       new THREE.TextureLoader().loadAsync(ogreArt.normal),
       new THREE.TextureLoader().loadAsync(ogreArt.surface)
@@ -3084,7 +3198,7 @@ function makeRig(spec) {
         mat.metalnessMap = surface;
         mat.needsUpdate = true;
       });
-      if (trollArt) {
+      if (trollArt && !tripoTroll) {
         const loader = new THREE.TextureLoader();
         for (const [property, image] of [['normalMap', trollArt.normal], ['roughnessMap', trollArt.roughness]]) {
           loader.load(image, texture => {
@@ -3150,7 +3264,7 @@ function makeRig(spec) {
         const weights = new Uint8Array(glbBuffer(drape));
         if (weights.length === n * 2) g.setAttribute('archerDrape', new THREE.BufferAttribute(weights, 2, true));
       }
-      let indices = hornBody ? src.index : modelIndex(spec.glb, index, src.index);
+      let indices = hornBody || fittedGrip ? src.index : modelIndex(spec.glb, index, src.index);
       if (fittedHorn && sm.material.name === 'Orco unificado · unas') {
         const leftNails = [];
         const joints = src.attributes.skinIndex, weights = src.attributes.skinWeight;
@@ -3167,11 +3281,22 @@ function makeRig(spec) {
       }
       if (indices) g.setIndex(indices);
       const vertices = indices !== src.index ? Uint32Array.from(new Set(indices.array)) : null;
-      const compactIndex = MOBILE ? modelIndex(spec.glb, index, indices, true) : indices;
+      const compactIndex = MOBILE && !fittedGrip ? modelIndex(spec.glb, index, indices, true) : indices;
       const compactVertices = compactIndex !== indices ? Uint32Array.from(new Set(compactIndex.array)) : vertices;
       const part = { sm, g, m: new THREE.Matrix4(), ims: [], vertices, indices, compactIndex, compactVertices,
         fullVertices: vertices, joints: new Uint16Array(n * 4), weights: new Float32Array(n * 4),
         palette: new Float32Array(sm.skeleton.bones.length * 16) };
+      if (spec.tripoHorn) {
+        part.jawShape = src.morphAttributes.position?.[0];
+        const tint = src.attributes._roar_tint;
+        if (tint) {
+          const colors = new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3);
+          colors.setUsage(THREE.DynamicDrawUsage);
+          g.setAttribute('color', colors);
+          part.jawTint = tint;
+          part.jawTintVertices = Uint32Array.from(tint.array.keys()).filter(i => tint.getX(i) > 0.003);
+        }
+      }
       if (spec.crossingActor && levelThreePolish) {
         const position = src.attributes.position;
         const all = Uint32Array.from({ length: n }, (_, i) => i);
@@ -3202,7 +3327,9 @@ function makeRig(spec) {
         part.ims.push(pair);
         if (levelFourVolcanicArt) {
           const mesh = pair[0];
-          (enemyEagle.userData.volcanicMaterials ??= []).push({ mesh, base: feathers, terrain: volcanicEagleMaterial(feathers) });
+          const terrain = volcanicEagleMaterial(feathers);
+          mesh.material = terrain;
+          (enemyEagle.userData.volcanicMaterials ??= []).push({ mesh, terrain });
         }
       }
       for (const [gname, texKey, size] of spec.bosses || []) {
@@ -3212,7 +3339,9 @@ function makeRig(spec) {
         const sculptedFaceDetail = eyeMaterial || (trollArt && sm.material.name === 'TrollIvory');
         const mat = spec.unifiedOrc || sculptedFaceDetail
           ? skinMaterial.clone()
+          : fittedGrip ? material(null, skinMaterial.map)
           : material(texKey ? texs[texKey] : texs[sm.material && sm.material.name]);
+        if (part.jawTint) mat.vertexColors = true;
         if (eyeMaterial) mat.userData.preserveIrisColor = true;
         const mesh = new THREE.Mesh(g, mat); mesh.castShadow = true; mesh.frustumCulled = false; mesh.scale.setScalar(size);
         if (sm.userData.tripoWristSupport) mesh.userData.tripoWristSupport = true;
@@ -3243,17 +3372,24 @@ function makeRig(spec) {
       mountGear(bones.Spine2, mOrcSash(), orcGearMaterial);
     }
     const hornScale = spec.mountedHorn && fittedHorn ? spec.height / 2.1 : 1;
-    const prop = fittedHorn
+    let prop = fittedHorn
       ? { ...PROPS.horn, grip: INTRO_HORN_GRIP.clone()
         .setPosition(new THREE.Vector3().setFromMatrixPosition(INTRO_HORN_GRIP).multiplyScalar(hornScale)),
         scale: hornScale, fingers: INTRO_HORN_FINGERS, make: () => mHorn(true) }
       : PROPS[spec.prop];
+    if (fittedGrip) {
+      const axis = new THREE.Vector3().fromArray(fittedGrip.axis);
+      const gripRotation = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis);
+      prop = { ...prop, grip: new THREE.Matrix4().makeRotationFromQuaternion(gripRotation).setPosition(...fittedGrip.center),
+        fingers: null };
+      if (tripoOgre) prop.make = () => mHammer(tripoOgre);
+    }
     const fingers = prop?.fingers ? weaponFingerPose(bones, prop.fingers) : [];
     if (prop) { // a rigid prop (bow, axe, club, horn) that follows one hand: on every crowd instance, or in each boss group
       let hand = null; root.traverse(o => { if (o.isBone && prop.bone.test(o.name)) hand = o; });
       if (hand) {
         const authoredClub = trollArt && spec.prop === 'club';
-        const src = authoredClub ? makeTrollClub(trollArt) : axe ? axe.geometry : prop.make();
+        const src = authoredClub ? makeTrollClub(trollArt, tripoTroll?.shaftScale) : axe ? axe.geometry : prop.make();
         const g = authoredClub ? src : src.clone();
         const bow = spec.prop === 'bow' ? { flex: new THREE.Vector3(), pull: new THREE.Vector3() } : null;
         let propMaterial = axe ? axe.material : bow ? archerGearMaterials() : spec.prop === 'horn' ? hornMaterials : MAT;
@@ -3332,13 +3468,16 @@ function makeRig(spec) {
     const mixer = new THREE.AnimationMixer(root), act = {};
     for (const c of gltf.animations) act[c.name] = mixer.clipAction(c);
     if (spec.crossingActor) {
-      const { walking, run, runLeft, runRight, jump, hit } = window.ELF_BRIDGE_ANIMATIONS;
+      const { walking, run, runLeft, runRight, diagonalLeft, diagonalRight, jump, runningJump, hit } = window.ELF_BRIDGE_ANIMATIONS;
       act.crossingWalk = mixer.clipAction(humanoidClip(bones, walking, 'crossingWalk', 0)).play();
       act.crossingRun = mixer.clipAction(humanoidClip(bones, run, 'crossingRun', 0)).play();
       act.crossingLeft = mixer.clipAction(humanoidClip(bones, runLeft, 'crossingLeft', 0)).play();
       act.crossingRight = mixer.clipAction(humanoidClip(bones, runRight, 'crossingRight', 0)).play();
+      act.crossingDiagonalLeft = mixer.clipAction(humanoidClip(bones, diagonalLeft, 'crossingDiagonalLeft', 0)).play();
+      act.crossingDiagonalRight = mixer.clipAction(humanoidClip(bones, diagonalRight, 'crossingDiagonalRight', 0)).play();
       const jumpClip = humanoidClip(bones, jump, 'crossingJump', 0);
       act.crossingJump = mixer.clipAction(jumpClip).play();
+      act.crossingRunningJump = mixer.clipAction(humanoidClip(bones, runningJump, 'crossingRunningJump', 0)).play();
       act.crossingIdle = mixer.clipAction(THREE.AnimationUtils.subclip(jumpClip, 'crossingIdle', 0, 2, 30)).play();
       const boardClip = jumpClip.clone(), hips = boardClip.tracks[0];
       boardClip.name = 'crossingBoard';
@@ -3361,10 +3500,11 @@ function makeRig(spec) {
       act.shoot.play();
       act.aim.play();
       for (const action of [act.crossingWalk, act.crossingRun, act.crossingLeft, act.crossingRight, act.crossingJump,
-        act.crossingIdle, act.crossingBoard, act.crossingDeath, act.crossingHit, act.shoot, act.aim]) action.paused = true;
+        act.crossingDiagonalLeft, act.crossingDiagonalRight, act.crossingRunningJump, act.crossingIdle,
+        act.crossingBoard, act.crossingDeath, act.crossingHit, act.shoot, act.aim]) action.paused = true;
     }
     if (spec.glb === 'trollk') sampleGolemWalk(root, bones, norm, mixer, act.walk);
-    const boss = spec.glb === 'trollk' || spec.glb === 'ogrek';
+    const boss = spec.glb === 'trollk' || spec.glb === 'ogrek' || spec.tripoOgre;
     const death = spec.crowd === 'grunt' || boss ? humanoidClip(bones, window.ORC_DEATH, 'death', 0.58) : null;
     if (death) act.death = mixer.clipAction(death).setLoop(THREE.LoopOnce, 1);
     if (spec.glb === 'trollk' && death) sampleGolemDeath(root, bones, norm, mixer, act.death);
@@ -3378,8 +3518,12 @@ function makeRig(spec) {
     const rig = { spec, root, mixer, act, parts, norm, saddle, mats, bones, fingers, targets, last: null, lastSample: -1,
       staticPose: !spec.clip && (!spec.mounted || spec.animatedSaddle) && !spec.hornActor, hornBody,
       animalSurface,
-      surfaceNormals: Boolean(trollArt || ogreArt || animalSurface || eagleSurface || spec.glb === 'elfTripo'),
+      surfaceNormals: Boolean(trollArt || ogreArt || tripoOgre || animalSurface || eagleSurface || spec.glb === 'elfTripo'),
       move: spec.clip, vx: 0, lastPx: null };
+    if (tripoOgre) {
+      rig.hammerAxis = new THREE.Vector3().fromArray(tripoOgre.axis);
+      rig.hammerPart = parts.find(part => part.prop?.size === 'ogreHammerSize');
+    }
     const skull = bones.TrollSkull ?? bones.OgreSkull;
     if (skull) {
       const { bones: joints, boneInverses } = skinned[0].skeleton;
@@ -3397,6 +3541,9 @@ function makeRig(spec) {
     if (hornBody) rig.hornPose = fitWarHorn(bones, norm, spec.height, prop.grip, tripoOrc ? TRIPO_HORN_LIP_OFFSET : undefined);
     if (spec.mountedHorn) rig.mountedGraspPart = parts.find(part => part.mountedGrasp);
     if (spec.hornActor) rig.introHornAnimation = introHornAnimation(bones, spec.tripoHorn ? window.TRIPO_HORN_ACTION : undefined);
+    if (spec.tripoHorn && window.TRIPO_HORN_ROAR_ACTION) {
+      rig.introHornRoar = introHornAnimation(bones, window.TRIPO_HORN_ROAR_ACTION);
+    }
     if (spec.crowd === 'archer' && act.shoot) bakeArcherRecoil(rig);
     if (spec.fallClip && act[spec.fallClip]) bakeArcherFalls(rig, act[spec.fallClip]);
     if (spec.crowd === 'grunt' && death) {
@@ -3421,15 +3568,25 @@ function makeRig(spec) {
     }
     if (saddle) RIGS.unshift(rig); // update the saddle before posing its rider
     else RIGS.push(rig);
-    if (spec.tripoHorn) targets[0].userData.ready = Boolean(rig.introHornAnimation && targets[0].children[0]?.material.map);
+    if (spec.tripoHorn) {
+      targets[0].userData.ready = Boolean(rig.introHornAnimation && targets[0].children[0]?.material.map);
+      targets[0].userData.loadFailed = !targets[0].userData.ready
+        || (Boolean(window.TRIPO_HORN_ROAR_ACTION) && !rig.introHornRoar);
+    }
     modelStatus = 'loaded ' + RIGS.map(r => r.spec.glb + ':' + r.spec.clip).join(', ');
-  }).catch(err => { modelStatus = 'error ' + spec.glb + ': ' + (err && err.message); console.warn(spec.glb + ' did not load', err); });
+  }).catch(err => {
+    if (spec.tripoHorn) TRIPO_HORNER.userData.loadFailed = true;
+    if (spec.tripoOgre && !OGRE.userData.rigged) makeRig({ ...spec, glb: 'ogrek', tripoOgre: false });
+    modelStatus = 'error ' + spec.glb + ': ' + (err && err.message);
+    console.warn(spec.glb + ' did not load', err);
+  });
 }
 const _sv = new THREE.Vector3(), _bp = new THREE.Vector3(), _bq = new THREE.Quaternion(), _bs = new THREE.Vector3();
 const _skinToWorld = new THREE.Matrix4(), _skinJoint = new THREE.Matrix4();
 function bakeSkin(part, geometry = part.g) {
   const { sm, m, palette, joints, weights, vertices } = part;
   const dst = geometry.attributes.position, src = sm.geometry.attributes.position;
+  const jaw = part.jawAmount > 0 ? part.jawShape : null;
   const skeleton = sm.skeleton;
   skeleton.update();
   _skinToWorld.multiplyMatrices(m, sm.bindMatrixInverse);
@@ -3440,7 +3597,12 @@ function bakeSkin(part, geometry = part.g) {
   const count = vertices ? vertices.length : src.count;
   for (let vertex = 0; vertex < count; vertex++) {
     const i = vertices ? vertices[vertex] : vertex;
-    const x = src.getX(i), y = src.getY(i), z = src.getZ(i);
+    let x = src.getX(i), y = src.getY(i), z = src.getZ(i);
+    if (jaw) {
+      x += jaw.getX(i) * part.jawAmount;
+      y += jaw.getY(i) * part.jawAmount;
+      z += jaw.getZ(i) * part.jawAmount;
+    }
     let px = 0, py = 0, pz = 0;
     for (let k = i * 4; k < i * 4 + 4; k++) {
       const weight = weights[k];
@@ -3591,6 +3753,14 @@ function bakeArcherFalls(rig, action) {
   }
   action.stop();
   rig.root.updateMatrixWorld(true);
+}
+function orcArcherClip(bones, name) {
+  const data = window.HORSE_GUARD_ANIMATIONS[name];
+  const time = Float32Array.from({ length: data.frames }, (_, frame) => frame / 30);
+  const tracks = Object.entries(data.rotation).flatMap(([joint, values]) => bones[joint] ?
+    [new THREE.QuaternionKeyframeTrack(bones[joint].name + '.quaternion', time, new Float32Array(glbBuffer(values)))] : []);
+  if (data.hips) tracks.push(new THREE.VectorKeyframeTrack(bones.Hips.name + '.position', time, new Float32Array(glbBuffer(data.hips))));
+  return new THREE.AnimationClip('Orco arquero · ' + name, data.duration, tracks);
 }
 function humanoidClip(bones, source, name, travel) {
   if (!source || !bones.Hips) return null;
@@ -4226,7 +4396,8 @@ function poseRigs(t, elephantShake) { // advance each rig's animation and copy i
         ? THREE.MathUtils.smoothstep(sceneT, 0.49, MOUNTED_HORN.arrival) : 1;
       poseMountedHyenaRun(R, state, Math.max(1 - arrive, hornStride));
     }
-    const authoredHorn = state.level === 1 && (scene === 'horn' || state.hornDeparture) ? R.introHornAnimation : null;
+    const hornClip = state.hornRoar && R.introHornRoar ? R.introHornRoar : R.introHornAnimation;
+    const authoredHorn = state.level === 1 && (scene === 'horn' || state.hornDeparture) ? hornClip : null;
     if (authoredHorn) {
       for (const { bone, rest } of authoredHorn.tracks) bone.quaternion.copy(rest);
     }
@@ -4240,7 +4411,8 @@ function poseRigs(t, elephantShake) { // advance each rig's animation and copy i
     let bowLean = 0;
     if (R.spec.crossingActor) {
       const crossing = state.crossing, { crossingWalk, crossingRun, crossingLeft, crossingRight,
-        crossingJump, crossingIdle, crossingBoard, crossingDeath, crossingHit, shoot, aim } = R.act;
+        crossingDiagonalLeft, crossingDiagonalRight, crossingJump, crossingRunningJump,
+        crossingIdle, crossingBoard, crossingDeath, crossingHit, shoot, aim } = R.act;
       const smooth = THREE.MathUtils.smoothstep;
       const holdAge = crossing.aim ? clock.now() - crossing.aim.started : 0;
       const shotAge = state.t - crossing.shotAt;
@@ -4273,20 +4445,35 @@ function poseRigs(t, elephantShake) { // advance each rig's animation and copy i
       const ground = (1 - jumping) * (1 - armed) * posture;
       const phase = THREE.MathUtils.euclideanModulo(crossing.stride, 1);
       const moving = ground * crossing.walkBlend;
-      const forwardWeight = moving * (1 - Math.abs(crossing.strafeBlend));
+      const straight = moving * (1 - Math.abs(crossing.diagonalBlend));
+      const forwardWeight = straight * (1 - Math.abs(crossing.strafeBlend));
       crossingWalk.time = phase * crossingWalk.getClip().duration;
       crossingWalk.setEffectiveWeight(forwardWeight * (1 - crossing.runBlend));
       crossingRun.time = phase * crossingRun.getClip().duration;
       crossingRun.setEffectiveWeight(forwardWeight * crossing.runBlend);
       crossingLeft.time = phase * crossingLeft.getClip().duration;
       crossingRight.time = phase * crossingRight.getClip().duration;
-      crossingLeft.setEffectiveWeight(moving * Math.max(0, -crossing.strafeBlend));
-      crossingRight.setEffectiveWeight(moving * Math.max(0, crossing.strafeBlend));
+      crossingLeft.setEffectiveWeight(straight * Math.max(0, -crossing.strafeBlend));
+      crossingRight.setEffectiveWeight(straight * Math.max(0, crossing.strafeBlend));
+      crossingDiagonalLeft.time = phase * crossingDiagonalLeft.getClip().duration;
+      crossingDiagonalRight.time = phase * crossingDiagonalRight.getClip().duration;
+      crossingDiagonalLeft.setEffectiveWeight(moving * Math.max(0, -crossing.diagonalBlend));
+      crossingDiagonalRight.setEffectiveWeight(moving * Math.max(0, crossing.diagonalBlend));
       crossingIdle.setEffectiveWeight(ground * (1 - crossing.walkBlend));
       const jumpFrame = falling ? crossing.jumpFrame - 0.29 * smooth(falling.age, 0, 0.48)
         : surfing ? 0.69 + 0.035 * Math.sin(state.t * 6.2) : crossing.jumpFrame;
       crossingJump.time = crossingBoard.time = jumpFrame;
-      crossingJump.setEffectiveWeight(onShield ? 0 : jumping * (1 - armed) * posture);
+      const runningJump = crossing.jumpRunning && !onShield && !falling;
+      const jumpWeight = onShield ? 0 : jumping * (1 - armed) * posture;
+      crossingJump.setEffectiveWeight(runningJump ? 0 : jumpWeight);
+      crossingRunningJump.setEffectiveWeight(runningJump ? jumpWeight : 0);
+      if (runningJump) {
+        const age = crossing.jumpAge ?? 0, { takeoff, landing } = window.ELF_BRIDGE_ANIMATIONS.runningJump;
+        const { lerp } = THREE.MathUtils;
+        crossingRunningJump.time = age < 0.14 ? age / 0.14 * takeoff
+          : age < 0.80 ? lerp(takeoff, landing, (age - 0.14) / 0.66)
+            : lerp(landing, crossingRunningJump.getClip().duration, (age - 0.80) / (FORTRESS_CROSSING.jumpTime - 0.80));
+      }
       crossingBoard.setEffectiveWeight(onShield ? jumping * (1 - armed) * posture : 0);
       aim.time = salute ? aim.getClip().duration * 0.57 : holdAge % aim.getClip().duration;
       aim.setEffectiveWeight(falling || crossing.death ? 0 : drawing * posture);
@@ -4295,6 +4482,7 @@ function poseRigs(t, elephantShake) { // advance each rig's animation and copy i
       bowLean = -THREE.MathUtils.clamp(crossing.bowPitch * (1 - salute) + salute * 0.52, -0.48, 0.48) * armed * posture;
     }
     R.mixer.update(dt);
+    if (R.hammerAxis && R.move === R.spec.fight) fitOgreHammerImpact(R, fight.time);
     if (R.skullTurn) {
       const { skull, head, rest, bindInverse, offset } = R.skullTurn;
       offset.copy(bindInverse).multiply(head.quaternion).normalize();
@@ -4313,9 +4501,8 @@ function poseRigs(t, elephantShake) { // advance each rig's animation and copy i
       stoopAxis.set(1, 0, 0).applyQuaternion(stoopRotation);
       aimSpine.quaternion.premultiply(stoopRotation.setFromAxisAngle(stoopAxis, bowLean));
     }
-    if (authoredHorn) {
-      poseIntroHorn(authoredHorn, state, sceneT, hornStride);
-    } else if (R.hornPose) {
+    const jawAmount = authoredHorn ? poseIntroHorn(authoredHorn, state, sceneT, hornStride) : 0;
+    if (!authoredHorn && R.hornPose) {
       const signal = scene === 'horn' ? sceneT : bridgeRaidActive(state) ? state.bridgeRaid.age : 0;
       const ready = R.spec.mountedHorn
         ? THREE.MathUtils.smoothstep(signal, 0.47, MOUNTED_HORN.soundAt)
@@ -4352,6 +4539,17 @@ function poseRigs(t, elephantShake) { // advance each rig's animation and copy i
       }
       part.m.multiplyMatrices(R.norm, part.sm.matrixWorld);
       if (saddle) part.m.premultiply(saddle);
+      if (part.jawShape && part.jawAmount !== jawAmount) {
+        part.jawAmount = jawAmount;
+        if (part.jawTint) {
+          const color = part.g.attributes.color;
+          for (const i of part.jawTintVertices) {
+            const amount = part.jawTint.getX(i) * jawAmount;
+            color.setXYZ(i, 1 - 0.66 * amount, 1 - 0.78 * amount, 1 - 0.80 * amount);
+          }
+          color.needsUpdate = true;
+        }
+      }
       if (detailChanged && part.compactIndex !== part.indices) {
         part.g.setIndex(compact ? part.compactIndex : part.indices);
         part.vertices = compact ? part.compactVertices : part.fullVertices;
@@ -4473,9 +4671,6 @@ function renderForestEagles(T) {
   const arena = T.forestBattle ?? T.volcanic;
   if (!arena) return;
   const volcanic = Boolean(T.volcanic && levelFourVolcanicArt);
-  for (const host of [flap, glide]) for (const { mesh, base, terrain } of host.userData.volcanicMaterials ?? []) {
-    mesh.material = volcanic ? terrain : base;
-  }
   const place = (e, age) => {
     const fall = age === null ? 0 : Math.min(1, age / FOREST_EAGLES.fallTime);
     const locked = e.dive && (!volcanic || T.t - e.dive.at >= VOLCANIC_EAGLE_DIVE.lockAt);
@@ -5203,6 +5398,16 @@ function addForestPropInstances(group, placements) {
 }
 const fortressDeck = new THREE.Group();
 const fortressDeckBounds = [];
+function bridgeDeckGeometry(x, z, width, depth, height, localTexture) {
+  const geometry = new THREE.BoxGeometry(width, height, depth);
+  const { position, uv } = geometry.attributes;
+  for (let i = 8; i < 12; i++) {
+    const localZ = position.getZ(i);
+    const v = localTexture ? (depth * 0.5 - localZ) / Math.max(depth, BR_LEN) : (BR_NEAR - localZ - z) / BR_LEN;
+    uv.setXY(i, (position.getX(i) + x + BWW) / BR_WIDTH, v);
+  }
+  return geometry;
+}
 {
   const { start, end, size, tiles } = brokenBridge;
   function addDeckBlock(x, z, width, depth, height, ramp = false, floor = 0, stone = null) {
@@ -5215,14 +5420,9 @@ const fortressDeckBounds = [];
       fortressDeck.add(slab);
       return;
     }
-    const geometry = new THREE.BoxGeometry(width, height, depth);
-    const { position, uv } = geometry.attributes;
-    for (let i = 8; i < 12; i++) {
-      const localZ = position.getZ(i);
-      const v = ramp || floor ? (depth * 0.5 - localZ) / Math.max(depth, BR_LEN) : (BR_NEAR - localZ - z) / BR_LEN;
-      uv.setXY(i, (position.getX(i) + x + BWW) / BR_WIDTH, v);
-    }
+    const geometry = bridgeDeckGeometry(x, z, width, depth, height, ramp || floor);
     if (ramp) {
+      const { position } = geometry.attributes;
       for (let i = 0; i < position.count; i++) {
         position.setY(i, position.getY(i) + crossingElevation(-(position.getZ(i) + z) / DZ));
       }
@@ -5591,8 +5791,19 @@ const riverEddies = [[-4.7, 39, 5.3, 0.47], [4.8, 54, 5.9, -0.41], [-5.2, 70, 4.
   surface.position.set(x, RIVER_Y + 0.035, -d * DZ);
   surface.scale.setScalar(size);
   surface.visible = false; world.add(surface);
-  return { surface, size, spin, phase: i * 2.1 };
+  return { surface, legacy: surface.material, size, spin, phase: i * 2.1 };
 });
+const forestEddyGeometry = paintedPropGeometry(levelThreeWaterAndChain.water);
+const forestFoam = forestDetailTexture(levelThreeWaterAndChain.foam);
+const forestEddyMaterial = new THREE.MeshStandardMaterial({ map: forestFoam, transparent: true, depthWrite: false,
+  roughness: 0.34, metalness: 0.13, emissiveMap: forestFoam, emissive: 0x89bec4, emissiveIntensity: 0.63 });
+const eddySpray = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0),
+  new THREE.MeshBasicMaterial({ color: 0xbbdedc, transparent: true, opacity: 0.75, depthWrite: false }), 18);
+eddySpray.count = 0;
+eddySpray.renderOrder = 3;
+eddySpray.frustumCulled = false;
+eddySpray.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+world.add(eddySpray);
 const rippleTexture = canvasTex(128, 128, (g, w, h) => {
   const ring = g.createRadialGradient(w / 2, h / 2, 22, w / 2, h / 2, 64);
   ring.addColorStop(0, 'rgba(188,231,233,0)');
@@ -6120,7 +6331,7 @@ let stormFlash = 0, stormBolt = -1;
 function drawStormBolt() {
   if (stormBolt < 0 || stormFlash <= 0) return;
   ctx.save();
-  if (state.level === 3) {
+  if (state.level === 3 || state.horseLevel) {
     const spill = ctx.createLinearGradient(0, 0, 0, H * 0.68);
     spill.addColorStop(0, `rgba(168,195,255,${0.25 * stormFlash})`);
     spill.addColorStop(1, 'rgba(168,195,255,0)');
@@ -6179,16 +6390,11 @@ function drawDivineStrike() {
   ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.restore();
 }
-let mixedCloudCover = -1, dawnStormLit = false;
-function renderWeather(T) {
-  stormFlash = 0; stormBolt = -1;
-  const fortress = T.level >= 3;
-  const active = T.level === 1 && scene !== 'title' && scene !== 'horn' && scene !== 'figures';
-  const rain = active || fortress ? stormRainStrength(T) : 0;
+function renderRain(T, streaks, ripples, rain) {
   const quality = mobileProfile();
   const drops = CHEAP ? 370 : quality ? Math.round(360 + quality.particles * 0.85) : RAIN_DROP_CAP;
   const rings = CHEAP ? 27 : quality ? Math.round(30 + quality.particles * 0.07) : RAIN_RING_CAP;
-  for (const [mesh, vertices] of [[rainStreaks, drops * 2], [rainRings, rings * RAIN_RING_EDGES * 2]]) {
+  for (const [mesh, vertices] of [[streaks, drops * 2], [ripples, rings * RAIN_RING_EDGES * 2]]) {
     mesh.visible = rain > 0;
     if (mesh.visible) {
       mesh.geometry.setDrawRange(0, vertices);
@@ -6197,15 +6403,22 @@ function renderWeather(T) {
     }
   }
   const rainZ = T.crossing ? WZ(T.crossing.d) : 0;
-  rainStreaks.material.uniforms.rainOrigin.value = Math.min(-52, rainZ - 41);
-  rainRings.material.uniforms.rainOrigin.value = Math.min(-27, rainZ - 23);
+  streaks.material.uniforms.rainOrigin.value = Math.min(-52, rainZ - 41);
+  ripples.material.uniforms.rainOrigin.value = Math.min(-27, rainZ - 23);
+}
+let mixedCloudCover = -1, dawnStormLit = false;
+function renderWeather(T) {
+  stormFlash = 0; stormBolt = -1;
+  const fortress = T.level >= 3;
+  const active = T.level === 1 && scene !== 'title' && scene !== 'horn' && scene !== 'figures';
+  renderRain(T, rainStreaks, rainRings, active || fortress ? stormRainStrength(T) : 0);
   for (const rainLayer of [rainStreaks, rainRings]) {
     rainLayer.material.uniforms.rainRamp.value.set(WZ(FORTRESS_CROSSING.slopeStart), WZ(FORTRESS_CROSSING.slopeEnd),
       T.level === 3 && T.crossing ? FORTRESS_DESCENT.drop : 0);
   }
   rainRings.material.uniforms.dropSpan.value.set(T.level === 3 && T.crossing ? -brokenBridge.end * DZ : 0, T.level === 3 && T.crossing ? -brokenBridge.start * DZ : 0);
   if (fortress) renderFortressStorm(T);
-  if (T.level === 4) renderSeaSky(seaVictoryLight(T));
+  if (T.volcanic) renderSeaSky(seaVictoryLight(T));
   if (T.level !== 1) { dawnStormLit = false; return; }
 
   const { cloudsAt, fullAt, rainEasesAt, rainEndsAt, clearAt, dryAt } = LEVEL_ONE_STORM;
@@ -6290,7 +6503,7 @@ function dressBridge(level, forest = false) {
   forestBorder.visible = forest && (!levelThreeBridgeArt || level === 3);
   if (levelThreeBridgeArt) classicForestBorder.visible = forest && level !== 3;
   if (volcanicForestBorder) {
-    volcanicForestBorder.visible = forest && level === 4;
+    volcanicForestBorder.visible = forest && level === 5;
     classicForestBorder.userData.approach.visible = !volcanicForestBorder.visible;
   }
   river.material = level === 1 ? levelOneWater : forest ? forestRiverMaterial : riverMaterial;
@@ -6867,12 +7080,35 @@ function renderFortressDescent(T, C) {
   }
 }
 function renderFortressWater(T, crossing) {
-  for (const { surface, size, spin, phase } of riverEddies) {
+  const detailed = T.level === 3 && crossing;
+  let spray = 0;
+  for (const { surface, legacy, size, spin, phase } of riverEddies) {
     surface.visible = Boolean(crossing);
     if (!crossing) continue;
-    surface.rotation.y = phase + spin * T.t;
-    surface.scale.setScalar(size * (1 + 0.035 * Math.sin(T.t * 1.7 + phase)));
+    surface.geometry = detailed ? forestEddyGeometry : surfaceQuad;
+    surface.material = detailed ? forestEddyMaterial : legacy;
+    surface.renderOrder = detailed ? 2 : 0;
+    const speed = detailed ? spin * 2.05 : spin;
+    surface.rotation.y = phase + speed * T.t;
+    const span = size * (detailed ? 1.13 : 1) * (1 + 0.035 * Math.sin(T.t * 1.7 + phase));
+    surface.scale.setScalar(span);
+    if (!detailed || Math.abs(crossing.d + surface.position.z / DZ) > 43) continue;
+    for (let i = 0; i < 6; i++) {
+      const progress = (T.t * (1.13 + i * 0.04) + i / 6 + phase) % 1;
+      const theta = surface.rotation.y + i * 2.39996 - progress * Math.sign(speed) * 0.87;
+      const radius = span * (0.14 + progress * 0.27 + 0.04 * Math.sin(i * 4));
+      const height = Math.sin(progress * Math.PI);
+      const width = (0.027 + 0.016 * (i % 3)) * height;
+      dummy.position.set(surface.position.x + Math.cos(theta) * radius, RIVER_Y + 0.065 + height * 0.49,
+        surface.position.z + Math.sin(theta) * radius);
+      dummy.rotation.set(0, theta, height * 0.42);
+      dummy.scale.set(width, width * 2.2, width);
+      dummy.updateMatrix();
+      eddySpray.setMatrixAt(spray++, dummy.matrix);
+    }
   }
+  eddySpray.count = spray;
+  if (spray) eddySpray.instanceMatrix.needsUpdate = true;
   const splash = crossing?.splash, age = splash ? T.t - splash.at : Infinity;
   for (const [i, ring] of splashRings.entries()) {
     const p = (age - i * 0.15) / 0.84;
@@ -6949,6 +7185,7 @@ function cageArrowReward(reward, triple) {
     title: triple === 0 ? 'TRIPLE ARROWS' : triple === 1 ? 'FIVE ARROWS' : 'VOLLEY MAXED', color: '#93e6c5' };
 }
 function chestPrize(reward, triple) {
+  if (reward === 'seaWaves') return { title: 'OLAS DEL MAR', color: '#99f6ff' };
   return cageArrowReward(reward, triple) || { title: 'GREAT EAGLE', color: '#f9d972' };
 }
 function cageRock(e, t, openAge) {
@@ -6960,25 +7197,42 @@ function cageRock(e, t, openAge) {
 function putRewardPiece(mesh, i, x, y, z, yaw, scale, shade = ONE, pitch = 0) {
   put(mesh, i, x, y, z, yaw, scale, 0, pitch, shade, 'XYZ', rescueFrame.matrix);
 }
+const tetherStart = new THREE.Vector3(), tetherEnd = new THREE.Vector3();
+const tetherUp = new THREE.Vector3(0, 1, 0), tetherDirection = new THREE.Vector3(), tetherTwist = new THREE.Quaternion();
+function renderHyenaTether(neck, floor, matrix) {
+  tetherStart.set(neck.x + 0.16, neck.y - 0.07, neck.z + 0.09);
+  tetherEnd.set((CAGE_DOOR.x + CAGE_DOOR.width + 0.075) * CAGE_SCALE,
+    floor + 0.25, (CAGE_DOOR.z - 0.10) * CAGE_SCALE);
+  const length = tetherStart.distanceTo(tetherEnd), links = Math.ceil(length / 0.195);
+  if (captiveChains.count + links + 1 > captiveChains.instanceMatrix.count) return;
+  for (let i = 0; i < links; i++) {
+    const p = (i + 0.5) / links;
+    dummy.position.lerpVectors(tetherStart, tetherEnd, p);
+    dummy.position.y -= 0.14 * Math.sin(p * Math.PI);
+    tetherDirection.subVectors(tetherEnd, tetherStart);
+    tetherDirection.y -= 0.14 * Math.PI * Math.cos(p * Math.PI);
+    dummy.quaternion.setFromUnitVectors(tetherUp, tetherDirection.normalize());
+    dummy.quaternion.multiply(tetherTwist.setFromAxisAngle(tetherUp, 0.38 + (i % 2) * Math.PI / 2));
+    dummy.scale.set(0.93, length / (links * 0.205), 0.93);
+    dummy.updateMatrix();
+    dummy.matrix.premultiply(matrix);
+    captiveChains.setMatrixAt(captiveChains.count++, dummy.matrix);
+  }
+  put(captiveChains, captiveChains.count++, tetherEnd.x, tetherEnd.y, tetherEnd.z, -0.4, 0.76, 0.42, 0, ONE, 'XYZ', matrix);
+}
 function renderCagedHyena(e, t, n) {
   const floor = CAGE_DOOR.y * CAGE_SCALE, size = FRIENDLY_HYENA.size * 0.83, turn = -0.31;
   const model = IM.soloFight.userData.rigged ? 'soloFight' : 'hyena';
+  const breath = 0.017 * Math.sin(t * 4 + (e.slot ?? 0));
   if (n[model] < IM[model].instanceMatrix.count) {
-    putRewardPiece(IM[model], n[model]++, 0, floor + 0.017 * Math.sin(t * 4 + (e.slot ?? 0)),
-      0.10, turn, size);
+    putRewardPiece(IM[model], n[model]++, 0, floor + breath, 0.10, turn, size);
   }
   const { matrix } = rescueFrame;
-  const neck = { x: Math.sin(turn) * 0.39, y: floor + 0.67, z: 0.1 + Math.cos(turn) * 0.39 };
+  const neck = { x: Math.sin(turn) * 0.39, y: floor + 0.67 + breath, z: 0.1 + Math.cos(turn) * 0.39 };
   if (captiveCollars.count < captiveCollars.instanceMatrix.count) {
     put(captiveCollars, captiveCollars.count++, neck.x, neck.y, neck.z, turn, 1, 0, -0.26, ONE, 'XYZ', matrix);
   }
-  const { lerp } = THREE.MathUtils;
-  for (let i = 0; i < 11 && captiveChains.count < captiveChains.instanceMatrix.count; i++) {
-    const p = (i + 0.5) / 11;
-    put(captiveChains, captiveChains.count++, lerp(neck.x + 0.15, 1.13, p),
-      lerp(neck.y - 0.02, floor + 0.21, p) - 0.17 * Math.sin(p * Math.PI),
-      lerp(neck.z, 0.87, p), i % 2 ? 0.82 : 2.23, 1, 0.92, Math.PI * 0.37, ONE, 'XYZ', matrix);
-  }
+  renderHyenaTether(neck, floor, matrix);
 }
 function renderCaptives(e, t, n) {
   if (e.reward === 'hyena') {
@@ -7017,11 +7271,13 @@ function renderCagedFireReward(e, t, n, shade) {
     flame.visible = true;
   }
 }
+const WAVE_CHEST_TINT = new THREE.Color(0.74, 0.94, 1.22);
 function renderRewardProp(e, t, n, age) {
   const open = age !== undefined, flash = e.flash > 0;
   const exploding = open && e.reward === 'fireBomb';
   if (exploding && age >= 0.18) return false;
-  const x = WX(e.lx) + (flash ? Math.sin(t * 80) * 0.045 : 0), z = WZ(e.d), shade = flash ? FLASH : ONE;
+  const x = WX(e.lx) + (flash ? Math.sin(t * 80) * 0.045 : 0), z = WZ(e.d);
+  const shade = flash ? FLASH : e.reward === 'seaWaves' ? WAVE_CHEST_TINT : ONE;
   if (e.prop === 'chest' && IM.supplyChest.userData.modelReady) {
     if (n.supplyChest >= IM.supplyChest.instanceMatrix.count) return false;
     const progress = open ? Math.min(1, age / 0.38) : 0;
@@ -7079,6 +7335,21 @@ function aimLimb(limb, target, pole = limb.upperVector) {
   limb.lower.quaternion.copy(limb.upper.quaternion).invert()
     .multiply(new THREE.Quaternion().setFromUnitVectors(limb.lowerVector.clone().normalize(), lower.normalize()));
 }
+const motionPosition = new THREE.Vector3(), motionNextPosition = new THREE.Vector3();
+const motionRotation = new THREE.Quaternion(), motionNext = new THREE.Quaternion();
+function blendLevelTwoPose(mesh, clip, phase, weight) {
+  const frame = THREE.MathUtils.clamp(phase, 0, 1) * (clip.frames.length - 1);
+  const index = Math.floor(frame), mix = frame - index;
+  const a = clip.frames[index], b = clip.frames[Math.min(index + 1, clip.frames.length - 1)];
+  const bones = mesh.skeleton.bones;
+  motionPosition.fromArray(a).lerp(motionNextPosition.fromArray(b), mix);
+  bones[0].position.lerp(motionPosition, weight);
+  for (let i = 0; i < bones.length; i++) {
+    const offset = 3 + i * 4;
+    motionRotation.fromArray(a, offset).slerp(motionNext.fromArray(b, offset), mix).normalize();
+    bones[i].quaternion.slerp(motionRotation, weight);
+  }
+}
 function reachSiegeLever(e, crew) {
   const strength = e.shot ? THREE.MathUtils.smoothstep(e.shot.age, 0, 0.22) : e.kick / SIEGE.recoil;
   if (strength < 0.001) return;
@@ -7086,15 +7357,14 @@ function reachSiegeLever(e, crew) {
   const wrist = arm.lowerVector.clone().applyQuaternion(arm.lower.quaternion)
     .add(arm.upperVector).applyQuaternion(arm.upper.quaternion).add(arm.anchor);
   const goal = new THREE.Vector3(e.side * (1.23 - SIEGE.crewOffset),
-    1.48 - 0.17 * strength - crew.root.position.y, -0.28 - SIEGE.crewZ);
+    1.48 - 0.17 * strength, -0.28 - SIEGE.crewZ);
+  goal.sub(crew.root.position).applyQuaternion(motionRotation.copy(crew.root.quaternion).invert());
   aimLimb(arm, wrist.lerp(goal, strength));
 }
-function poseSiegeCrew(e, crew) {
-  const traveled = Math.max(0, (e.approachStart - e.d) * DZ);
-  const mix = THREE.MathUtils.smoothstep(traveled, 0, 0.56)
-    * THREE.MathUtils.smoothstep(e.d - e.stopD, 0, SIEGE.settleDistance);
-  const cycle = traveled / SIEGE.stride, stance = 0.60, span = SIEGE.stride * stance;
-  crew.root.position.y = (-0.16 + Math.cos(cycle * 4 * Math.PI) * 0.034) * mix;
+function poseSiegeWalk(crew, traveled, mix, stride) {
+  const cycle = traveled / stride, stance = 0.60, span = stride * stance;
+  crew.root.position.set(0, (-0.16 + Math.cos(cycle * 4 * Math.PI) * 0.034) * mix, 0);
+  crew.root.quaternion.identity();
   for (const [i, leg] of crew.legs.entries()) {
     const phase = (cycle + i * 0.5) % 1;
     const swing = Math.max(0, (phase - stance) / (1 - stance));
@@ -7111,7 +7381,51 @@ function poseSiegeCrew(e, crew) {
     arm.upper.rotation.set(0.28 * sway, 0, 0);
     arm.lower.rotation.set(-0.11 * (1 + sway) * mix, 0, 0);
   }
+}
+function poseSiegeLocomotion(crew, traveled, mix) {
+  const clip = LEVEL_TWO_MOTION?.walking;
+  if (!clip) {
+    poseSiegeWalk(crew, traveled, mix, SIEGE.stride);
+    return;
+  }
+  poseSiegeWalk(crew, 0, 0, SIEGE.stride);
+  if (mix > 0) blendLevelTwoPose(crew.mesh, clip, (traveled / clip.stride) % 1, mix);
+}
+function poseSiegeCrew(e, crew) {
+  const traveled = Math.max(0, (e.approachStart - e.d) * DZ);
+  const mix = THREE.MathUtils.smoothstep(traveled, 0, 0.56)
+    * THREE.MathUtils.smoothstep(e.d - e.stopD, 0, SIEGE.settleDistance);
+  poseSiegeLocomotion(crew, traveled, mix);
   reachSiegeLever(e, crew);
+}
+function poseSiegeBrute(crew, motion, kick) {
+  poseSiegeWalk(crew, 0, 0, SIEGE.stride);
+  const { smoothstep } = THREE.MathUtils;
+  if (motion && (!kick || kick.age < 0.14)) {
+    const { phase, forward, left, right } = motion;
+    if (forward > 0.001) blendLevelTwoPose(crew.mesh, LEVEL_TWO_MOTION.walking, phase, forward / (1 - left - right));
+    if (left > 0.001) blendLevelTwoPose(crew.mesh, BRUTE_STRAFE_LEFT, phase, left / (1 - right));
+    if (right > 0.001) blendLevelTwoPose(crew.mesh, BRUTE_STRAFE_RIGHT, phase, right);
+  }
+  if (kick && BRUTE_KICK) {
+    const age = kick.age;
+    const weight = smoothstep(age, 0, 0.14) * (1 - smoothstep(age, BRUTE_KICK.duration - 0.24, BRUTE_KICK.duration));
+    blendLevelTwoPose(crew.mesh, BRUTE_KICK, age / BRUTE_KICK.duration, weight);
+  }
+}
+function renderSiegeBrute(e, n, x, z) {
+  const tint = e.flash > 0 ? FLASH : ONE;
+  const crew = siegeBrutes[n.siegeBrute++];
+  if (!crew) {
+    if (n.grunt < IM.grunt.instanceMatrix.count) put(IM.grunt, n.grunt++, x, 0, z, e.yaw || 0, 1.55, 0, 0, tint);
+    return;
+  }
+  crew.mesh.visible = true;
+  crew.mesh.scale.setScalar(SIEGE_BRUTES.size);
+  crew.mesh.position.set(x, 0, z);
+  crew.mesh.rotation.set(0, e.yaw || 0, 0, 'YXZ');
+  crew.mesh.material.color.setScalar(e.flash > 0 ? 1.8 : 1);
+  poseSiegeBrute(crew, e.bruteMotion, e.bruteKick);
 }
 function renderSiege(e, n) {
   const index = n.siegeCatapult, x = WX(e.lx), z = WZ(e.d);
@@ -7224,6 +7538,7 @@ function renderGolemDeath(e, x, z, progress, sink) {
   const sample = progress * (golemDeath.length - 1), frame = golemDeath[Math.floor(sample)];
   const next = golemDeath[Math.ceil(sample)], mix = sample % 1;
   root.position.copy(frame.hip).lerp(next.hip, mix);
+  root.quaternion.identity();
   torso.quaternion.copy(frame.rotation).slerp(next.rotation, mix);
   torso.updateMatrix(); golemTorsoInverse.copy(torso.matrix).invert();
   for (let i = 0; i < legs.length; i++) {
@@ -7253,6 +7568,32 @@ const FOREST_ORC_ATTACK_CONTACT = 26 / 55, FOREST_ORC_THROW_CONTACT = 13 / 42;
 const forestAxePose = new THREE.Matrix4(), forestAxeOffset = new THREE.Vector3();
 const forestTreeActor = new THREE.Group();
 forestTreeActor.visible = false; world.add(forestTreeActor);
+function guardianFaceGeometry(mesh) {
+  const geometry = mesh.geometry.clone();
+  const joints = geometry.attributes.skinIndex, weights = geometry.attributes.skinWeight;
+  const head = mesh.skeleton.bones.findIndex(bone => /Head$/.test(bone.name));
+  const mask = new Uint8Array(glbBuffer(levelThreeWaterAndChain.face));
+  if (head < 0 || mask.length !== weights.count) return mesh.geometry;
+  for (let i = 0; i < weights.count; i++) {
+    if (!mask[i]) continue;
+    const ids = [joints.getX(i), joints.getY(i), joints.getZ(i), joints.getW(i)];
+    const values = [weights.getX(i), weights.getY(i), weights.getZ(i), weights.getW(i)];
+    const existing = ids.indexOf(head);
+    const slot = existing >= 0 ? existing : values.indexOf(Math.min(...values));
+    const keep = 1 - mask[i] / 255;
+    if (existing < 0) {
+      const original = values[slot];
+      for (let j = 0; j < 4; j++) values[j] /= 1 - original;
+      values[slot] = 0;
+    }
+    ids[slot] = head;
+    for (let j = 0; j < 4; j++) values[j] *= keep;
+    values[slot] += 1 - keep;
+    joints.setXYZW(i, ...ids);
+    weights.setXYZW(i, ...values);
+  }
+  return geometry;
+}
 async function loadForestTrees() {
   if (!window.GLB?.tree || !THREE.GLTFLoader) return;
   const { scene: source, animations } = await new THREE.GLTFLoader().parseAsync(glbBuffer(window.GLB.tree), '');
@@ -7296,7 +7637,8 @@ async function loadForestTrees() {
   mixer.update(0); source.updateMatrixWorld(true);
   forestRockRelease = hand.getWorldPosition(new THREE.Vector3()).multiplyScalar(scale).add(origin);
   throwAction.stop(); source.updateMatrixWorld(true);
-  const youngGeometry = youngMap && skin.geometry.clone();
+  const originalGeometry = skin.geometry;
+  const youngGeometry = youngMap && originalGeometry.clone();
   if (youngGeometry) {
     const position = youngGeometry.attributes.position, smooth = THREE.MathUtils.smoothstep;
     for (let i = 0; i < position.count; i++) {
@@ -7305,18 +7647,19 @@ async function loadForestTrees() {
         smooth(y, -0.145, -0.04) * (1 - smooth(y, 0.305, 0.378));
       position.setX(i, position.getX(i) * (1 - 0.10 * shoulders));
     }
+    const youngIndices = window.FOREST_GUARDIAN_ART?.youngIndices;
+    if (youngIndices) youngGeometry.setIndex(new THREE.BufferAttribute(new Uint16Array(glbBuffer(youngIndices)), 1));
     youngGeometry.computeBoundingBox();
     youngGeometry.computeBoundingSphere();
   }
+  const adultGeometry = guardianFaceGeometry(skin);
   const makeActor = (group, model, mesh, boss) => {
     const frame = new THREE.Group();
     frame.scale.setScalar(scale); frame.position.copy(origin); frame.add(model); group.add(frame);
     mesh.frustumCulled = false; mesh.castShadow = boss;
     mesh.material = mesh.material.clone();
-    if (!boss && youngMap) {
-      mesh.geometry = youngGeometry;
-      mesh.material.map = youngMap;
-    }
+    mesh.geometry = boss ? adultGeometry : youngGeometry || originalGeometry;
+    if (!boss && youngMap) mesh.material.map = youngMap;
     mesh.material.emissiveMap = sapMap || mesh.material.map;
     if (sapMap) mesh.material.roughness = 0.83;
     const mixer = new THREE.AnimationMixer(model);
@@ -7341,7 +7684,7 @@ async function loadForestTrees() {
     const head = bones.findIndex(bone => /(?:^|[:_])Head$/.test(bone.name) || bone.name === 'mixamorigHead');
     const neck = bones.findIndex(bone => /(?:^|[:_])Neck$/.test(bone.name) || bone.name === 'mixamorigNeck');
     if (head >= 0 && neck >= 0) {
-      function makeEyeGeometry(eyes) {
+      function makeEyeGeometry(eyes, rigid = false) {
         const geo = new THREE.BufferGeometry();
         geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(glbBuffer(eyes.positions)), 3));
         geo.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(glbBuffer(eyes.light)), 3, true));
@@ -7350,14 +7693,15 @@ async function loadForestTrees() {
         const indices = new Uint16Array(amounts.length * 4), weights = new Float32Array(amounts.length * 4);
         for (let i = 0; i < amounts.length; i++) {
           indices.set([head, neck, 0, 0], i * 4);
-          weights.set([amounts[i], 1 - amounts[i], 0, 0], i * 4);
+          const influence = rigid ? 1 : amounts[i];
+          weights.set([influence, 1 - influence, 0, 0], i * 4);
         }
         geo.setAttribute('skinIndex', new THREE.BufferAttribute(indices, 4));
         geo.setAttribute('skinWeight', new THREE.BufferAttribute(weights, 4));
         return geo;
       }
       const saplingEyes = makeEyeGeometry(eyeArt.eyes);
-      const guardianEyes = eyeArt.adultEyes ? makeEyeGeometry(eyeArt.adultEyes) : saplingEyes;
+      const guardianEyes = makeEyeGeometry(eyeArt.adultEyes ?? eyeArt.eyes, adultGeometry !== originalGeometry);
       const red = new THREE.MeshBasicMaterial({ color: eyeArt.adultEyes ? 0xf92a31 : 0xffc06d, vertexColors: true, toneMapped: false });
       const green = new THREE.MeshBasicMaterial({ color: 0xc8e68a, vertexColors: true, toneMapped: false });
       for (const actor of [forestTreeRig, secondForestTreeRig, ...forestSaplingActors]) {
@@ -7400,7 +7744,8 @@ function makeGuardianMotion(bones) {
   const names = new Set(Object.values(clips).flatMap(({ frames }) => frames.flatMap(([, keyed]) => Object.keys(keyed))));
   return bones.flatMap(bone => {
     const name = bone.name.replace(/^mixamorig[:_]?/, '');
-    return names.has(name) ? [{ bone, name, base: new THREE.Quaternion(), edited: false }] : [];
+    return names.has(name) ? [{ bone, name, base: new THREE.Quaternion(), edited: false,
+      rest: name === 'Head' || name === 'Neck' ? bone.quaternion.clone() : null }] : [];
   });
 }
 const branchWorld = new THREE.Quaternion(), branchDelta = new THREE.Quaternion(), branchHeading = new THREE.Quaternion();
@@ -7415,7 +7760,6 @@ function applyGuardianMotion(actor, clip, phase, hitPhase, hitWeight) {
     return { from, to, mix: THREE.MathUtils.smoothstep(progress, start, end) };
   }
   const attack = segment(clip, phase), hit = hitWeight > 0 ? segment('hit', hitPhase) : null;
-  if (!attack && !hit) return;
   const rad = Math.PI / 180;
   branchHeading.copy(actor.group.quaternion).invert();
   function angle(segment, name, axis) {
@@ -7424,13 +7768,16 @@ function applyGuardianMotion(actor, clip, phase, hitPhase, hitWeight) {
     return start + (end - start) * segment.mix;
   }
   for (const entry of actor.motion) {
-    const { bone, name, base } = entry;
-    const pitch = angle(attack, name, 0) + angle(hit, name, 0) * hitWeight;
-    const yaw = angle(attack, name, 1) + angle(hit, name, 1) * hitWeight;
-    const roll = angle(attack, name, 2) + angle(hit, name, 2) * hitWeight;
-    if (!pitch && !yaw && !roll) continue;
+    const { bone, name, base, rest } = entry;
+    const motion = name === 'Head' ? 0.48 : name === 'Neck' ? 0.66 : 1;
+    const pitch = motion * (angle(attack, name, 0) + angle(hit, name, 0) * hitWeight);
+    const yaw = motion * (angle(attack, name, 1) + angle(hit, name, 1) * hitWeight);
+    const roll = motion * (angle(attack, name, 2) + angle(hit, name, 2) * hitWeight);
+    if (!rest && !pitch && !yaw && !roll) continue;
     base.copy(bone.quaternion);
     entry.edited = true;
+    if (rest) bone.quaternion.slerp(rest, 1 - motion);
+    if (!pitch && !yaw && !roll) continue;
     // Use the guardian's heading for the authored model-space angles.
     bone.getWorldQuaternion(branchWorld);
     branchWorld.premultiply(branchHeading).normalize();
@@ -7837,7 +8184,9 @@ function renderGolem(e, x, z) {
   const smooth = THREE.MathUtils.smoothstep;
   const reached = e.d <= GOLEM_SLAM.stopDepth;
   const traveled = e.travel ?? Math.max(0, (GOLEM_SLAM.startDepth - e.d) * DZ), cycle = traveled / GOLEM_STRIDE;
-  const walk = reached ? 0 : smooth(traveled, 0, 0.95) * smooth(e.d - GOLEM_SLAM.stopDepth, 0, 7);
+  const locomotion = reached ? 0 : smooth(traveled, 0, 0.95) * smooth(e.d - GOLEM_SLAM.stopDepth, 0, 9);
+  const run = LEVEL_TWO_MOTION?.running;
+  const walk = run ? 0 : locomotion;
   const wind = swing ? smooth(swing.age, 0, GOLEM_SLAM.raiseTime) : 0;
   const down = swing ? smooth(swing.age, GOLEM_SLAM.dropAt, GOLEM_SLAM.windup) : 0;
   const recover = swing ? smooth(swing.age - GOLEM_SLAM.windup, 0.35, GOLEM_SLAM.recovery) : 0;
@@ -7845,6 +8194,7 @@ function renderGolem(e, x, z) {
   const frame = (cycle % 1) * (golemWalk?.length ?? 0);
   const sway = golemWalkValue(frame, 0) * walk, bob = golemWalkValue(frame, 1) * walk;
   root.position.set(sway, bob - 0.18 * walk - 0.96 * crouch, 0);
+  root.quaternion.identity();
   torso.rotation.set((0.065 + golemWalkValue(frame, 2)) * walk - 0.17 * reach + 0.68 * crouch,
     golemWalkValue(frame, 3) * walk, golemWalkValue(frame, 4) * walk);
   torso.updateMatrix();
@@ -7866,6 +8216,7 @@ function renderGolem(e, x, z) {
     golemTarget.sub(root.position).applyMatrix4(golemTorsoInverse).add(torso.position);
     aimLimb(arm, golemTarget, golemPole.set(side, 0, 0.28));
   }
+  if (run && locomotion > 0) blendLevelTwoPose(mesh, run, cycle % 1, locomotion);
   glow.visible = true;
   const coreHeat = 0.43 + 0.38 * reach + 0.40 * crouch;
   if (golemRig.lavaLit) {
@@ -8387,6 +8738,15 @@ function renderBeastAttack(e, x, z) {
   const launch = giant ? Math.sin(Math.PI * THREE.MathUtils.smoothstep(age, lock, impact)) * 0.51 : 0;
   return drawAnimalAttack(poses, age / duration, x, launch, z, e.yaw || 0, size, tint);
 }
+const enemyFallPosition = new THREE.Vector3();
+function fallenAnimalPosition(fall, pose, scale, settled, position) {
+  const { kind, yaw, side } = fall;
+  const elephant = kind === 'elephant';
+  const drift = Math.sin(side * pose.roll) * (elephant ? 1.04 : 0.76);
+  return position.set(WX(fall.lx) + Math.cos(yaw) * drift,
+    0.025 + pose.floors[side < 0 ? 0 : 1] * scale,
+    WZ(fall.d) + settled * (elephant ? 0.60 : 0.92) - Math.sin(yaw) * drift);
+}
 function renderEnemyFalls(T, n) {
   for (const poses of Object.values(enemyFallPoses)) {
     for (const { meshes } of poses) for (const mesh of meshes) {
@@ -8416,6 +8776,26 @@ function renderEnemyFalls(T, n) {
     }
     if (kind === 'golem') { renderGolemDeath(fall, x, z, progress, sink); continue; }
     if (kind === 'dragon') { renderDragon(fall, x, z, { progress, sink }); continue; }
+    if (kind === 'siegeBrute') {
+      const crew = siegeBrutes[n.siegeBrute++];
+      if (!crew) continue;
+      crew.mesh.visible = true;
+      crew.mesh.scale.setScalar(SIEGE_BRUTES.size);
+      crew.mesh.material.color.setScalar(1);
+      if (BRUTE_DEATH) {
+        crew.mesh.position.set(x, -sink, z);
+        crew.mesh.rotation.set(0, yaw, 0, 'YXZ');
+        const blend = THREE.MathUtils.smoothstep(age, 0, 0.19);
+        poseSiegeBrute(crew, fall.bruteMotion, fall.bruteKick);
+        blendLevelTwoPose(crew.mesh, BRUTE_DEATH, progress, blend);
+        continue;
+      }
+      crew.mesh.position.set(x + side * settled * 0.22, -sink, z);
+      crew.mesh.rotation.set(-settled * 1.36, yaw, side * settled * 0.21, 'YXZ');
+      poseSiegeWalk(crew, 0, 0, SIEGE.stride);
+      for (const arm of crew.arms) arm.upper.rotateX(-Math.sin(Math.PI * progress) * 0.54);
+      continue;
+    }
     if (fall.woodland && forestOrcPoses) {
       const poses = forestOrcPoses.fall;
       const pose = poses[Math.round(progress * (poses.length - 1))];
@@ -8436,7 +8816,7 @@ function renderEnemyFalls(T, n) {
     const poseKind = hyena ? 'hyena' : animal ? kind : 'grunt';
     const poses = (poseKind === 'grunt' && T.level <= 2 ? enemyFallPoses.gruntUnified : null)
       ?? enemyFallPoses[poseKind];
-    const scale = MS * (kind === 'giantHyena' ? GIANT_HYENA.scale * 0.9 : kind === 'sprinter' ? SPRINTER_SCALE * 0.9 : hyena ? 0.9 : 1);
+    const scale = fall.scale ?? MS * (kind === 'giantHyena' ? GIANT_HYENA.scale * 0.9 : kind === 'sprinter' ? SPRINTER_SCALE * 0.9 : hyena ? 0.9 : 1);
     const tint = kind === 'giantHyena' ? GIANT_HYENA_TINT : kind === 'sprinter' ? SPRINTER_TINT : ONE;
     if (!poses) {
       const key = hyena ? 'hyena' : kind;
@@ -8448,7 +8828,8 @@ function renderEnemyFalls(T, n) {
     }
     const pose = poses[Math.round(progress * (poses.length - 1))];
     if (pose.meshes[0].count >= pose.meshes[0].instanceMatrix.count) continue;
-    let floor = pose.floor, roll = 0, pitch = 0;
+    const position = enemyFallPosition;
+    let roll = 0, pitch = 0;
     if (animal) {
       const { source, surface } = animalFallMaterials[poseKind];
       if (surface.map !== source.map) {
@@ -8456,15 +8837,12 @@ function renderEnemyFalls(T, n) {
       }
       surface.color.copy(source.color); surface.emissive.copy(source.emissive);
       surface.emissiveIntensity = source.emissiveIntensity;
-      floor = pose.floors[side < 0 ? 0 : 1];
+      fallenAnimalPosition(fall, pose, scale, settled, position);
       roll = side * pose.roll; pitch = pose.pitch;
-    }
-    const drift = animal ? Math.sin(roll) * (kind === 'elephant' ? 1.04 : 0.76) : 0;
+    } else position.set(x, 0.025 + pose.floor * scale - sink, z);
     for (const mesh of pose.meshes) {
       const i = mesh.count++;
-      put(mesh, i, x + Math.cos(yaw) * drift, 0.025 + floor * scale - (animal ? 0 : sink),
-        z + (animal ? settled * (kind === 'elephant' ? 0.60 : 0.92) - Math.sin(yaw) * drift : 0),
-        yaw, scale, roll, pitch, tint, 'YXZ');
+      put(mesh, i, position.x, position.y, position.z, yaw, scale, roll, pitch, tint, 'YXZ');
       if (animal) {
         const attr = mesh.geometry.getAttribute('dissolve');
         attr.setX(i, dissolve); attr.needsUpdate = true;
@@ -8735,7 +9113,8 @@ const supplySwirl = (() => {
   geometry.setAttribute('strand', new THREE.Float32BufferAttribute(strands, 1));
   geometry.setIndex(faces);
   const material = new THREE.ShaderMaterial({
-    uniforms: { time: { value: 0 }, violet: { value: 0 } }, transparent: true, depthWrite: false, toneMapped: false,
+    uniforms: { time: { value: 0 }, violet: { value: 0 }, rescue: { value: 0 } },
+    transparent: true, depthWrite: false, toneMapped: false,
     blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true,
     vertexShader: `
       uniform float time;
@@ -8754,6 +9133,7 @@ const supplySwirl = (() => {
     fragmentShader: `
       uniform float time;
       uniform float violet;
+      uniform float rescue;
       varying vec2 ribbonUV;
       varying float ribbonStrand;
       void main() {
@@ -8766,6 +9146,7 @@ const supplySwirl = (() => {
         vec3 rim = mix(vec3(1.0, 0.48, 0.06), vec3(1.0, 0.74, 0.14), ribbonStrand);
         vec3 tint = mix(rim, vec3(1.0, 0.97, 0.53), core);
         tint = mix(tint, mix(vec3(0.56, 0.19, 1.0), vec3(0.86, 0.61, 1.0), core), violet);
+        tint = mix(tint, mix(vec3(1.0, 0.74, 0.24), vec3(1.0, 1.0, 0.84), core), rescue);
         gl_FragColor = vec4(tint, envelope * lengthFade * shimmer * (0.34 * feather + 0.27 * core));
       }`,
   });
@@ -8773,12 +9154,13 @@ const supplySwirl = (() => {
   mesh.visible = false; mesh.frustumCulled = false; world.add(mesh);
   return mesh;
 })();
-function renderCrossingSupplies(T, C) {
+function renderRewardGlow(T, C) {
+  const rescue = C || T.end ? null : T.archerRescue;
   const violet = C?.slideAt != null;
-  const pickedUpAt = violet ? C.slideAt : C?.supplyPickupAt;
-  const age = pickedUpAt != null ? T.t - pickedUpAt : Infinity;
+  const raisedAt = violet ? C.slideAt : C ? C.supplyPickupAt : rescue?.at;
+  const age = raisedAt == null ? Infinity : T.t - raisedAt;
   const available = Boolean(C && !C.supplies);
-  const swirling = Boolean(C && !C.fall && age >= 0 && age < SUPPLY_SWIRL_TIME);
+  const swirling = !C?.fall && age >= 0 && age < SUPPLY_SWIRL_TIME;
   crossingSupplies.visible = available;
   supplySwirl.visible = swirling;
   supplyHalo.visible = available || swirling;
@@ -8810,16 +9192,22 @@ function renderCrossingSupplies(T, C) {
     supplyHalo.material.opacity = 0.54 + 0.08 * pulse;
     return;
   }
-  const p = age / SUPPLY_SWIRL_TIME, x = WX(T.px), z = WZ(C.d);
-  const floor = crossingElevation(C.d);
-  supplySwirl.position.set(x, floor + C.lift * 0.55, z);
+  const p = age / SUPPLY_SWIRL_TIME, x = WX(T.px);
+  const depth = C?.d ?? -Math.min(3.4, (Math.ceil(drawn() / cols(drawn())) - 1) * 0.42);
+  const z = WZ(depth), floor = C ? crossingElevation(depth) : 0;
+  const width = rescue ? THREE.MathUtils.clamp(WX(squadHalfWidth()) * 0.80 + 0.72, 1.18, 2.48) : 1;
+  const length = rescue ? width * 0.76 : 1;
+  supplySwirl.position.set(x, floor + (C?.lift ?? 0) * 0.55, z);
+  supplySwirl.scale.set(width, rescue ? 0.87 : 1, length);
   supplySwirl.material.uniforms.time.value = p;
   supplySwirl.material.uniforms.violet.value = Number(violet);
+  supplySwirl.material.uniforms.rescue.value = Number(Boolean(rescue));
   supplyHalo.position.set(x, floor + 0.04, z);
-  supplyHalo.rotation.x = violet && C.d >= FORTRESS_CROSSING.slopeStart && C.d < FORTRESS_CROSSING.slopeEnd ? SHIELD_SLOPE_ANGLE : 0;
-  supplyHalo.scale.setScalar(1.48 + 1.08 * Math.sin(p * Math.PI));
-  supplyHalo.material.color.setHex(violet ? 0xb86dff : 0xffb34a);
-  supplyHalo.material.opacity = Math.sin(p * Math.PI) * 0.39;
+  supplyHalo.rotation.x = violet && depth >= FORTRESS_CROSSING.slopeStart && depth < FORTRESS_CROSSING.slopeEnd ? SHIELD_SLOPE_ANGLE : 0;
+  const bloom = Math.sin(p * Math.PI), halo = 1.48 + 1.08 * bloom;
+  supplyHalo.scale.set(halo * width, 1, halo * length);
+  supplyHalo.material.color.setHex(rescue ? 0xffdb78 : violet ? 0xb86dff : 0xffb34a);
+  supplyHalo.material.opacity = bloom * (rescue ? 0.49 : 0.39);
 }
 function renderSupplySparks(T, count) {
   if (fireSupplyScene && crossingSupplies.visible && !supplySwirl.visible) {
@@ -8840,16 +9228,21 @@ function renderSupplySparks(T, count) {
     }
   }
   if (!supplySwirl.visible) return count;
-  const p = supplySwirl.material.uniforms.time.value, violet = supplySwirl.material.uniforms.violet.value;
+  const { time, violet, rescue } = supplySwirl.material.uniforms;
+  const p = time.value, joining = rescue.value;
   const fade = THREE.MathUtils.smoothstep(p, 0, 0.13) * (1 - THREE.MathUtils.smoothstep(p, 0.52, 1));
-  const { x, y, z } = supplySwirl.position;
-  for (let i = 0; i < (violet ? 22 : 16) && count < ARROW_EMBER_CAP; i++) {
+  const { x, y, z } = supplySwirl.position, scale = supplySwirl.scale;
+  const sparks = joining ? (MOBILE ? 11 : 19) : violet.value ? 22 : 16;
+  const size = joining || violet.value ? 0.26 : 0.14;
+  const style = joining ? -3 : violet.value ? -2 : -1;
+  for (let i = 0; i < sparks && count < ARROW_EMBER_CAP; i++) {
     const u = (i * 0.618034 + p * 0.44) % 1;
     const angle = u * 6.8 + p * 8.4 + (i % 2) * 2.9;
     const r = 0.75 + 0.33 * Math.sin(p * Math.PI) + 0.27 * (1 - u);
-    arrowEmberPositions.setXYZ(count, x + r * Math.cos(angle), y + 0.19 + u * 1.8 + p * 0.55, z + r * Math.sin(angle));
-    arrowEmberDetails.setXYZ(count++, (violet ? 0.26 : 0.14) + (i % 4) * 0.052,
-      fade * (0.49 + 0.38 * Math.sin(i * 2 + T.t * 10) ** 2), violet ? -2 : -1);
+    arrowEmberPositions.setXYZ(count, x + r * Math.cos(angle) * scale.x,
+      y + (0.19 + u * 1.8 + p * 0.55) * scale.y, z + r * Math.sin(angle) * scale.z);
+    arrowEmberDetails.setXYZ(count++, size + (i % 4) * 0.052,
+      fade * (0.49 + 0.38 * Math.sin(i * 2 + T.t * 10) ** 2), style);
   }
   return count;
 }
@@ -9304,7 +9697,7 @@ function renderFireCages(T, count) {
     if (!blast) continue;
     const { age, lx, d } = blast, bloom = smoothstep(age, 0, 0.40);
     const strength = (0.37 + 0.63 * smoothstep(age, 0, 0.14)) * (1 - smoothstep(age, 0.47, FIRE_CAGE.effectTime));
-    const width = FIRE_CAGE.radius * (0.20 + bloom * 0.80);
+    const width = FIRE_CAGE.radius * (0.16 + bloom * 0.62);
     mesh.position.set(WX(lx), 0.22, WZ(d));
     mesh.rotation.y = blast.rotation;
     mesh.scale.set(width, 2.15 + bloom * 0.85, width);
@@ -9634,7 +10027,7 @@ function renderWorld(t) {
     pulseGood: 0, pulseBad: 0, cage: 0, cageDoor: 0, cageLock: 0, captive: 0, escaping: 0, fallen: 0,
     rescueCart: 0, cartBar: 0, supplyChest: 0, chestLid: 0, tripleLoot: 0, fiveLoot: 0, fireLoot: 0, blastLoot: 0,
     cagedFireRack: 0, fireBomb: 0, cagedTripleArrows: 0, cagedFiveArrows: 0,
-    siegeGoblin: 0, siegeCatapult: 0, siegeArm: 0, boulder: 0, hornMount: 0 };
+    siegeGoblin: 0, siegeCatapult: 0, siegeArm: 0, siegeBrute: 0, boulder: 0, hornMount: 0 };
   for (const key of Object.values(BRIDGE_BANNER_KEYS)) if (IM[key]) n[key] = 0;
   for (const key of Object.values(LEVEL_ONE_CAGE_KEYS)) if (IM[key]) n[key] = 0;
   for (const key of Object.values(FOREST_BANNER_KEYS)) if (IM[key]) n[key] = 0;
@@ -9644,7 +10037,7 @@ function renderWorld(t) {
   renderSeaFinale(T);
   renderSeaBanners(T, t, n);
   renderFortressDescent(T, T.volcanic ? null : crossing);
-  renderCrossingSupplies(T, T.volcanic ? null : crossing);
+  renderRewardGlow(T, T.volcanic ? null : crossing);
   if (crossing && !T.volcanic) {
     const cageAge = crossing.cageAt === null ? undefined : T.t - crossing.cageAt;
     if (cageAge === undefined || cageAge < 1.25) renderRewardProp(crossing.cage, t, n, cageAge);
@@ -9664,6 +10057,7 @@ function renderWorld(t) {
   TROLL.userData.fall = OGRE.userData.fall = null;
   TROLL.userData.roar = OGRE.userData.roar = null;
   for (const crew of siegeCrews) crew.mesh.visible = false;
+  for (const crew of siegeBrutes) crew.mesh.visible = false;
   const cullRescue = MOBILE && T.level === 1;
   for (const cage of T.openCages) {
     if (cage.age < rewardPropLifetime(cage)) {
@@ -9728,6 +10122,10 @@ function renderWorld(t) {
     if (e.type === 'orc') {
       if (e.woodland && renderForestOrc(e, x, z)) continue;
       if ((elephant || giant) && !e.retreating && (e.beastAttack || e.elephantRear) && renderBeastAttack(e, x, z)) continue;
+      if (e.kind === 'siegeBrute') {
+        renderSiegeBrute(e, n, x, z);
+        continue;
+      }
       if (e.kind === 'ogreGuard') {
         const guard = golemEscorts[n.ogreGuard++];
         if (!guard) continue;
@@ -9831,11 +10229,12 @@ function renderWorld(t) {
     if (fx.age < RUNE_DISSOLVE_TIME) renderRune(fx.rune, t, n, fx.age / RUNE_DISSOLVE_TIME);
   }
   renderSiegeShots(T, n);
+  renderSeaWaves(T);
   for (const mesh of [pulseSeals, captiveCollars, captiveChains]) {
     if (mesh.count) mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
   }
   const hornMount = IM.hornMount;
-  let horn = scene === 'horn' || Boolean(T.hornDeparture);
+  let horn = (scene === 'horn' && !introHornRoarLoading(T)) || Boolean(T.hornDeparture);
   const hornFrame = horn ? frameHornActor(T) : null;
   if (hornFrame) {
     entityBounds.center.set(hornFrame.x, 1.35, hornFrame.z);
@@ -9912,8 +10311,10 @@ function renderWorld(t) {
   archerDrapeTime.value = animT;
   archerMotion.needsUpdate = true;
   // eagles
-  const flap = IM.eagleFlap, glide = IM.eagleGlide;
-  flap.count = 0; glide.count = 0;
+  IM.eagleFlap.count = IM.eagleGlide.count = IM.tripoEagleFlap.count = IM.tripoEagleGlide.count = 0;
+  const useTripo = (T.level === 1 || T.level === 2) && IM.tripoEagleFlap.userData.rigged && IM.tripoEagleGlide.userData.rigged;
+  const flap = useTripo ? IM.tripoEagleFlap : IM.eagleFlap;
+  const glide = useTripo ? IM.tripoEagleGlide : IM.eagleGlide;
   let ei = 0;
   for (const al of T.allies) {
     if (al.type !== 'eagle' || ei >= EAGLES.length) continue;
@@ -9982,7 +10383,7 @@ function renderWorld(t) {
     arrowMesh.setMatrixAt(ri, dummy.matrix);
     arrowMesh.setColorAt(ri++, special ?? (detailedArrows ? ONE : GOLDA));
     const flying = !a.target || a.hitAt === null;
-    if (a.fire && !a.explosive) {
+    if (a.fire) {
       if (flying) {
         const seed = a.emberSeed ?? (a.vlx * 0.73 + (a.vd ?? tune.arrowSpeed) * 0.17);
         fireArrowSeeds.setX(fires, seed);
@@ -9994,8 +10395,8 @@ function renderWorld(t) {
         arrowTrail.setMatrixAt(trails, dummy.matrix);
         arrowTrail.setColorAt(trails++, special ?? GOLDA);
       }
-      if (a.explosive) embers = renderExplosiveArrowEmbers(a, entityBounds.center.y, t, embers);
     }
+    if (a.explosive) embers = renderExplosiveArrowEmbers(a, entityBounds.center.y, t, embers);
   }
   arrowMesh.count = ri; arrowTrail.count = trails; fireArrowFlames.count = fires;
   const compactUploads = MOBILE && T.level === 3;
@@ -10095,6 +10496,15 @@ function drawRewardIcon(x, y, k, kind, t) {
     ctx.strokeStyle = '#ffe9a8'; ctx.lineWidth = 1.6;
     for (const a of [-0.45, 0, 0.45]) { ctx.save(); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(0, 8); ctx.lineTo(0, -8); ctx.stroke();
       ctx.fillStyle = '#ffe9a8'; poly([-2.5, -6, 0, -10, 2.5, -6]); ctx.fill(); ctx.restore(); }
+  } else if (kind === 'seaWaves') {
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#a5f5ff';
+    for (const y of [-3, 4]) {
+      ctx.beginPath();
+      ctx.moveTo(-10, y + 2); ctx.quadraticCurveTo(-5, y - 5, 0, y);
+      ctx.quadraticCurveTo(5, y + 5, 10, y - 2); ctx.stroke();
+    }
   } else if (kind === 'eagle') {
     poly([0, -2, -6, -5, -11, -2, -7, 1, -10, 3, -4, 3, 0, 6, 4, 3, 10, 3, 7, 1, 11, -2, 6, -5]); fs('#c58a3e');
     poly([-1.5, -2, 1.5, -2, 0, -6]); fs('#f8f4e8');
@@ -10135,8 +10545,11 @@ const crossingZoomIn = document.getElementById('crossing-zoom-in');
 let crossingZoomGoal = 0;
 const crossingInput = { pointer: null, x: 0, y: 0 };
 const campaignKey = 'adb-campaign-v1';
+const LEVELS_OPEN_FOR_TESTING = true;
+const CAMPAIGN_LEVELS = 5;
 function newCampaign() {
-  return { level1Cleared: false, level2Cleared: false, level3Cleared: false, level4Cleared: false, reward: null, lives: {} };
+  return { layout: 2, level1Cleared: false, level2Cleared: false, level3Cleared: false,
+    level4Cleared: false, level5Cleared: false, reward: null, lives: {} };
 }
 function maxLevelLives(level, reward) {
   return LEVEL_LIVES + Number(level === 2 && reward === 'heart');
@@ -10144,17 +10557,17 @@ function maxLevelLives(level, reward) {
 const campaign = newCampaign();
 try {
   const data = JSON.parse(localStorage.getItem(campaignKey));
-  if (data?.level1Cleared === true) {
-    campaign.level1Cleared = true;
-    campaign.level2Cleared = data.level2Cleared === true;
-    campaign.level3Cleared = campaign.level2Cleared && data.level3Cleared === true;
-    campaign.level4Cleared = campaign.level3Cleared && data.level4Cleared === true;
+  const previousLevel = level => data?.layout === 2 || level < 4 ? level : level === 5 ? 4 : null;
+  for (let level = 1; level <= CAMPAIGN_LEVELS; level++) {
+    const cleared = `level${level}Cleared`;
+    campaign[cleared] = data?.[`level${previousLevel(level)}Cleared`] === true;
+  }
+  if (campaign.level1Cleared) {
     if (rewardOptions.some(option => option.value === data.reward)) campaign.reward = data.reward;
   }
-  for (let level = 1; level <= 4; level++) {
-    const lives = data?.lives?.[level];
-    if (canPlayLevel(level) &&
-        Number.isInteger(lives) && lives > 0 && lives <= maxLevelLives(level, campaign.reward)) {
+  for (let level = 1; level <= CAMPAIGN_LEVELS; level++) {
+    const lives = data?.lives?.[previousLevel(level)];
+    if (Number.isInteger(lives) && lives > 0 && lives <= maxLevelLives(level, campaign.reward)) {
       campaign.lives[level] = lives;
     }
   }
@@ -10170,8 +10583,8 @@ function saveCampaign() {
 }
 
 function canPlayLevel(level) {
-  if (!Number.isInteger(level) || level < 1 || level > 4) return false;
-  return level === 1 || campaign[`level${level - 1}Cleared`];
+  if (!Number.isInteger(level) || level < 1 || level > CAMPAIGN_LEVELS) return false;
+  return LEVELS_OPEN_FOR_TESTING || level === 1 || campaign[`level${level - 1}Cleared`];
 }
 function openLevelPicker() {
   if (scene !== 'title' || levelPicker.open) return;
@@ -10208,10 +10621,10 @@ function showRewards() {
     ? state.reason : `Score ${state.score} · Survivors ${state.archers} · Defeated ${state.kills}`;
   rewardChoices.hidden = !chooseReward;
   replayLevelButton.hidden = false;
-  replayLevelButton.textContent = level === 4 ? 'Repetir nivel 4' : `Replay Level ${level}`;
-  document.getElementById('reward-menu').textContent = level === 4 ? 'Menú principal' : 'Main menu';
+  replayLevelButton.textContent = level >= 3 ? `Repetir nivel ${level}` : `Replay Level ${level}`;
+  document.getElementById('reward-menu').textContent = level >= 3 ? 'Menú principal' : 'Main menu';
   saveRewardButton.hidden = !chooseReward;
-  nextLevelButton.hidden = level === 4;
+  nextLevelButton.hidden = level === CAMPAIGN_LEVELS;
   nextLevelButton.textContent = level >= 3 ? `Continuar al nivel ${level + 1}` : `Continue to Level ${level + 1}`;
   for (const option of rewardOptions) {
     option.checked = option.value === campaign.reward;
@@ -10244,7 +10657,7 @@ rewardForm.addEventListener('submit', event => {
 });
 nextLevelButton.addEventListener('click', () => {
   if (scene !== 'results' || !state.end?.win) return;
-  if (state.level === 2 || state.level === 3) { beginRun(state.level + 1); return; }
+  if (state.level > 1 && state.level < CAMPAIGN_LEVELS) { beginRun(state.level + 1); return; }
   if (state.level !== 1) return;
   const reward = selectedReward();
   if (reward && campaign.lives[2] === undefined) campaign.reward = reward;
@@ -10271,6 +10684,7 @@ skipBridgeButton.addEventListener('click', () => {
   if (canSkipForestArrival()) finishForestArrival(state);
   else if (canSkipVolcanicEruption()) finishVolcanicEruption(state);
   else if (canSkipSeaArrival()) finishSeaArrival(state);
+  else if (horseLevel.canSkip()) horseLevel.skip(state);
   else skipBridgeRaid();
 });
 for (const [button, direction] of [[crossingZoomOut, -1], [crossingZoomIn, 1]]) {
@@ -10356,6 +10770,7 @@ const KIND = {
   sprinter: { hw: 0.12, dep: 2.1, str: 3, pts: 55, k: 1.0 },
   giantHyena: { hw: 0.36, dep: 5.6, str: 4, pts: 350, k: 1.0 },
   ogreGuard: { hw: 0.17, dep: 2.9, str: 2, pts: 110, k: 1.0 },
+  siegeBrute: { hw: 0.18, dep: 2.7, str: 3, pts: 165, k: 1.0 },
   elephant: { hw: 0.30, dep: 5.5, str: 3, pts: 160, k: 1.0 },
   thrower: { hw: 0.055, dep: 1.4, str: 1, pts: 20, k: 0.95 },
 };
@@ -10367,19 +10782,22 @@ function reset(level = 1, levelReward = null) {
   fxSeed = 99;
   const archers = level >= 3 ? 1 : level === 2 ? (levelReward === 'archers' ? 5 : 3) : tune.startArchers;
   const maxLives = maxLevelLives(level, levelReward);
+  const hornRoar = level === 1 && tune.hornIntro > 0 && !TRIPO_HORNER.userData.loadFailed
+    ? window.TRIPO_HORN_ROAR_ACTION ?? null : null;
   state = {
     level, levelReward, stormStrike: 0, fireUntil: level === 2 && levelReward === 'fire' ? 10 : 0,
     lives: campaign.lives[level] ?? maxLives, maxLives, heartLostAt: -Infinity, retryAt: null,
-    hornDuration: level >= 3 ? 0 : level === 2 ? MOUNTED_HORN.duration : tune.hornIntro, hornSkip: null, hornDeparture: null,
+    hornDuration: level >= 3 ? 0 : level === 2 ? MOUNTED_HORN.duration : tune.hornIntro + (hornRoar?.lead ?? 0),
+    hornRoar, hornSkip: null, hornDeparture: null,
     t: 0, score: 0, scorePulse: 0, gained: '', px: 0, archers, peak: archers,
     shown: archers, born: [], shotAt: Array(64).fill(-Infinity), kills: 0, ents: [], arrows: [], visualArrow: 0, axes: [], allies: [],
     parts: [], pops: [], runeBreaks: [], openCages: [], fallen: [], enemyFalls: [], groundDust: [], boulders: [], arrowBlasts: [],
-    fireCageCount: 0, fireCageBlasts: [],
+    archerRescue: null, fireCageCount: 0, fireCageBlasts: [],
     sieges: 0, siegeLaunches: 0, fire: 0, blastArrows: 0, nextBlast: 0, superArrows: 0, nextSuper: 0, skyRain: null,
     triple: 0, fireAcc: 0, hordeAcc: 0, wolfAcc: 0,
     nextRune: 0.6, runeRows: 0, nextCage: level === 2 ? LEVEL_TWO_OPENING.cartAt : tune.cageFirstAt,
     cages: 0, nextWave: level === 2 ? tune.levelTwoChargeAt : tune.waveFirstAt, waves: 0,
-    nextRush: level === 2 ? 16 : 22, elephantWaves: 0, nextElephantShake: 0, nextElephantAttack: 0, giantHyenas: 0,
+    nextRush: level === 2 ? 16 : 22, elephantWaves: 0, bruteWaves: 0, seaChestSpawned: false, seaWaves: [], nextElephantShake: 0, nextElephantAttack: 0, giantHyenas: 0,
     trollIn: false, ogreIn: false, bossReveal: null, bridgeRaid: null,
     openingColumns: 0, divineRuneIn: false, divineStrike: null,
     golemIn: false, golemLanded: false, golemSlams: 0, golemCracks: [], nextOgrePatrol: 10,
@@ -10388,10 +10806,10 @@ function reset(level = 1, levelReward = null) {
     end: null, reason: '', banner: null, bannerAim: null, aimShot: null, aimRecoil: null, aimNextAt: 0, bossHit: 0, lost: 0,
   };
   if (level >= 3) {
-    const d = level === 4 ? VOLCANIC_BRIDGE.start : FORTRESS_CROSSING.start;
+    const d = level === 5 ? VOLCANIC_BRIDGE.start : level === 4 ? 0 : FORTRESS_CROSSING.start;
     state.crossing = {
       d, death: null, safeD: d, safeLx: 0,
-      stride: 0, walkBlend: 0, runBlend: 0, strafeBlend: 0,
+      stride: 0, walkBlend: 0, runBlend: 0, strafeBlend: 0, diagonalBlend: 0, jumpRunning: false,
       yaw: 0, jumpAge: null, jumpFrame: 0, jumpBlend: 0,
       action: false, aim: null, shoot: null, shotAt: -Infinity, shotAimed: false, shotYaw: 0, bowPitch: 0,
       supplies: false, supplyPickupAt: null, cageAt: null, cageCalled: false,
@@ -10401,7 +10819,8 @@ function reset(level = 1, levelReward = null) {
       packYardAt: null,
     };
   }
-  if (level === 4) startVolcanicBridge(state);
+  if (level === 5) startVolcanicBridge(state);
+  if (level === 4) horseLevel.initialize(state);
   if (level === 3) {
     const { gate, secondGate, rescue } = FORTRESS_CROSSING;
     Object.assign(state.crossing, {
@@ -10512,7 +10931,10 @@ function setArchers(n, why, { joined = false, hits } = {}) {
     state.shotAt[i] = -Infinity;
   }
   const fy = py(0);
-  if (state.archers > was) { motes(px(state.px, 0), fy - 20, Math.min(40, 8 + (state.archers - was))); state.badge = 1; }
+  if (state.archers > was) {
+    if (!joined) motes(px(state.px, 0), fy - 20, Math.min(40, 8 + (state.archers - was)));
+    state.badge = 1;
+  }
   if (state.archers < was) {
     const lost = Math.min(before, was - state.archers);
     sfx('archerFall');
@@ -10534,12 +10956,16 @@ const enemyRearDepth = (extra = 0) => tune.spawnD + 35 + extra;
 const rearPace = (e, boost = 0.36) => e.speed * (1 + boost * THREE.MathUtils.smoothstep(e.d, 84, 132));
 function spawnOrc(kind, lx) {
   const K = KIND[kind], hpMul = 1 + state.t * tune.hpGrowth;
-  const base = tune[kind + 'Hp'];
-  const spd = tune[kind + 'Speed'];
+  const base = kind === 'siegeBrute' ? Math.max(78, tune.siegeHp * 2.8) : tune[kind + 'Hp'];
+  const spd = kind === 'siegeBrute' ? SIEGE_BRUTES.speed : tune[kind + 'Speed'];
   const hp = Math.ceil(base * hpMul);
   const orc = { type: 'orc', kind, lx, d: enemyRearDepth(rng() * 12), hp, max: hp, speed: spd * (0.9 + rng() * 0.2),
     hw: K.hw * LXS, dep: K.dep, str: K.str, flash: 0, ph: rng() * 6, cd: tune.axeEvery * (0.5 + rng()), wind: 0 };
   if (state.forestBattle && (kind === 'grunt' || kind === 'thrower')) orc.woodland = true;
+  if (kind === 'siegeBrute') {
+    orc.bruteMotion = { phase: 0, forward: 0, left: 0, right: 0 };
+    orc.kickCooldown = 0;
+  }
   if (kind === 'hyena' || kind === 'wolf' || kind === 'sprinter' || kind === 'giantHyena') {
     orc.runOffset = orc.ph / 6;
     orc.runDistance = 0;
@@ -10872,7 +11298,8 @@ function advanceRuneCrossing(rune, dt) {
   rune.d = cross.depth + cross.side * stagger;
 }
 function spawnCage({ reward, lx, d, hp, prisoners } = {}) {
-  const n = reward === 'fireBomb' ? state.fireCageCount - 1 : state.cages++;
+  const waveChest = reward === 'seaWaves';
+  const n = reward === 'fireBomb' ? state.fireCageCount - 1 : waveChest ? state.cages : state.cages++;
   const preview = state.level === 2;
   if (!reward) {
     if (preview) reward = LEVEL_TWO_REWARDS[n] ?? ['triple', 'elves', 'fire', 'elves'][(n - LEVEL_TWO_REWARDS.length) % 4];
@@ -10887,12 +11314,14 @@ function spawnCage({ reward, lx, d, hp, prisoners } = {}) {
   d ??= openingCart ? LEVEL_TWO_OPENING.cartDepth : preview ? tune.spawnD * (earlySupply ? 0.46 : 0.56) : tune.spawnD;
   hp ??= Math.max(1, Math.round(preview ? tune.cageHpBase * 0.55 + n * 3 + state.t * 0.25
     : tune.cageHpBase + n * tune.cageHpGrowth + state.t * 0.5));
-  if (n === 0 && preview && state.levelReward === 'cage') hp = Math.max(1, Math.ceil(hp * 0.75));
+  if (!waveChest && n === 0 && preview && state.levelReward === 'cage') hp = Math.max(1, Math.ceil(hp * 0.75));
   prisoners ??= reward === 'elves'
     ? Math.max(1, Math.min(CAGE_PRISONERS_MAX, Math.round(tune.cageElves + state.t * tune.cageElvesGrowth))) : 0;
   const prop = reward === 'blast' ? 'chest' : preview ? (reward === 'elves' ? 'cart' : 'chest') : null;
-  state.ents.push({ type: 'cage', prop, reward, prisoners, lx, hw: (preview ? 0.225 : 0.26) * LXS,
-    dep: prop === 'cart' ? 5.8 : 2, d, hp, max: hp, flash: 0 });
+  const chest = { type: 'cage', prop, reward, prisoners, lx, hw: (waveChest ? 0.137 : preview ? 0.225 : 0.26) * LXS,
+    dep: prop === 'cart' ? 5.8 : 2, d, hp, max: hp, flash: 0 };
+  if (waveChest) chest.waveLocks = [WAVE_CHEST.hitsPerSide, WAVE_CHEST.hitsPerSide];
+  state.ents.push(chest);
 }
 function scaleBossLife(T, boss) {
   if (boss.baseHp === undefined) return boss;
@@ -10909,7 +11338,7 @@ function spawnBoss(kind, announce = true) {
   const hp = kind === 'troll' ? tune.trollHp : tune.ogreHp;
   const boss = { type: 'boss', kind, lx: 0, hw: (kind === 'troll' ? 0.27 : 0.3) * LXS * BOSS_GROWTH,
     dep: 4 * BOSS_GROWTH, d: enemyRearDepth(-10), hp, max: hp, baseHp: hp,
-    speed: kind === 'troll' ? tune.trollSpeed : tune.ogreSpeed, flash: 0 };
+    speed: kind === 'troll' ? tune.trollSpeed : tune.ogreSpeed, flash: 0, walkPhase: BOSS_WALK_ENTRY_PHASE };
   state.ents.push(scaleBossLife(state, boss));
   if (!announce) return;
   const model = kind === 'troll' ? TROLL : OGRE;
@@ -10977,7 +11406,7 @@ function spawnGolemGuards(T, golem, count) {
 function spawnSiege() {
   const index = state.sieges++;
   const { lx, side, stop, bonusHp, cooldown, banner, escort } = SIEGE_FORMATIONS[index];
-  const hp = tune.siegeHp + bonusHp;
+  const hp = Math.round((tune.siegeHp + bonusHp) * 1.65);
   const approachStart = enemyRearDepth(escort ? -22 : index * 6);
   const stopD = Math.min(stop, approachStart - 18);
   state.ents.push({ type: 'siege', lx, side, d: approachStart,
@@ -11127,7 +11556,8 @@ function freeCage(e) {
       break;
     case 'eagle': state.allies.push({ type: 'eagle', cd: 0.6, phase: rng() * 6, dive: null, lx: state.px, d: 3, h: 5 }); label = 'GREAT EAGLE JOINS'; break;
   }
-  if (!chest) state.banner = { txt: label, t: 1.6, col: '#ffe28a' };
+  if (e.reward === 'seaWaves') releaseSeaWaves(state);
+  else if (!chest) state.banner = { txt: label, t: 1.6, col: '#ffe28a' };
   events.push({ cage: e.reward, t: state.t });
 }
 function updateCageRescues(dt) {
@@ -11163,7 +11593,13 @@ function updateCageRescues(dt) {
     if (arrived === recruits.length) {
       const was = T.archers;
       setArchers(was + arrived, undefined, { joined: true });
-      if (T.archers > was) pop(px(T.px, 0), py(0) - 95, `+${T.archers - was}`, '#ffe28a', 28, 0.75);
+      const added = T.archers - was;
+      if (added > 0) {
+        const prior = T.archerRescue;
+        const together = prior && T.t - prior.at < 0.30;
+        T.archerRescue = { at: T.t, count: added + (together ? prior.count : 0) };
+        if (!together) sfx('archersJoin');
+      }
       recruits.length = 0;
     }
   }
@@ -11259,7 +11695,7 @@ function breakRune(e) {
   if (state.archers !== was) pop(px(state.px, 0), py(0) - 70, (state.archers > was ? '+' : '') + (state.archers - was), state.archers > was ? '#ffe28a' : '#ff6a5a', 30, 1);
   events.push({ rune: e.val, t: state.t });
 }
-function startEnemyFall(e) {
+function startEnemyFall(e, scale) {
   const style = ENEMY_FALL[e.kind];
   if (!style) return;
   const falls = state.enemyFalls;
@@ -11269,16 +11705,25 @@ function startEnemyFall(e) {
     if (settled < 0) return;
     falls.splice(settled, 1);
   }
-  const motion = style.motion * (e.woodland && forestOrcPoses ? 1.24 : heavy ? 1 : 0.95 + 0.03 * ((e.ph || 0) % 4));
+  const brute = e.kind === 'siegeBrute' && BRUTE_DEATH;
+  const motion = brute ? BRUTE_DEATH.duration
+    : style.motion * (e.woodland && forestOrcPoses ? 1.24 : heavy ? 1 : 0.95 + 0.03 * ((e.ph || 0) % 4));
+  const fall = { kind: e.kind, lx: e.lx, d: e.d, yaw: e.yaw || 0, woodland: e.woodland, scale,
+    age: 0, motion, fadeAt: motion + style.linger, side: e.lx < 0 ? -1 : 1 };
+  if (brute) {
+    fall.bruteMotion = { ...e.bruteMotion };
+    if (e.bruteKick) fall.bruteKick = { ...e.bruteKick };
+  }
   let golemPose;
   if (e.kind === 'golem' && golemRig) {
     renderGolem(e, WX(e.lx), WZ(e.d));
     const { root, torso, legs, arms } = golemRig;
-    const bones = [torso, ...legs.flatMap(leg => [leg.upper, leg.lower, leg.foot]), ...arms.flatMap(arm => [arm.upper, arm.lower])];
+    const bones = [root, torso, ...legs.flatMap(leg => [leg.upper, leg.lower, leg.foot]), ...arms.flatMap(arm => [arm.upper, arm.lower])];
     golemPose = { position: root.position.clone(), joints: bones.map(bone => ({ bone, rotation: bone.quaternion.clone() })) };
   }
-  falls.push({ kind: e.kind, lx: e.lx, d: e.d, yaw: e.yaw || 0, woodland: e.woodland,
-    age: 0, motion, fadeAt: motion + style.linger, side: e.lx < 0 ? -1 : 1, golemPose });
+  fall.golemPose = golemPose;
+  falls.push(fall);
+  return fall;
 }
 function killEnt(e, hitStop = true) {
   if (e.dead) return;
@@ -11350,6 +11795,7 @@ function spendHeart(T) {
   T.lives--;
   T.heartLostAt = T.t;
   if (T.lives > 0) campaign.lives[T.level] = T.lives;
+  else if (LEVELS_OPEN_FOR_TESTING) delete campaign.lives[T.level];
   else Object.assign(campaign, newCampaign());
   saveCampaign();
 }
@@ -11376,8 +11822,10 @@ function win() {
   awardScore(state.archers * 10);
   state.end = { win: true, t: 2.0 };
   state.reason = ['The bridge holds', 'The Ashen Dragon fell', 'La manada y las arqueras vencieron a los guardianes del bosque',
-    SEA_VICTORY_TEXT][state.level - 1];
+    'La arquera y su caballo escaparon del bosque', SEA_VICTORY_TEXT][state.level - 1];
   state.gained = `Peak army ${state.peak}  |  ${state.kills} foes slain`;
+  // A test run in level 2 before the first victory in level 1 must leave the reward selectable.
+  if (LEVELS_OPEN_FOR_TESTING && state.level === 1 && !campaign.level1Cleared) delete campaign.lives[2];
   campaign[`level${state.level}Cleared`] = true;
   delete campaign.lives[state.level];
   saveCampaign();
@@ -11437,7 +11885,7 @@ function callForestReinforcement(T, first) {
 }
 function startForestArrival(from) {
   const checkpoint = from.forestBattle?.checkpoint ?? {
-    score: from.score, archers: from.crossing.cageAt === null ? 5 : 6,
+    score: from.score, archers: from.crossing.cageAt === null ? 5 : 6, fire: from.fire,
   };
   stopStormAudio();
   cancelBannerAim(); down.clear(); drag.dx = 0;
@@ -11451,6 +11899,7 @@ function startForestArrival(from) {
     nextHyenas: 18, nextSapling: 1.1, nextRock: 0, rocks: [],
     nextWaitRoar: PACK_BATTLE.waitRoarEvery - (PACK_BATTLE.introEnd - PACK_BATTLE.cryAt) };
   T.score = checkpoint.score;
+  T.fire = checkpoint.fire;
   T.archers = T.shown = T.peak = checkpoint.archers;
   T.nextCage = 2.5; T.nextWave = 3.7;
   spawnForestTree(T, false, 0, FOREST_BRIDGE_END - 0.5);
@@ -11861,6 +12310,7 @@ const OGRE_SLAM_FRAME = 1.67; // seconds into the attack clip when the hammer la
 // Toe contacts measured in the shared 34-frame walk cycle at 24 fps.
 const BOSS_WALK_DURATION = 34 / 24;
 const BOSS_WALK_CONTACTS = [0.29, 0.745];
+const BOSS_WALK_ENTRY_PHASE = BOSS_WALK_CONTACTS[0] - 0.20 / BOSS_WALK_DURATION;
 const LEVEL_ONE_BOSS_CONTACT_HOLD = 0.065, LEVEL_ONE_BOSS_IMPACT_FADE = 0.32;
 const LEVEL_ONE_BOSS = {
   troll: { impactFrame: 0.76, chase: 1.46, windupScale: 0.93, reach: 1.08, extraLoss: 20, squadLoss: 0.76,
@@ -11880,14 +12330,17 @@ function bossStrikePose(kind, clipDuration) {
 function advanceBossWalk(boss, dt) {
   const before = boss.walkPhase ?? 0;
   const phase = boss.walkPhase = before + dt / BOSS_WALK_DURATION;
-  if (boss.d >= 110 || !BOSS_WALK_CONTACTS.some(contact => Math.floor(before - contact) < Math.floor(phase - contact))) return;
+  if (!BOSS_WALK_CONTACTS.some(contact => Math.floor(before - contact) < Math.floor(phase - contact))) return;
   const heavy = boss.kind === 'ogre';
   const sound = heavy ? 'ogreStep' : 'trollStep';
   if (!soundAllowed(sound, 0.18)) return;
-  const proximity = 1 - THREE.MathUtils.smoothstep(boss.d, 10, 110);
-  const volume = proximity ** 0.85;
-  playCombat(sound, volume * (heavy ? 0.93 : 0.80));
-  if (heavy) playCombat('armour', volume * 0.20, 0.024, 'armour', 0.72);
+  const proximity = 1 - THREE.MathUtils.smoothstep(boss.d, 10, enemyRearDepth(-10));
+  const volume = THREE.MathUtils.lerp(0.48, 1, proximity ** 0.85);
+  if (before < BOSS_WALK_CONTACTS[0]) prioritizeLevelOneCue(0.24);
+  playCombat(sound, volume * (heavy ? 0.78 : 0.67));
+  const stone = audio.clips.stoneCrash;
+  if (stone) playSample(stone, volume * (heavy ? 0.66 : 0.56), 0.006, heavy ? 0.96 : 1.16, heavy ? 0.24 : 0.18);
+  else playCombat('splinter', volume * 0.39, 0.01, 'splinter', heavy ? 0.74 : 0.89);
 }
 function advanceLevelOneBoss(T, boss, dt) {
   if (advanceBossRoar(boss, dt)) return;
@@ -12027,11 +12480,12 @@ function advanceGolem(T, e, dt) {
     e.yaw = THREE.MathUtils.lerp(e.yaw || 0, angle, Math.min(1, dt * 4));
     const previous = e.travel ?? Math.max(0, (GOLEM_SLAM.startDepth - from) * DZ);
     e.travel = previous + Math.hypot(forward, WX(side));
-    const foot = Math.floor(e.travel * 2 / GOLEM_STRIDE);
-    if (foot !== Math.floor(previous * 2 / GOLEM_STRIDE)) {
-      kickDust(e.lx + (foot % 2 ? 0.08 : -0.08), e.d, 0.72);
+    const previousCycle = previous / GOLEM_STRIDE, cycle = e.travel / GOLEM_STRIDE;
+    for (const [foot, contact] of GOLEM_STEP_CONTACTS.entries()) {
+      if (Math.floor(previousCycle - contact) === Math.floor(cycle - contact)) continue;
+      kickDust(e.lx + (foot === 0 ? -0.08 : 0.08), e.d, 0.72);
+      golemStep(e);
     }
-    golemStep(e, forward);
   } else {
     e.yaw = THREE.MathUtils.lerp(e.yaw || 0, Math.atan2(WX(gap), 4.3) * 0.72, Math.min(1, dt * 4));
     e.cooldown -= dt;
@@ -12041,6 +12495,59 @@ function advanceGolem(T, e, dt) {
       sfx('golemCharge');
       events.push({ golemAim: e.swing.lx, t: T.t });
     }
+  }
+}
+function advanceBruteMotion(e, fromLx, fromD, dt) {
+  if (e.bruteKick || !LEVEL_TWO_MOTION?.walking) return;
+  const { lerp, smoothstep } = THREE.MathUtils;
+  const dx = WX(e.lx - fromLx), dz = (fromD - e.d) * DZ;
+  const yaw = e.yaw || 0, lateral = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+  const distance = Math.hypot(dx, dz);
+  const strafe = lateral > 0 ? BRUTE_STRAFE_LEFT : BRUTE_STRAFE_RIGHT;
+  const share = strafe ? smoothstep(Math.abs(lateral) / Math.max(distance, 0.001), 0.37, 0.83) : 0;
+  const weight = smoothstep(distance / dt, 0.15, 1.15);
+  const mix = 1 - Math.exp(-dt * 15);
+  const motion = e.bruteMotion;
+  motion.forward = lerp(motion.forward, (1 - share) * weight, mix);
+  motion.left = lerp(motion.left, lateral > 0 ? share * weight : 0, mix);
+  motion.right = lerp(motion.right, lateral < 0 ? share * weight : 0, mix);
+  const stride = lerp(LEVEL_TWO_MOTION.walking.stride, strafe?.stride ?? LEVEL_TWO_MOTION.walking.stride, share);
+  motion.phase = (motion.phase + distance / (stride * SIEGE_BRUTES.size)) % 1;
+}
+function advanceBruteKick(T, e, dt, ready) {
+  const kick = e.bruteKick;
+  if (!kick) {
+    e.kickCooldown = Math.max(0, e.kickCooldown - dt);
+    if (!ready || e.kickCooldown > 0) return;
+    const [localX, localZ] = BRUTE_KICK.hit;
+    const heading = Math.atan2(WX(T.px - e.lx), e.d * DZ);
+    const yaw = THREE.MathUtils.clamp(heading - Math.atan2(localX, localZ), -1.05, 1.05);
+    const sin = Math.sin(yaw), cos = Math.cos(yaw);
+    const lx = e.lx + BRUTE_SCALE * (localX * cos + localZ * sin) / BWW;
+    const d = e.d - BRUTE_SCALE * (localZ * cos - localX * sin) / DZ;
+    e.yaw = yaw;
+    e.bruteKick = { age: 0, lx, d };
+    events.push({ bruteKick: 'windup', t: T.t });
+    return;
+  }
+  const before = kick.age;
+  kick.age += dt;
+  if (before < BRUTE_KICK.contact && kick.age >= BRUTE_KICK.contact) {
+    const hits = Math.abs(T.px - kick.lx) <= squadHalfWidth() + 0.095;
+    const [x, y] = sp(kick.lx, kick.d, 1.46);
+    if (hits) {
+      burst(x, y, 12, '#ff8153', 185, 0.32);
+      popSquadDamage(T, e.str, 26);
+      playCombat('body', 0.40);
+      shake(2.8, 0.16);
+      setArchers(T.archers - e.str, 'Caught by the siege brute’s kick');
+    } else kickDust(kick.lx, kick.d, 0.52);
+    events.push({ bruteKick: 'impact', hits: hits ? e.str : 0, t: T.t });
+  }
+  if (kick.age >= BRUTE_KICK.duration) {
+    e.bruteKick = null;
+    e.kickCooldown = SIEGE_BRUTES.kickRecovery;
+    e.bruteMotion.forward = e.bruteMotion.left = e.bruteMotion.right = 0;
   }
 }
 function summonMeteor(T) {
@@ -12337,7 +12844,8 @@ function advanceBeast(T, e, dt, attacker) {
 // --- the fortress crossing ---
 function canJumpCrossing() {
   return scene === 'crossing' && !graphicsLost && !state.end && !state.crossing.fall &&
-    !state.crossing.death && !state.crossing.shieldExit && !state.sea?.cinematic;
+    !state.crossing.death && !state.crossing.shieldExit && !state.sea?.cinematic &&
+    (!state.horseLevel || horseLevel.canMove(state));
 }
 function canControlCrossing() {
   return canJumpCrossing() && state.volcanic?.cinematicAt == null;
@@ -12349,7 +12857,8 @@ function crossingShootingUnlocked(C) {
   return C.slideAt === null || C.d >= FORTRESS_CROSSING.shootStart;
 }
 function canShootCrossing() {
-  return canControlCrossing() && crossingShootingUnlocked(state.crossing);
+  return canControlCrossing() && crossingShootingUnlocked(state.crossing) &&
+    (!state.horseLevel || horseLevel.canShoot(state));
 }
 function* crossingLocks(C, aiming = false) {
   if (aiming && !C.crossed) return;
@@ -12421,10 +12930,11 @@ const crossingSlopePlane = new THREE.Plane().setFromNormalAndCoplanarPoint(
   new THREE.Vector3(0, 1, Math.tan(SHIELD_SLOPE_ANGLE)).normalize(),
   new THREE.Vector3(0, 0, WZ(FORTRESS_CROSSING.slopeStart)));
 function crossingPlayerFloor(T, d) {
-  return T.volcanic ? seaDeckFloor(T, d) : crossingElevation(d);
+  return T.horseLevel ? horseLevel.floor(d * DZ) : T.volcanic ? seaDeckFloor(T, d) : crossingElevation(d);
 }
 function crossingBowHeight(C) {
-  return crossingPlayerFloor(state, C.d) + CROSSING_AIM.height + C.lift * (C.slideAt === null ? 0.66 : 1)
+  const height = state.horseLevel ? horseLevel.bowHeight(state.horseLevel) : CROSSING_AIM.height;
+  return crossingPlayerFloor(state, C.d) + height + C.lift * (C.slideAt === null ? 0.66 : 1)
     + (C.slideAt === null ? 0 : FORTRESS_DESCENT.boardHeight);
 }
 function startCrossingAim(event) {
@@ -12458,6 +12968,7 @@ function crossingAimPoint(T, aim, preview = false) {
   crossingSightRay.direction.set(aim.x / W * 2 - 1, 1 - aim.y / H * 2, 0.5)
     .unproject(camera).sub(camera.position).normalize();
   if (T.volcanic) return volcanicAimPoint(T, crossingSightRay);
+  if (T.horseLevel) return horseLevel.aim(T, crossingSightRay);
   const { direction, origin } = crossingSightRay;
   let distance = 68, surface = 'air', lock = null, diamond = null;
   if (direction.y < 0) {
@@ -12659,7 +13170,8 @@ function fireCrossingArrow(T, shot) {
   const remaining = Math.max(0.065, distance / (tune.arrowSpeed * DZ));
   const speed = target ? 1 / remaining : tune.arrowSpeed * DZ / distance;
   const arrow = { lx, d, pd: d, h, vlx: side * speed / BWW, vd: forward * speed / DZ, vh: rise * speed,
-    aimed: true, target, remaining, hitAt: null, expiresAt: T.t + CROSSING_AIM.range / tune.arrowSpeed };
+    aimed: true, target, remaining, hitAt: null, expiresAt: T.t + CROSSING_AIM.range / tune.arrowSpeed,
+    fire: T.level === 3 && firePower(T) > 0 };
   seaBowCharge(T, arrow);
   T.arrows.push(arrow);
   C.shotAt = T.t;
@@ -12699,7 +13211,7 @@ function respawnCrossing(T) {
   T.camX = WX(T.px) * tune.camFollow;
   Object.assign(C, {
     death: null, fall: null, splash: null, shieldBreak: null, lift: 0, jumpAge: null, jumpFrame: 0, jumpBlend: 0,
-    walkBlend: 0, runBlend: 0, strafeBlend: 0, slideSpeed: 0, lean: 0, yaw: 0, bowPitch: 0,
+    walkBlend: 0, runBlend: 0, strafeBlend: 0, diagonalBlend: 0, jumpRunning: false, slideSpeed: 0, lean: 0, yaw: 0, bowPitch: 0,
     shotAt: -Infinity, aimImpact: null,
   });
   C.trail.length = 0;
@@ -12726,7 +13238,7 @@ function startShieldExit(T) {
     yaw: C.yaw, pitch: -0.13, pivot: 0.91, landed: false,
   };
   Object.assign(C, { slideAt: null, slideSpeed: 0, jumpAge: null, jumpFrame: 0.71, jumpBlend: 1, lift: C.shieldExit.lift,
-    walkBlend: 0, runBlend: 0, strafeBlend: 0, lean: 0, shotAt: -Infinity, bowPitch: 0 });
+    walkBlend: 0, runBlend: 0, strafeBlend: 0, diagonalBlend: 0, jumpRunning: false, lean: 0, shotAt: -Infinity, bowPitch: 0 });
   cancelCrossingInput(); down.clear();
   shake(6, 0.27);
   events.push({ fortressShieldLaunch: true, t: T.t });
@@ -12835,11 +13347,12 @@ function updateShieldDescent(T, beforeDepth, dt) {
   if (barrier && beforeDepth < barrier.d && C.d >= barrier.d) events.push({ fortressDescentJump: barrier.d, t: T.t });
   if (C.d >= FORTRESS_CROSSING.finish) startShieldExit(T);
 }
-function advanceCrossingJump(T, dt, action) {
+function advanceCrossingJump(T, dt, action, running = false) {
   const C = T.crossing, route = FORTRESS_CROSSING, riding = C.slideAt !== null;
   const { clamp, lerp, smoothstep } = THREE.MathUtils;
   if (action && C.jumpAge === null) {
     C.jumpAge = 0;
+    C.jumpRunning = running && !riding;
     sfx('crossingJump');
     events.push({ fortressJump: C.d, t: T.t });
   }
@@ -12856,7 +13369,7 @@ function advanceCrossingJump(T, dt, action) {
     C.jumpFrame = age < 0.14 ? lerp(0.58, 0.77, age / 0.14)
       : age < 0.80 ? lerp(0.77, 1.40, flight) : lerp(1.40, 2.06, (age - 0.80) / (route.jumpTime - 0.80));
     C.jumpBlend = smoothstep(age, 0, 0.11) * (1 - recovery);
-    if (age >= route.jumpTime) C.jumpAge = null;
+    if (age >= route.jumpTime) { C.jumpAge = null; C.jumpRunning = false; }
   }
   return { jumping, lift, takingOff, landingPace };
 }
@@ -12873,6 +13386,11 @@ function updateFortressCrossing(T, dt) {
       scene = T.end.win ? 'results' : 'over'; sceneT = 0;
       if (T.end.win) showRewards();
     }
+    updateFx(dt);
+    return;
+  }
+  if (T.horseLevel) {
+    horseLevel.update(T, dt, action, shoot);
     updateFx(dt);
     return;
   }
@@ -12894,6 +13412,7 @@ function updateFortressCrossing(T, dt) {
       C.walkBlend = lerp(C.walkBlend, 0, Math.min(1, dt * 13));
       C.runBlend = lerp(C.runBlend, 0, Math.min(1, dt * 13));
       C.strafeBlend = lerp(C.strafeBlend, 0, Math.min(1, dt * 15));
+      C.diagonalBlend = lerp(C.diagonalBlend, 0, Math.min(1, dt * 15));
       advanceVolcanicBridge(T, dt, C.d);
       updateFx(dt);
       return;
@@ -12949,14 +13468,20 @@ function updateFortressCrossing(T, dt) {
   const side = crossingInput.x + Number(down.has('ArrowRight') || down.has('KeyD')) - Number(down.has('ArrowLeft') || down.has('KeyA'));
   const forward = crossingInput.y + Number(down.has('ArrowUp') || down.has('KeyW')) - Number(down.has('ArrowDown') || down.has('KeyS'));
   const inputLength = Math.max(1, riding ? Math.abs(side) : Math.hypot(side, forward));
-  const { jumping, lift, takingOff, landingPace } = advanceCrossingJump(T, dt, action);
-  const trigger = Math.max(smoothstep(crossingInput.y, 0.70, 0.98),
+  const diagonal = Math.sign(side) * smoothstep(Math.abs(side / inputLength), 0.22, 0.60)
+    * smoothstep(forward / inputLength, 0.25, 0.59);
+  const stickRun = Math.abs(diagonal) * smoothstep(Math.hypot(crossingInput.x, crossingInput.y), 0.83, 0.98);
+  const trigger = Math.max(smoothstep(crossingInput.y, 0.70, 0.98), stickRun,
     Number(down.has('ShiftLeft') || down.has('ShiftRight')));
   const runway = volcanic ? 1 : Math.max(1 - smoothstep(C.d, brokenBridge.start - 14, brokenBridge.start - 5),
     smoothstep(C.d, brokenBridge.end, brokenBridge.end + 6));
-  const run = jumping || riding ? 0 : (onShip ? 1 : trigger) * runway *
+  const requestedRun = (onShip ? 1 : trigger) * runway *
     smoothstep((onShip ? Math.abs(forward) : forward) / inputLength, 0.35, 0.78);
+  const { jumping, lift, takingOff, landingPace } = advanceCrossingJump(T, dt, action,
+    !riding && forward > 0.15 && Math.max(requestedRun, C.runBlend) > 0.43);
+  const run = jumping || riding ? 0 : requestedRun;
   C.runBlend = lerp(C.runBlend, run, 1 - Math.exp(-dt * 13));
+  C.diagonalBlend = lerp(C.diagonalBlend, diagonal * smoothstep(run, 0.22, 0.75), 1 - Math.exp(-dt * 15));
   const strafe = jumping || riding ? 0 : Math.sign(side) * runway * smoothstep(Math.abs(side / inputLength), 0.52, 0.93);
   C.strafeBlend = lerp(C.strafeBlend, strafe, 1 - Math.exp(-dt * 15));
   const sideways = Math.abs(C.strafeBlend);
@@ -13061,7 +13586,9 @@ function updateFortressCrossing(T, dt) {
   C.lift = lift;
   const movement = Math.hypot(WX(T.px - beforeX), (C.d - beforeDepth) * DZ);
   C.walkBlend = lerp(C.walkBlend, Math.min(1, movement / (route.walk * dt) * 1.6), Math.min(1, dt * 13));
-  const strideLength = lerp(lerp(route.walkStride, route.runStride, C.runBlend), route.strafeStride, sideways);
+  const forwardStride = lerp(route.walkStride, route.runStride, C.runBlend);
+  const sideStride = lerp(forwardStride, route.strafeStride, sideways);
+  const strideLength = lerp(sideStride, route.runStride, Math.abs(C.diagonalBlend));
   C.stride += (!riding && forward < -0.1 && sideways < 0.3 ? -1 : 1) * movement / strideLength;
   if (movement > 0.001) T.moved = true;
   T.camX = lerp(T.camX || 0, WX(T.px) * tune.camFollow, Math.min(1, dt * 7));
@@ -13070,7 +13597,7 @@ function updateFortressCrossing(T, dt) {
   const aiming = crossingAimActive(C.aim);
   const releasing = T.t - C.shotAt < 0.22;
   const heading = lerp(-0.60 * side / inputLength, Math.atan2(-side, Math.max(0.1, forward)), C.runBlend);
-  let yaw = releasing ? C.shotYaw : heading * (1 - sideways);
+  let yaw = releasing ? C.shotYaw : heading * (1 - sideways) * (1 - 0.60 * Math.abs(C.diagonalBlend));
   if (aiming) {
     const point = crossingAimPoint(T, C.aim);
     const lateral = WX(point.lx - T.px), depth = (point.d - C.d) * DZ;
@@ -13096,6 +13623,7 @@ function updateFortressCrossing(T, dt) {
   if (!C.supplies && nearby(route.supplies)) {
     C.supplies = true;
     C.supplyPickupAt = T.t;
+    if (T.level === 3) T.fire = Math.max(T.fire, 1);
     pop(CX, 121, 'FLECHAS DE FUEGO', '#ffdf8f', 22, 1.1); sfx(T.level === 3 ? 'fortressFirePickup' : 'chest');
     events.push({ fortressSupply: true, t: T.t });
   }
@@ -13241,6 +13769,7 @@ function firstAimedArrowTarget(a, gateDepth, entities = a.divineTarget ? [a.divi
     }
     if (enter <= leave && enter < closest) { closest = enter; best = e; }
   }
+  if (best?.waveLocks) a.chestHitLx = previousLx + sideTravel * closest;
   return best;
 }
 function forestHordeTarget(e) {
@@ -13405,7 +13934,7 @@ function detonateFireCage(T, cage) {
   }
   T.openCages.push({ reward: cage.reward, lx, d, age: 0, recruits: [], dissolve });
   if (T.arrowBlasts.length >= 6) T.arrowBlasts.shift();
-  T.arrowBlasts.push({ lx, d, h: y, age: 0, radius: FIRE_CAGE.radius, effectTime: 0.95, fireCage: true });
+  T.arrowBlasts.push({ lx, d, h: y, age: 0, radius: FIRE_CAGE.radius, effectTime: 1.15, fireCage: true });
   const [x, sy] = sp(lx, d, y);
   kickDust(lx, d, 1.66);
   burst(x, sy, MOBILE ? 12 : 21, '#ffb35d', 228, 0.52, 2.6, 'shard');
@@ -13415,6 +13944,155 @@ function detonateFireCage(T, cage) {
   T.banner = { txt: 'BOMBA DE FUEGO', t: 1.55, col: '#ffb45e' };
   events.push({ cage: cage.reward, t: T.t });
 }
+function hitWaveChest(T, chest, arrow) {
+  arrow.dead = true;
+  const offset = (arrow.chestHitLx ?? arrow.lx) - chest.lx;
+  if (Math.abs(offset) < chest.hw * 0.23) {
+    if (T.t >= (chest.nextHintAt ?? 0)) {
+      const [x, y] = sp(chest.lx, chest.d, 1.11);
+      pop(x, y, 'COSTADOS', '#b7eef4', 14, 0.54);
+      chest.nextHintAt = T.t + 0.48;
+    }
+    return;
+  }
+  const side = offset < 0 ? 0 : 1;
+  if (!chest.waveLocks[side]) return;
+  chest.waveLocks[side]--;
+  chest.hp = chest.waveLocks[0] + chest.waveLocks[1];
+  chest.flash = 0.09;
+  chest.hitAt = T.t;
+  if (T.t >= (chest.nextWaveSpark ?? 0)) {
+    const [x, y] = sp(chest.lx + (side ? 1 : -1) * chest.hw * 0.68, chest.d - chest.dep, 0.86);
+    burst(x, y, 5, '#adf8ff', 102, 0.38, 1.65, 'shard');
+    chest.nextWaveSpark = T.t + 0.10;
+  }
+  if (chest.hp === 0) killEnt(chest);
+}
+
+function drawWaveChest(chest) {
+  const scale = Math.max(0.72, Math.min(1.12, sAt(chest.d)));
+  const [x, y] = sp(chest.lx, chest.d, 1.98);
+  const anchor = visibleLabelX(chest, x, 72);
+  if (anchor === null) return;
+  const top = Math.max(BTN.pause.y + iconButtonSize() / 2 + 24, y - 12);
+  drawCageArrowReward(chestPrize(chest.reward), chest.reward, anchor, top, scale);
+  for (const [i, remaining] of chest.waveLocks.entries()) {
+    const sign = i === 0 ? -1 : 1;
+    const [px, py] = sp(chest.lx + sign * chest.hw * 0.68, chest.d - chest.dep, 0.79);
+    if (px < 16 || px > W - 16) continue;
+    const r = 11 * scale;
+    ctx.beginPath();
+    ctx.arc(px, py, r, 0, Math.PI * 2);
+    ctx.fillStyle = remaining ? '#10333d' : '#153738';
+    ctx.strokeStyle = remaining ? '#8af3ff' : '#94cfb3';
+    ctx.lineWidth = 1.8;
+    ctx.fill(); ctx.stroke();
+    textO(remaining ? String(remaining) : '✓', px, py, Math.max(12, 16 * scale), '#e1fcff', '#10333d');
+  }
+}
+function releaseSeaWaves(T) {
+  T.seaWaves = Array.from({ length: SEA_WAVES.count }, (_, i) => ({
+    age: -i * SEA_WAVES.interval, depth: SEA_WAVES.start, struck: new WeakSet(), phase: i * 1.84,
+  }));
+  T.banner = { txt: 'OLAS DEL MAR', t: 1.85, col: '#99f6ff' };
+  shake(3.5, 0.34);
+  events.push({ seaWavesReleased: SEA_WAVES.count, t: T.t });
+}
+function advanceSeaWaves(T, dt) {
+  const { start, end, travel, bossDamage } = SEA_WAVES;
+  for (const wave of T.seaWaves) {
+    wave.age += dt;
+    if (wave.age < 0) continue;
+    const next = THREE.MathUtils.lerp(start, end, Math.min(1, wave.age / travel));
+    let defeated = 0, bosses = 0, finalBoss;
+    for (const e of T.ents) {
+      if (e.dead || e.hp <= 0 || protectedEnemy(e) || wave.struck.has(e) ||
+          (e.type !== 'orc' && e.type !== 'siege' && e.type !== 'boss')) continue;
+      if (Math.abs(e.lx) > 1.08 || e.d + e.dep * 0.33 < wave.depth - 2.8 || e.d - e.dep * 0.33 > next + 1.15) continue;
+      const boss = e.type === 'boss';
+      const damage = boss ? Math.max(1, Math.ceil(e.max * bossDamage)) : e.hp;
+      if (!dealEnemyDamage(T, e, damage)) continue;
+      wave.struck.add(e);
+      e.flash = 0.13;
+      if (boss) bosses++;
+      if (e.hp <= 0 && boss) finalBoss = e;
+      else if (e.hp <= 0) { killEnt(e, false); defeated++; }
+    }
+    if (defeated || bosses) events.push({ seaWaveHit: defeated, bosses, t: T.t });
+    if (finalBoss) killEnt(finalBoss, false);
+    wave.depth = next;
+    if (T.end) break;
+  }
+  T.seaWaves = T.seaWaves.filter(wave => wave.age < travel);
+}
+
+const seaWaveSurfaces = (() => {
+  const geometry = new THREE.PlaneGeometry(2.06 * BWW, 7.2, MOBILE ? 30 : 48, MOBILE ? 10 : 16);
+  geometry.rotateX(-Math.PI / 2);
+  const material = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: { elapsed: { value: 0 }, swell: { value: 0 }, opacity: { value: 0 }, phase: { value: 0 } },
+    vertexShader: [
+      'uniform float elapsed, swell, phase;',
+      'varying vec2 waveUV;',
+      'varying float crest;',
+      'void main() {',
+      '  waveUV = uv;',
+      '  vec3 p = position;',
+      '  float front = p.z + 1.0 + .25 * sin(p.x * .77 + phase) + .16 * sin(p.x * 1.82 - elapsed * 5.2);',
+      '  float core = front / .72;',
+      '  float back = (front - .73) / 1.5;',
+      '  crest = exp(-core * core);',
+      '  float shoulder = exp(-back * back);',
+      '  float ripples = .065 * sin(p.x * 2.5 + p.z * 7.0 - elapsed * 15.0 + phase);',
+      '  float edges = smoothstep(0., .11, uv.x) * smoothstep(0., .11, 1. - uv.x);',
+      '  p.y = -.20 + swell * edges * (1.42 * crest + .35 * shoulder + .18 + ripples);',
+      '  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);',
+      '}',
+    ].join('\n'),
+    fragmentShader: [
+      'uniform float elapsed, opacity, phase;',
+      'varying vec2 waveUV;',
+      'varying float crest;',
+      'void main() {',
+      '  float flow = sin(waveUV.x * 126. + sin(waveUV.y * 39. - elapsed * 7.) * 1.5 + phase);',
+      '  float spray = sin(waveUV.x * 191. - waveUV.y * 87. + elapsed * 12.) * sin(waveUV.x * 303. + waveUV.y * 142.);',
+      '  float foam = smoothstep(.57, .92, crest + .17 * flow + .12 * spray);',
+      '  vec3 water = mix(vec3(.008, .099, .146), vec3(.026, .38, .45), clamp(crest * .78 + .16 + flow * .06, 0., 1.));',
+      '  vec3 tint = mix(water, vec3(.56, .91, .96), foam);',
+      '  float fade = smoothstep(0., .15, waveUV.y) * smoothstep(0., .10, 1. - waveUV.y);',
+      '  fade *= smoothstep(0., .09, waveUV.x) * smoothstep(0., .09, 1. - waveUV.x);',
+      '  gl_FragColor = vec4(tint, opacity * fade * (.49 + .43 * foam));',
+      '  #include <tonemapping_fragment>',
+      '  #include <colorspace_fragment>',
+      '}',
+    ].join('\n'),
+  });
+  return Array.from({ length: SEA_WAVES.count }, () => {
+    const mesh = new THREE.Mesh(geometry, material.clone());
+    mesh.visible = false;
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 1;
+    world.add(mesh);
+    return mesh;
+  });
+})();
+function renderSeaWaves(T) {
+  const { smoothstep } = THREE.MathUtils;
+  for (const [i, mesh] of seaWaveSurfaces.entries()) {
+    const wave = T.seaWaves[i];
+    mesh.visible = !T.end && Boolean(wave && wave.age >= 0);
+    if (!mesh.visible) continue;
+    const age = wave.age;
+    mesh.position.z = WZ(wave.depth) + 1.0;
+    const uniforms = mesh.material.uniforms;
+    uniforms.elapsed.value = age;
+    uniforms.phase.value = wave.phase;
+    uniforms.swell.value = smoothstep(age, 0.03, 0.30) * (1 - smoothstep(age, 1.83, SEA_WAVES.travel));
+    uniforms.opacity.value = smoothstep(age, 0.06, 0.29) * (1 - smoothstep(age, 1.87, SEA_WAVES.travel));
+  }
+}
+
 function directBattle(T, dt) {
   if (T.forestBattle) {
     directPackBattle(T, dt);
@@ -13436,6 +14114,19 @@ function directBattle(T, dt) {
   }
   if (levelTwo && !T.golemIn && T.t >= tune.golemAt) spawnGolem(T);
   if (levelTwo && T.meteorStart !== null && !T.dragonIn && T.t >= T.meteorStart + 4.7) spawnDragon(T);
+  if (levelTwo && !T.seaChestSpawned && T.t >= WAVE_CHEST.at) {
+    T.seaChestSpawned = true;
+    spawnCage({ reward: 'seaWaves', lx: WAVE_CHEST.lane, d: WAVE_CHEST.depth, hp: WAVE_CHEST.hitsPerSide * 2 });
+  }
+  if (levelTwo && T.t >= SIEGE_BRUTES.arrivals[T.bruteWaves]) {
+    const active = T.ents.reduce((count, e) => count + Number(e.kind === 'siegeBrute' && !e.dead), 0);
+    if (active + 2 <= SIEGE_BRUTES.capacity) {
+      const side = T.bruteWaves++ % 2 ? -1 : 1;
+      spawnOrc('siegeBrute', -0.51 * side).d = 62;
+      spawnOrc('siegeBrute', 0.54 * side).d = 74;
+      events.push({ siegeBrutes: 2, t: T.t });
+    }
+  }
   let bossUp = false, enemies = 0, redHyenas = 0, ogres = 0;
   let golem;
   for (const e of T.ents) {
@@ -13802,10 +14493,10 @@ function updatePlay(dt) {
         if (j === Math.floor(per / 2) && !gate) {
           if (readySuper && T.t >= T.nextSuper) {
             T.superArrows--; T.nextSuper = T.t + SUPER_ARROW.cooldown;
-            a.explosive = 'super'; a.fire = false; a.draw = true;
+            a.explosive = 'super'; a.fire = T.level === 3 && a.fire; a.draw = true;
           } else if (T.blastArrows > 0 && T.t >= T.nextBlast) {
             T.blastArrows--; T.nextBlast = T.t + EXPLOSIVE_ARROW.cooldown;
-            a.explosive = true; a.fire = false; a.draw = true;
+            a.explosive = true; a.fire = T.level === 3 && a.fire; a.draw = true;
             a.dmg = tune.arrowDamage * fold;
           }
         }
@@ -13826,6 +14517,10 @@ function updatePlay(dt) {
     advanceArrow(a, dt, arrowSpeed);
     const best = a.aimed ? firstAimedArrowTarget(a, gateDepth) : firstArrowTarget(a, gateDepth);
     if (best) {
+      if (best.waveLocks) {
+        hitWaveChest(T, best, a);
+        continue;
+      }
       if (a.explosive === 'super') {
         if (detonateSuperArrow(T, a, best)) { a.dead = true; continue; }
         T.superArrows++;
@@ -13939,6 +14634,7 @@ function updatePlay(dt) {
       }
       e.ph += dt;
       const fast = e.kind === 'sprinter';
+      const brute = e.kind === 'siegeBrute' && Boolean(BRUTE_KICK);
       const fromD = e.d, fromLx = e.lx;
       let spd = rearPace(e);
       if (e.woodland) {
@@ -13963,20 +14659,23 @@ function updatePlay(dt) {
           T.axes.push(axe); sfx('axe');
         }
       }
-      e.d -= spd * dt;
+      if (!e.bruteKick) e.d -= spd * dt;
       if (e.flipDepth !== undefined) advanceHyenaFlip(e, dt);
-      e.lx += Math.sin(e.ph * 2) * 0.02 * dt;
-      const atLine = e.d <= tune.orcAttackD;
-      if (atLine) e.d = tune.orcAttackD;
+      if (!e.bruteKick) e.lx += Math.sin(e.ph * 2) * 0.02 * dt;
+      const attackDepth = brute ? BRUTE_KICK_DEPTH : tune.orcAttackD;
+      const atLine = e.d <= attackDepth;
+      if (atLine) e.d = attackDepth;
       const reach = squadHalfWidth() + tune.orcHitReach;
       const start = fast ? 34 : tune.orcChaseFrom;
-      if (e.kind !== 'thrower' && (atLine || e.d < start)) {
+      if (!e.bruteKick && e.kind !== 'thrower' && (atLine || e.d < start)) {
         const gap = T.px - e.lx;
         const pace = fast ? (atLine ? 0.95 : 0.42) : tune.orcChaseSpeed * Math.max(1, e.speed / tune.gruntSpeed);
         const blend = atLine || fast ? 1 : Math.min(1, (start - e.d) / 8);
         const turn = Math.sign(gap) * Math.min(Math.max(0, Math.abs(gap) - reach * 0.6), pace * blend * dt);
         e.lx += turn;
-        const aim = atLine && Math.abs(gap - turn) <= reach
+        const aim = brute && BRUTE_STRAFE_LEFT && BRUTE_STRAFE_RIGHT && e.d < attackDepth + 7
+          ? THREE.MathUtils.clamp(Math.atan2(WX(gap - turn), 3.5), -0.38, 0.38)
+          : atLine && Math.abs(gap - turn) <= reach
           ? Math.atan2(WX(gap - turn), 0.8)
           : Math.atan2(WX(turn), Math.max(0, (fromD - e.d) * DZ));
         e.yaw = (e.yaw || 0) + (aim - (e.yaw || 0)) * Math.min(1, dt * 12);
@@ -13986,7 +14685,11 @@ function updatePlay(dt) {
         e.forestTravel = (e.forestTravel ?? 0) + distance;
       }
       e.atk = atLine && Math.abs(T.px - e.lx) <= reach;
-      if (e.atk) {
+      if (brute && !T.end) {
+        advanceBruteMotion(e, fromLx, fromD, dt);
+        advanceBruteKick(T, e, dt, e.atk);
+      }
+      else if (e.atk && !brute) {
         const hitEvery = fast ? 0.7 : tune.orcHitEvery;
         e.hitCd = (e.hitCd ?? (fast ? 0.36 : hitEvery * 0.5)) - dt;
         if (e.hitCd <= 0) {
@@ -14014,6 +14717,7 @@ function updatePlay(dt) {
     trackHyenaRun(e, previousX, previousD, dt);
     if ((e.type === 'rune' || e.type === 'cage') && e.d < -3) e.dead = true;
   }
+  if (T.seaWaves.length && !T.end) advanceSeaWaves(T, dt);
   if (T.boulders.length) advanceSiegeShots(T, dt);
   if (T.level === 2) advanceMeteors(T, dt);
   // thrown axes: dodge them by moving
@@ -14062,7 +14766,8 @@ function updateFx(dt) {
   for (const crack of T.golemCracks) crack.age = Math.min(SLAM_HEAT_TIME, crack.age + dt);
   if (T.enemyFalls.length) {
     for (const fall of T.enemyFalls) {
-      const style = ENEMY_FALL[fall.kind], landing = fall.motion * style.settle;
+      const style = ENEMY_FALL[fall.kind];
+      const landing = fall.motion * (fall.kind === 'siegeBrute' && BRUTE_DEATH ? BRUTE_DEATH.settle : style.settle);
       if (fall.age < landing && fall.age + dt >= landing) {
         if (style.dust > 1 || T.groundDust.length < 4) kickDust(fall.lx, fall.d, style.dust);
         if (fall.kind === 'elephant' || fall.kind === 'giantHyena') shake(3.8, 0.22);
@@ -14271,7 +14976,7 @@ function drawLabels(t) {
   for (const e of T.ents) {
     if (e.dead || LARGE_ENEMY_HEALTH[e.kind]) continue;
     const structure = e.type === 'cage' || e.type === 'rune';
-    if (!structure && e.type !== 'siege' && e.kind !== 'sprinter' && (e.type !== 'orc' || e.max <= 3 || e.hp >= e.max)) continue;
+    if (!structure && e.type !== 'siege' && e.kind !== 'sprinter' && e.kind !== 'siegeBrute' && (e.type !== 'orc' || e.max <= 3 || e.hp >= e.max)) continue;
     if (structure ? !visibleStructures.has(e) : py(e.d) < 215) continue;
     if (e.type === 'rune') {
       const { x, y, size: runeSize, barY } = runeLabel(e);
@@ -14296,6 +15001,10 @@ function drawLabels(t) {
       }
       if (e.intro && !layout?.bosses.length) textO('SHOOT HERE', Math.max(60, cx), barY - 17, 15, '#c4eaff');
     } else if (e.type === 'cage') {
+      if (e.waveLocks) {
+        drawWaveChest(e);
+        continue;
+      }
       if (layout) {
         drawLevelOneReward(e, t, occupied, layout.busy);
         continue;
@@ -14322,8 +15031,10 @@ function drawLabels(t) {
       if (loot) drawCageArrowReward(loot, e.reward, cx, badgeY, iconScale);
       else drawRewardIcon(cx, badgeY, iconScale, e.reward, t);
       if (e.prisoners > 0) textO(`+${e.prisoners}`, cx - 25 * iconScale, badgeY, Math.max(16, 22 * s), '#dbfff1', '#12372f');
-    } else if (e.type === 'siege') {
-      const [x, y] = sp(e.lx + e.side * SIEGE.crewOffset / BWW, e.d - SIEGE.crewZ / DZ, 4.02);
+    } else if (e.type === 'siege' || e.kind === 'siegeBrute') {
+      const crew = e.type === 'siege';
+      const [x, y] = crew ? sp(e.lx + e.side * SIEGE.crewOffset / BWW, e.d - SIEGE.crewZ / DZ, 4.02)
+        : sp(e.lx, e.d, 3.70);
       bar(x, Math.max(103, y), Math.max(30, 65 * sAt(e.d)), e.hp / e.max, '#ffbc74');
     } else if (e.kind === 'sprinter') {
       const [x, y] = sp(e.lx, e.d, 2.1 * SPRINTER_SCALE);
@@ -14449,6 +15160,20 @@ function drawBadge() {
   ctx.restore();
   textO(String(Math.round(T.shown)), bx, byy - 2, 20 * pulse, '#ffffff');
 }
+function drawArcherRescue(T) {
+  if (!T.archerRescue || T.end) return;
+  const { at, count } = T.archerRescue, age = T.t - at;
+  if (age >= SUPPLY_SWIRL_TIME) return;
+  const { clamp, smoothstep } = THREE.MathUtils;
+  const [x, y] = sp(T.px, 0, 2.1 * MS);
+  const rise = smoothstep(age, 0, SUPPLY_SWIRL_TIME);
+  const pulse = smoothstep(age, 0, 0.15) * (1 - smoothstep(age, 0.15, 0.39));
+  ctx.save();
+  ctx.globalAlpha = smoothstep(age, 0, 0.10) * (1 - smoothstep(age, 0.92, SUPPLY_SWIRL_TIME));
+  const label = count === 1 ? '+1 arquera al escuadrón' : `+${count} arqueras al escuadrón`;
+  textO(label, clamp(x, 151, W - 151), y - 62 - 25 * rise, 22 + 3 * pulse, '#fff1ae', '#352318');
+  ctx.restore();
+}
 function drawFx() {
   for (const p of state.parts) {
     const a = Math.max(0, p.life / p.max);
@@ -14538,8 +15263,8 @@ function drawArrowBlasts() {
       }
     }
     const wide = state.level === 1 && !massive;
-    const expandTime = wide ? 0.39 : 0.46 * power;
-    const fadeEnd = wide ? 0.64 : 0.53 * power;
+    const expandTime = fireCage ? 0.52 : wide ? 0.39 : 0.46 * power;
+    const fadeEnd = fireCage ? 0.88 : wide ? 0.64 : 0.53 * power;
     const expand = 1 - (1 - clamp(age / expandTime, 0, 1)) ** 2.6;
     const pressure = 1 - smoothstep(age, wide ? 0.14 : 0.085, fadeEnd);
     if (pressure > 0) {
@@ -14889,7 +15614,7 @@ function drawOverlayPlay(t) {
   ctx.save();
   if (state.shakeM > 0) ctx.translate((fxr() - 0.5) * state.shakeM * 1.2, (fxr() - 0.5) * state.shakeM * 1.2);
   if (state.runeGate) drawRuneGateOverlay(state.runeGate);
-  drawDivineStrike(); drawArrowBlasts(); drawChestReveals(); drawLabels(t); drawBannerAim(); drawLargeEnemyHealth(t); drawBadge(); drawFx(); drawCageDissolves(); drawRuneBreaks();
+  drawDivineStrike(); drawArrowBlasts(); drawChestReveals(); drawLabels(t); drawBannerAim(); drawLargeEnemyHealth(t); drawBadge(); drawFx(); drawCageDissolves(); drawRuneBreaks(); drawArcherRescue(state);
   ctx.restore();
   const v = ctx.createRadialGradient(CX, H * 0.55, H * 0.35, CX, H * 0.55, H * 0.78);
   v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(10,5,20,0.4)');
@@ -14930,6 +15655,7 @@ function returnToTitle() {
   stopVolcanicMusic();
   stopSeaMusic();
   state.bridgeRaid?.stopHorn?.();
+  state.stopHornRoar?.();
   if (audio?.out) {
     audio.combatBed.disconnect();
     audio.out.disconnect();
@@ -14953,6 +15679,7 @@ function beginRun(level = 1) {
   stopVolcanicMusic();
   stopSeaMusic();
   state?.bridgeRaid?.stopHorn?.();
+  state?.stopHornRoar?.();
   victoryScreen.hidden = true;
   if (levelPicker.open) levelPicker.close();
   titleActions.hidden = true;
@@ -14969,13 +15696,14 @@ function beginRun(level = 1) {
     audio.combatBed.gain.setValueAtTime(1, now);
     audio.combatPriorityUntil = 0;
   }
-  if (level === 4) { preloadVolcanicMusic(); preloadSeaAudio(); }
+  if (level === 5) { preloadVolcanicMusic(); preloadSeaAudio(); }
   if (scene === 'horn') state.banner = { txt: 'THE WAR HORN SOUNDS', t: intro, col: '#ffb070' };
 }
 function restartRun() {
-  beginRun(state.lives > 0 ? state.level : 1);
+  beginRun(LEVELS_OPEN_FOR_TESTING || state.lives > 0 ? state.level : 1);
 }
 const scenes = {
+  horseTrial: { update: horseTrial.update, draw: horseTrial.draw },
   figures: {
     update(dt) { state.t += dt; for (const e of state.ents) if (e.ph !== undefined) e.ph += dt * 0.3; },
     draw() {
@@ -15002,17 +15730,26 @@ const scenes = {
   },
   horn: {
     update(dt) {
+      const skipInput = pressed('Enter') || pressed('Space') || (tap && !inBtn(tap, BTN.mute));
+      if (introHornRoarLoading(state)) {
+        if (skipInput) finishHornIntro();
+        return;
+      }
+      if (state.hornRoar && TRIPO_HORNER.userData.loadFailed) {
+        state.hornDuration -= state.hornRoar.lead;
+        state.hornRoar = null;
+      }
       sceneT += dt; updateFx(dt);
       advanceHornDeparture(state, dt);
       const mounted = state.level === 2, intro = state.hornDuration;
       const hornTiming = introHornTiming(state), departAt = hornTiming.departure;
       const soundAt = mounted ? MOUNTED_HORN.soundAt : hornTiming.cue;
-      const skip = !state.hornSkip && sceneT > (mounted ? 0.1 : 0.6)
-        && (pressed('Enter') || pressed('Space') || (tap && !inBtn(tap, BTN.mute)));
+      const skip = !state.hornSkip && sceneT > (mounted ? 0.1 : 0.6) && skipInput;
       if (skip && sceneT < intro) {
         const from = hornExitProgress(state);
         state.hornSkip = { at: sceneT, end: sceneT + Math.min(0.62, intro - sceneT), from };
         state.stopHorn?.();
+        state.stopHornRoar?.();
         state.horned = true;
         startHornDeparture(state);
       }
@@ -15020,8 +15757,19 @@ const scenes = {
       const remaining = (state.hornSkip?.end ?? intro) - sceneT;
       if (state.banner) state.banner.t = Math.max(0.01, remaining);
       if (remaining <= 0) {
-        scene = 'play'; sceneT = 0; state.banner = { txt: 'TO WAR!', t: 1.2, col: '#ffd55a' };
+        finishHornIntro();
         return;
+      }
+      if (state.hornRoar && !state.hornSkip && !state.hornRoared && sceneT >= state.hornRoar.sound) {
+        const clip = audio?.clips.trollRoar;
+        if (clip || muted || !audio?.out || sceneT >= state.hornRoar.lead) {
+          state.hornRoared = true;
+          if (clip && audio.out && !muted && !document.hidden && sceneT < state.hornRoar.lead) {
+            const length = Math.min(0.66, state.hornRoar.lead - sceneT);
+            prioritizeLevelOneCue(length);
+            state.stopHornRoar = playSample(clip, 0.58, 0, 1.29, length);
+          }
+        }
       }
       if (!state.horned && sceneT >= soundAt) {
         const clip = audio?.clips[mounted ? 'mountedWarHorn' : 'warHorn'];
@@ -15041,6 +15789,7 @@ const scenes = {
       drawHearts(state);
       ctx.save();
       ctx.globalAlpha = 1 - hornExitProgress(state);
+      if (introHornRoarLoading(state)) textO('LOADING ORC…', CX, 866, 17, '#ffe9b0');
       textO(TOUCH ? 'TAP TO SKIP' : 'TAP OR ENTER TO SKIP', CX, 897, 17, '#ffe9b0');
       ctx.restore();
     },
@@ -15050,10 +15799,15 @@ const scenes = {
       if (pressed('KeyP') || pressed('Escape') || inBtn(tap, BTN.pause)) { pauseGame(); return; }
       if (pressed('Enter') && canSkipVolcanicEruption()) { finishVolcanicEruption(state); return; }
       if (pressed('Enter') && canSkipSeaArrival()) { finishSeaArrival(state); return; }
+      if (pressed('Enter') && horseLevel.canSkip()) { horseLevel.skip(state); return; }
       updateFortressCrossing(state, dt);
     },
     draw() {
       const C = state.crossing, { gate, secondGate, rescue } = FORTRESS_CROSSING;
+      if (state.horseLevel) {
+        horseLevel.draw(state);
+        return;
+      }
       if (state.sea?.wonAt != null) {
         drawSeaHUD(state);
         return;
@@ -15187,7 +15941,8 @@ const scenes = {
         text(reached, CX, 546, 15, '#e8cfa0', 'center', 'bold');
       }
       ctx.globalAlpha = 0.65 + Math.sin(sceneT * 4) * 0.35;
-      textO(TOUCH ? 'TOCA PARA VOLVER AL NIVEL 1' : 'TOCA O PULSA R PARA VOLVER AL NIVEL 1', CX, 594, 18, '#ffffff');
+      const retryLevel = LEVELS_OPEN_FOR_TESTING ? state.level : 1;
+      textO(`${TOUCH ? 'TOCA' : 'TOCA O PULSA R'} PARA VOLVER AL NIVEL ${retryLevel}`, CX, 594, 18, '#ffffff');
       ctx.globalAlpha = 1;
     },
   },
@@ -15220,14 +15975,16 @@ function tick(timestamp) {
 }
 function drawFrame() {
   titleActions.hidden = scene !== 'title';
+  horseTrial.sync();
   runMenuButton.hidden = scene !== 'pause' && scene !== 'over';
   const forestIntro = scene === 'forestArrival', eruption = canSkipVolcanicEruption(), seaArrival = canSkipSeaArrival();
-  const canSkip = eruption || seaArrival || canSkipForestArrival() || (scene === 'bridgeRaid' && state.bridgeRaid?.canSkip);
+  const horseCinema = horseLevel.canSkip();
+  const canSkip = eruption || seaArrival || horseCinema || canSkipForestArrival() || (scene === 'bridgeRaid' && state.bridgeRaid?.canSkip);
   skipBridgeButton.hidden = graphicsLost || !canSkip;
   skipBridgeButton.toggleAttribute('data-eruption', eruption);
-  const skipLabel = forestIntro || eruption || seaArrival ? 'Saltar escena ' : 'Skip ';
+  const skipLabel = forestIntro || eruption || seaArrival || horseCinema ? 'Saltar escena ' : 'Skip ';
   const skipAria = eruption ? 'Saltar escena de la erupción' : seaArrival ? 'Saltar escena del barco'
-    : forestIntro ? 'Saltar escena del bosque' : 'Skip bridge cinematic';
+    : forestIntro || horseCinema ? 'Saltar escena del bosque' : 'Skip bridge cinematic';
   if (skipBridgeButton.firstChild.nodeValue !== skipLabel) skipBridgeButton.firstChild.nodeValue = skipLabel;
   if (skipBridgeButton.getAttribute('aria-label') !== skipAria) skipBridgeButton.setAttribute('aria-label', skipAria);
   aimStick.hidden = !canAimBanner();
@@ -15252,7 +16009,9 @@ function drawFrame() {
     text('Restoring graphics…', CX, H / 2, 22, '#ffebcb', 'center', 'bold');
     return;
   }
-  renderWorld(state.t);
+  if (scene === 'horseTrial') horseTrial.render();
+  else if (state.horseLevel) horseLevel.render(state);
+  else renderWorld(state.t);
   if (!renderer) { clear('#2a1c3e'); text('This device cannot show 3D (WebGL is off)', CX, H / 2, 18, '#ffffff', 'center', 'bold'); }
   scenes[scene].draw();
 }
@@ -15333,7 +16092,7 @@ window.game = {
 
 addEventListener('resize', fit); fit();
 const requestedScene = params.get('scene');
-scene = Object.hasOwn(scenes, requestedScene) ? requestedScene : 'title';
+scene = Object.hasOwn(scenes, requestedScene) && requestedScene !== 'horseTrial' ? requestedScene : 'title';
 if (scene === 'figures') stage('figures'); else if (scene === 'title') stage('title'); else reset();
 startMenuMusic();
 last = clock.now();

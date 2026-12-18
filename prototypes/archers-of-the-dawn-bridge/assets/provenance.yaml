@@ -308,9 +308,12 @@
   date: 2026-12-09
   ships: true
 - path: assets/audio/cage_help.js
-  origin: code
-  tool: 'The phrase "Help me!" synthesized offline with Windows System.Speech using Microsoft Zira Desktop (en-US), with light stone reflections and level adjustment'
-  date: 2026-12-11
+  origin: cc0
+  sources:
+    voice: {author: "BlueSiren", product: "[Requested] Female voice sample: Talking, Fighting noises", url: "https://freesound.org/people/BlueSiren/sounds/379301/"}
+  licence: {id: CC0-1.0, url: "https://creativecommons.org/publicdomain/zero/1.0/"}
+  tool: 'The spoken phrase "Help me" cropped from 73.31 to 74.52 seconds. Converted to mono 24 kHz PCM, with short edge fades and gain adjustment.'
+  date: 2026-12-17
   ships: true
 - path: assets/models/rescue_cart.glb.js
   origin: code
@@ -396,7 +399,7 @@
   ships: true
 - path: assets/models/elf_bridge_animations.js
   origin: code
-  tool: "User-supplied Mixamo archer takes retargeted to the existing elf rig. The dueling impact reaction uses elf_archer_Standing_React_Small_From_Front.fbx."
+  tool: "User-supplied Mixamo archer takes retargeted to the existing elf rig, including both Jog Forward Diagonal variants and Standing Jump Running To Run Forward. The running jump follows the game’s existing trajectory. The dueling impact reaction uses elf_archer_Standing_React_Small_From_Front.fbx."
   date: 2026-12-12
   ships: true
 - path: assets/models/sea_finale_models.js
