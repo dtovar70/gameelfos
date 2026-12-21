@@ -3,21 +3,26 @@ const SEA_BOARD = { deck: 4.20, shipScale: 52, beamScale: 1.62, rampHalf: 1.68, 
 const SEA_BANNERS = ['divine', 'fire', 'blast', 'superBlast', 'skyArrows'];
 const SEA_LABEL = { divine: 'RAYO', fire: 'FLECHAS DE FUEGO', blast: 'EXPLOSIVAS', superBlast: 'SÚPER EXPLOSIVAS', skyArrows: 'FLECHAS DEL CIELO' };
 const SEA_GUARDIANS = [
-  { x: 4.8, d: 28, health: 25, tint: 0x9bc9d9, bar: '#60bed2', spines: 'spines' },
-  { x: -6.2, d: 28, health: 24, tint: 0xafd998, bar: '#91c57a', spines: 'spines' },
-  { x: 6.4, d: 35, health: 27, tint: 0xbda7e7, bar: '#b99ce1', spines: 'spikeRain' },
-  { x: -5.2, d: 38, health: 29, tint: 0xe7ab8b, bar: '#dca681', spines: 'spikeRain' },
+  { x: 4.8, d: 28, health: 25, tint: 0x9bc9d9, bar: '#60bed2' },
+  { x: -6.2, d: 28, health: 24, tint: 0xafd998, bar: '#91c57a' },
+  { x: 6.4, d: 35, health: 27, tint: 0xbda7e7, bar: '#b99ce1' },
+  { x: -5.2, d: 38, health: 29, tint: 0xe7ab8b, bar: '#dca681' },
   { x: 6.8, d: 17, health: 27, tint: 0x82dfd3, bar: '#69ceb7' },
   { x: -6.7, d: 12, health: 30, tint: 0xdc9aab, bar: '#d681a5' },
 ];
 const SEA_GUARDIAN_ENTRY_TIME = 2.63;
 const SEA_SQUID_WAVE = { warning: 1.15, travel: 1.53, finish: 3.05, halfDepth: 1.94, halfWidth: 1.29 };
 const SEA_SQUID_SLAM = { length: 2.76, impacts: [1.36, 2.05], radius: 1.73 };
-const SEA_GUARDIAN_MOVES = { swipe: { length: 1.54, impact: 0.82, radius: 1.66 },
-  leap: { length: 2.04, impact: 1.28, radius: 1.91 },
-  water: { length: 2.25, launch: 0.62, impact: 1.55, radius: 1.50, range: 17.5 },
-  spines: { length: 1.82, impact: 0.94, radius: 3.28, range: 3.76 },
-  spikeRain: { length: 2.42, launch: 0.63, impact: 1.78, radius: 1.37, range: 12.9 } };
+const SEA_GUARDIAN_MOVES = {
+  leap: { length: 2.04, impact: 1.28, radius: 1.91, range: 7.8, color: 0xffb582, cue: 'Salto pesado · sal del círculo' },
+  water: { length: 2.25, launch: 0.62, impact: 1.55, radius: 1.50, range: 17.5, color: 0x94daf4, cue: 'Chorro de agua · sal del círculo' },
+  spines: { length: 1.82, impact: 0.94, radius: 3.28, range: 3.76, color: 0xa8e8ce, cue: 'Espinas · aléjate del monstruo' },
+  spikeRain: { length: 2.42, launch: 0.63, impact: 1.78, radius: 1.37, range: 12.9, color: 0xfac2ff, cue: 'Lluvia de espinas · sal de las marcas' },
+};
+const SEA_GUARDIAN_ORDER = Object.keys(SEA_GUARDIAN_MOVES);
+const SEA_GUARDIAN_ATTACK_LIMIT = 3;
+const SEA_GUARDIAN_ATTACK_GAP = 0.78;
+const SEA_GUARDIAN_WATER_GAP = 6.8;
 const SEA_OCTOPUS_MOVES = ['tentacle', 'deluge', 'double', 'surf', 'sweep', 'cross'];
 const SEA_OCTOPUS_FINALE = ['cross', 'deluge', 'double', 'sweep', 'surf', 'tentacle'];
 const SEA_OCTOPUS_TIMES = { tentacle: 1.72, deluge: 3.65, double: 2.42, surf: 3.13, sweep: 2.65, cross: 2.48 };
@@ -88,10 +93,10 @@ function initializeSeaFinale(T) {
   const center = seaCenter();
   T.sea = {
     boardedAt: null, cinematic: null, battle: null,
-    guardians: SEA_GUARDIANS.map(({ x, d, health, spines }, index) => ({ type: 'guardian', index, lx: x / BWW, d: center + d,
+    guardians: SEA_GUARDIANS.map(({ x, d, health }, index) => ({ type: 'guardian', index, lx: x / BWW, d: center + d,
       hp: health, max: health, arrivedAt: null, next: Infinity, retreatUntil: 0, flash: -Infinity, dead: null,
-      move: null, walking: false, travel: 0, yaw: 0.25, sequence: index % 2, spines, spinesReady: true, nextWater: 0 })),
-    guardianStrikeAt: 0,
+      move: null, walking: false, travel: 0, yaw: 0.25, nextMove: index % SEA_GUARDIAN_ORDER.length, lastAttack: null })),
+    guardianStrikeAt: 0, guardianTurn: 0, guardianLastAttack: null, guardianWaterAt: 0,
     squid: { d: center - 28, move: null, next: Infinity, sequence: 0, retreatAt: null },
     octopus: { type: 'octopus', lx: 0, d: center + 92, hp: 50, max: 50, at: null, next: Infinity,
       flash: -Infinity, dead: null, move: null, sequence: 0, enragedAt: null },
@@ -153,12 +158,14 @@ function seaSequence(T, kind) {
   events.push({ seaArrival: kind, t: T.t });
 }
 function canSkipSeaArrival() {
-  return scene === 'crossing' && !graphicsLost && Boolean(state.sea?.cinematic);
+  const cut = state.sea?.cinematic;
+  return scene === 'crossing' && !graphicsLost && Boolean(cut && watchedCinematic(`sea-${cut.kind}`));
 }
 function finishSeaArrival(T) {
   const S = T.sea;
   if (!S.cinematic) return;
   const cut = S.cinematic;
+  rememberCinematic(`sea-${cut.kind}`);
   S.cinematic = null;
   if (cut.kind === 'victory') {
     T.t = Math.max(T.t, S.wonAt + SEA_VICTORY_TIME);
@@ -255,8 +262,10 @@ function advanceSeaFinale(T, dt) {
       }
     } else {
       advanceSeaSquid(T);
-      for (const G of S.guardians) {
+      const turn = S.guardianTurn;
+      for (let i = 0; i < S.guardians.length; i++) {
         if (C.death) break;
+        const G = S.guardians[(turn + i) % S.guardians.length];
         if (G.dead === null && seaGuardianReady(T, G)) advanceSeaGuardian(T, G, dt);
       }
     }
@@ -331,17 +340,42 @@ function seaSpineTargets(T, guardian, kind) {
   }));
 }
 
+function startSeaGuardianAttack(T, G, distance) {
+  const S = T.sea;
+  if (T.t < Math.max(G.next, S.guardianStrikeAt) || S.squid.move || T.t >= S.squid.next) return false;
+  const occupied = new Set(S.guardians.filter(guard => guard.dead === null && guard.move).map(guard => guard.move.kind));
+  if (occupied.size >= SEA_GUARDIAN_ATTACK_LIMIT) return false;
+  for (let offset = 0; offset < SEA_GUARDIAN_ORDER.length; offset++) {
+    const next = (G.nextMove + offset) % SEA_GUARDIAN_ORDER.length;
+    const kind = SEA_GUARDIAN_ORDER[next];
+    if (occupied.has(kind) || kind === G.lastAttack || kind === S.guardianLastAttack ||
+        distance > SEA_GUARDIAN_MOVES[kind].range || kind === 'water' && T.t < S.guardianWaterAt) continue;
+    G.move = { kind, at: T.t, targetX: T.px, targetD: T.crossing.d, fromX: G.lx, fromD: G.d, impact: false };
+    if (kind === 'spines' || kind === 'spikeRain') G.move.markers = seaSpineTargets(T, G, kind);
+    G.nextMove = (next + 1) % SEA_GUARDIAN_ORDER.length;
+    G.lastAttack = S.guardianLastAttack = kind;
+    S.guardianTurn = (G.index + 1) % S.guardians.length;
+    S.guardianStrikeAt = T.t + SEA_GUARDIAN_ATTACK_GAP;
+    if (kind === 'water') {
+      S.guardianWaterAt = T.t + SEA_GUARDIAN_WATER_GAP;
+      seaSound('seaRoar', 0.57, 1.22);
+    } else if (kind === 'leap') seaSound('seaRoar', 0.66, 1.18);
+    else sfx('siegeWindup');
+    events.push({ seaAttack: kind, guardian: G.index + 1, t: T.t });
+    return true;
+  }
+  return false;
+}
+
 function advanceSeaGuardian(T, G, dt) {
   const S = T.sea, C = T.crossing;
   const { clamp, lerp, smoothstep } = THREE.MathUtils;
   const dir = Math.atan2(WX(T.px - G.lx), (G.d - C.d) * DZ);
-  const heading = G.move?.kind === 'water' ? Math.atan2(WX(G.move.targetX - G.lx), (G.d - G.move.targetD) * DZ) : dir;
+  const heading = G.move ? Math.atan2(WX(G.move.targetX - G.lx), (G.d - G.move.targetD) * DZ) : dir;
   if (!G.move?.markers) G.yaw += Math.atan2(Math.sin(heading - G.yaw), Math.cos(heading - G.yaw)) * Math.min(1, dt * 6.4);
   G.walking = false;
   if (!G.move) {
     const dx = WX(T.px - G.lx), dd = (C.d - G.d) * DZ, distance = Math.hypot(dx, dd);
-    const special = G.spines && G.spinesReady && distance <= SEA_GUARDIAN_MOVES[G.spines].range;
-    const water = T.t >= G.nextWater && distance <= SEA_GUARDIAN_MOVES.water.range;
     if (T.t < G.retreatUntil) {
       if (distance > 0.1) {
         const travel = 2.35 * dt;
@@ -349,19 +383,7 @@ function advanceSeaGuardian(T, G, dt) {
         G.d = clamp(G.d - dd * travel / distance / DZ, seaBoardDepth() + 3, seaFrontDepth() - 3);
         G.walking = true; G.travel -= travel;
       }
-    } else if (T.t >= Math.max(G.next, S.guardianStrikeAt) && !S.squid.move &&
-        (water || special || (distance < 7.25 && (distance < 3.75 || G.sequence % 2)))) {
-      const kind = water ? 'water' : special ? G.spines : G.sequence++ % 2 ? 'leap' : 'swipe';
-      if (water) G.nextWater = T.t + (G.spines ? 7.8 : 5.0);
-      else G.spinesReady = !special;
-      G.move = { kind, at: T.t, targetX: T.px, targetD: C.d, fromX: G.lx, fromD: G.d, impact: false };
-      if (!water && special) G.move.markers = seaSpineTargets(T, G, kind);
-      S.guardianStrikeAt = T.t + SEA_GUARDIAN_MOVES[kind].length + 0.34;
-      if (water) seaSound('seaRoar', 0.57, 1.22);
-      else if (kind === 'leap') seaSound('seaRoar', 0.66, 1.18);
-      else sfx('siegeWindup');
-      events.push({ seaAttack: kind, guardian: G.index + 1, t: T.t });
-    } else if (distance > 2.75 && T.t - G.flash >= 0.27) {
+    } else if (!startSeaGuardianAttack(T, G, distance) && distance > 2.75 && T.t - G.flash >= 0.27) {
       const travel = Math.min(distance - 2.70, 2.65 * dt);
       const side = G.index % 2 ? -1 : 1;
       const blocked = S.guardians.some(other => other !== G && other.dead === null && seaGuardianReady(T, other) &&
@@ -382,7 +404,7 @@ function advanceSeaGuardian(T, G, dt) {
   if (move.kind === 'leap') {
     const p = smoothstep(age, 0.60, rules.impact);
     G.lx = lerp(move.fromX, move.targetX, p);
-    G.d = lerp(move.fromD, clamp(move.targetD + fromBehind * 3.8, seaBoardDepth() + 3, seaFrontDepth() - 3), p);
+    G.d = lerp(move.fromD, clamp(move.targetD + fromBehind * 0.82 / DZ, seaBoardDepth() + 3, seaFrontDepth() - 3), p);
   }
   if (!move.impact && age >= rules.impact) {
     move.impact = true;
@@ -403,11 +425,11 @@ function advanceSeaGuardian(T, G, dt) {
       shake(rain ? 4.0 : 3.2, 0.31);
       events.push({ seaSpikesImpact: move.kind, guardian: G.index + 1, hit: T.lives < lives, t: T.t });
     } else {
-      const d = move.kind === 'leap' ? move.targetD : lerp(G.d, move.targetD, 0.74);
-      const lx = move.kind === 'leap' ? move.targetX : lerp(G.lx, move.targetX, 0.74);
-      seaSplash(T, lx, d, move.kind === 'leap' ? 2.1 : 1.25);
-      sfx('bridgeDock'); shake(move.kind === 'leap' ? 4.8 : 2.8, 0.34);
-      seaHitArcher(T, rules.radius, lx, d, 'El monstruo marino alcanzó a la arquera', move.kind === 'leap' ? 0.69 : Infinity);
+      const lives = T.lives;
+      seaSplash(T, move.targetX, move.targetD, 2.1);
+      sfx('bridgeDock'); shake(4.8, 0.34);
+      seaHitArcher(T, rules.radius, move.targetX, move.targetD, 'El salto del monstruo marino alcanzó a la arquera', 0.69);
+      events.push({ seaLeapImpact: G.index + 1, hit: T.lives < lives, t: T.t });
     }
   }
   if (age >= rules.length) {
@@ -644,9 +666,10 @@ function aimSeaCamera(T, sx, sy) {
     anchorZ - lerp(8.8, 4.2, framing) + behind * 2.8);
   let fov = 49 + nearBoat * 5 + framing * 5 + spread * 10;
   const squidMove = S.squid.move;
-  if (squidMove && !S.cinematic && !C.death) {
+  if (squidMove && !S.cinematic && !T.end) {
     const age = T.t - squidMove.at, end = squidMove.kind === 'squidWave' ? SEA_SQUID_WAVE.finish : SEA_SQUID_SLAM.length;
-    const pull = smoothstep(age, 0, 0.68) * (1 - smoothstep(age, end - 0.66, end));
+    const recovery = C.death ? 1 - smoothstep(T.t - C.death.at, 0, 0.24) : 1;
+    const pull = smoothstep(age, 0, 0.68) * (1 - smoothstep(age, end - 0.66, end)) * recovery;
     camera.position.x -= 1.25 * pull;
     camera.position.z += 3.3 * pull;
     camera.position.y += 0.60 * pull;
@@ -675,62 +698,62 @@ function aimSeaCamera(T, sx, sy) {
   }
   return fov;
 }
-function seaGuardianWindup(S) {
-  if (S.battle !== 'guardian' || S.cinematic) return null;
-  return S.guardians.find(guard => guard.dead === null && guard.move && !guard.move.impact) ?? null;
+function seaGuardianWindups(S) {
+  if (S.battle !== 'guardian' || S.cinematic) return [];
+  return S.guardians.flatMap(guard => guard.dead === null && guard.move && !guard.move.impact ? [guard.move] : []);
 }
 function drawSeaHUD(T) {
   const S = T.sea, C = T.crossing;
   if (T.end) return;
-  if (C.death && T.lives) { textO('Volviendo a la cubierta', CX, 105, 22, '#ffe3a0'); return; }
+  const offset = hudTopOffset();
+  if (C.death && T.lives) { textO('Volviendo a la cubierta', CX, 105 + offset, 22, '#ffe3a0'); return; }
   if (S.cinematic) {
     if (S.cinematic.kind === 'victory') {
       const light = seaVictoryLight(T);
       if (light > 0) {
         ctx.save(); ctx.globalAlpha = light;
-        textO(SEA_VICTORY_TEXT.toLocaleUpperCase('es'), CX, 149, 26, '#ffe8a7');
+        textO(gameText(SEA_VICTORY_TEXT).toUpperCase(), CX, 149 + offset, 26, '#ffe8a7');
         ctx.restore();
       }
-    } else textO(S.cinematic.kind === 'boarding' ? 'ASALTO EN ALTA MAR' : 'EL PULPO ABISAL', CX, 106, 23, '#ffe3a0');
+    } else textO(S.cinematic.kind === 'boarding' ? 'ASALTO EN ALTA MAR' : 'EL PULPO ABISAL', CX, 106 + offset, 23, '#ffe3a0');
     return;
   }
   if (!seaOnDeck(T)) {
     textO(T.crossing.d >= FOREST_BRIDGE_END - 15 ? 'Sube por la pasarela' : 'Sigue los faroles al embarcadero',
-      CX, 106, 21, '#ffe3a0');
+      CX, 106 + offset, 21, '#ffe3a0');
     return;
   }
   const boss = seaEnemyTarget(T);
   if (S.battle === 'guardian') {
-    textO('MONSTRUOS MARINOS', CX, 101, 22, '#ffe3a0');
+    textO('MONSTRUOS MARINOS', CX, 101 + offset, 22, '#ffe3a0');
     const width = 40, space = 6;
     const start = CX - (S.guardians.length * width + (S.guardians.length - 1) * space) / 2;
     for (const G of S.guardians) {
       const x = start + G.index * (width + space);
-      ctx.fillStyle = '#101222'; ctx.fillRect(x, 116, width, 8);
+      ctx.fillStyle = '#101222'; ctx.fillRect(x, 116 + offset, width, 8);
       if (G.arrivedAt !== null && G.hp > 0) {
         ctx.fillStyle = SEA_GUARDIANS[G.index].bar;
-        ctx.fillRect(x, 116, width * G.hp / G.max, 8);
+        ctx.fillRect(x, 116 + offset, width * G.hp / G.max, 8);
       }
       ctx.strokeStyle = G.arrivedAt === null ? '#685f69' : '#dac4a5';
-      ctx.lineWidth = 1; ctx.strokeRect(x, 116, width, 8);
+      ctx.lineWidth = 1; ctx.strokeRect(x, 116 + offset, width, 8);
     }
   } else if (boss) {
     const w = 156;
-    textO('PULPO ABISAL', CX, 101, 22, '#ffe3a0');
-    ctx.fillStyle = '#101222'; ctx.fillRect(CX - w / 2, 116, w, 8);
+    textO('PULPO ABISAL', CX, 101 + offset, 22, '#ffe3a0');
+    ctx.fillStyle = '#101222'; ctx.fillRect(CX - w / 2, 116 + offset, w, 8);
     ctx.fillStyle = boss.enragedAt === null ? '#d87981' : '#f29b61';
-    ctx.fillRect(CX - w / 2, 116, w * boss.hp / boss.max, 8);
-    ctx.strokeStyle = '#dac4a5'; ctx.lineWidth = 1; ctx.strokeRect(CX - w / 2, 116, w, 8);
-    if (boss.enragedAt != null && T.t - boss.enragedAt < 2.25) textO('FURIA ABISAL', CX, 146, 18, '#ffd594');
+    ctx.fillRect(CX - w / 2, 116 + offset, w * boss.hp / boss.max, 8);
+    ctx.strokeStyle = '#dac4a5'; ctx.lineWidth = 1; ctx.strokeRect(CX - w / 2, 116 + offset, w, 8);
+    if (boss.enragedAt != null && T.t - boss.enragedAt < 2.25) textO('FURIA ABISAL', CX, 146 + offset, 18, '#ffd594');
   }
-  const squid = S.squid.move, attack = seaGuardianWindup(S)?.move;
+  const squid = S.squid.move;
+  const impactAt = attack => attack.at + SEA_GUARDIAN_MOVES[attack.kind].impact;
+  const attack = seaGuardianWindups(S).sort((a, b) => impactAt(a) - impactAt(b))[0];
   let cue = '';
   if (squid?.kind === 'squidWave' && seaSquidProgress(T, squid) < 0.79) cue = 'Ola del calamar · salta o sal del carril';
   else if (squid?.kind === 'squidSlam' && squid.strikes.some(strike => !strike.fired)) cue = 'Tentáculos del calamar · sal de las marcas';
-  else if (attack?.kind === 'water') cue = 'Chorro de agua · sal del círculo';
-  else if (attack?.kind === 'spikeRain') cue = 'Lluvia de espinas · sal de las marcas';
-  else if (attack?.kind === 'spines') cue = 'Espinas · aléjate del monstruo';
-  else if (attack) cue = attack.kind === 'leap' ? 'Salto pesado · sal del círculo' : 'Barrido · esquiva el golpe';
+  else if (attack) cue = SEA_GUARDIAN_MOVES[attack.kind].cue;
   else if (boss?.type === 'octopus' && boss.move) {
     const age = T.t - boss.move.at;
     if (age < 1.39 && ['sweep', 'surf'].includes(boss.move.kind)) cue = 'Salta sobre el barrido';
@@ -738,20 +761,20 @@ function drawSeaHUD(T) {
       cue = 'Sal de las zonas marcadas';
     }
   }
-  if (cue) textO(cue, CX, boss?.enragedAt != null && T.t - boss.enragedAt < 2.25 ? 169 : 147, 16, '#c4eafa');
+  if (cue) textO(cue, CX, boss?.enragedAt != null && T.t - boss.enragedAt < 2.25 ? 169 + offset : 147 + offset, 16, '#c4eafa');
   let ammoX = 28;
   for (const kind of ['fire', 'blast', 'superBlast']) {
     if (!S.ammo[kind]) continue;
-    drawRewardIcon(ammoX, 88, 0.76, kind, T.t);
-    textO(String(S.ammo[kind]), ammoX + 14, 95, 14, '#fff0cb');
+    drawRewardIcon(ammoX, 88 + offset, 0.76, kind, T.t);
+    textO(String(S.ammo[kind]), ammoX + 14, 95 + offset, 14, '#fff0cb');
     ammoX += 42;
   }
   for (const banner of S.banners) {
     if (banner.hitAt !== null) continue;
     const [x,y] = sp(banner.lx, banner.d, seaDeckFloor(T, banner.d, banner.lx) + 3.58);
-    if (banner.d > C.d - 6 && x > 0 && x < W && y > 185 && y < H - 170) {
+    if (banner.d > C.d - 6 && x > 0 && x < W && y > 185 + offset && y < H - 170) {
       const short = { fire: 'LLAMA', skyArrows: 'LLUVIA DE FLECHAS' };
-      const label = short[banner.runeReward] ?? SEA_LABEL[banner.runeReward];
+      const label = gameText(short[banner.runeReward] ?? SEA_LABEL[banner.runeReward]);
       ctx.save();
       ctx.font = `bold 13px ${FONT}`;
       const margin = ctx.measureText(label).width * 0.5 + 14;
@@ -887,10 +910,30 @@ function buildSeaOcean(root) {
   return volcanicMesh(root, new THREE.PlaneGeometry(350, 290, MOBILE ? 48 : 64, MOBILE ? 36 : 56).rotateX(-Math.PI / 2),
     material, 0, -3.15, WZ(seaCenter()) - 71);
 }
+const squidTips = [new THREE.Vector3(-.0699, -.0135, -.4901), new THREE.Vector3(.0719, .0545, -.5004)];
+function bindSquidTentacles(mesh) {
+  const positions = mesh.geometry.attributes.position;
+  const weights = new Float32Array(positions.count * 2);
+  const { smoothstep } = THREE.MathUtils;
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i), forward = -positions.getZ(i);
+    // The two long Tripo tentacles are outside the short arms until they curve inward at their tips.
+    const outer = Math.max(smoothstep(Math.abs(x), .082, .156), smoothstep(forward, .267, .347));
+    const side = x < 0 ? 0 : 1;
+    weights[i * 2 + side] = outer * smoothstep(forward, .077, -squidTips[side].z);
+  }
+  mesh.geometry.setAttribute('squidTentacle', new THREE.BufferAttribute(weights, 2));
+}
 function seaCreatureMaterial(model, squid) {
   const uniforms = { seaTime: { value: 0 }, seaFlex: { value: 0 }, seaHit: { value: 0 } };
+  if (squid) Object.assign(uniforms, {
+    squidReachL: { value: new THREE.Vector3() },
+    squidReachR: { value: new THREE.Vector3() },
+    squidArc: { value: new THREE.Vector2() },
+  });
   model.traverse(mesh => {
     if (!mesh.isMesh) return;
+    if (squid) bindSquidTentacles(mesh);
     mesh.frustumCulled = false;
     const material = mesh.material.clone();
     if (seaFinishArt && !model.userData.authoredTripo) material.map = seaFinishTexture(squid ? 'squid' : 'octopus');
@@ -900,7 +943,9 @@ function seaCreatureMaterial(model, squid) {
     material.customProgramCacheKey = () => squid ? 'sea-squid-motion' : 'sea-octopus-motion';
     material.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, uniforms);
-      shader.vertexShader = 'uniform float seaTime, seaFlex, seaHit;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
+      const poseUniforms = squid
+        ? 'attribute vec2 squidTentacle; uniform vec3 squidReachL, squidReachR; uniform vec2 squidArc;\n' : '';
+      shader.vertexShader = 'uniform float seaTime, seaFlex, seaHit;\n' + poseUniforms + shader.vertexShader.replace('#include <begin_vertex>', `
         #include <begin_vertex>
         float r = length(position.xz);
         float direction = atan(position.z, position.x);
@@ -909,22 +954,25 @@ function seaCreatureMaterial(model, squid) {
           : 'smoothstep(.15,.45,r) * (1.-smoothstep(-.040,.092, position.y))'};
         float curl = sin(seaTime*2.3 + direction*2.57 - r*9.4);
         float twist = sin(seaTime*1.84 + direction*3.28 - r*8.);
+        ${squid ? 'arm *= 1. - max(squidTentacle.x, squidTentacle.y);' : ''}
         transformed.y += arm * (curl*.062 + .094*seaFlex + twist*.041*seaFlex);
         transformed.x += arm * (twist*.046 + .026*seaFlex*sin(direction+seaTime));
         transformed.z += arm * (curl*.034 + seaHit*.024);
+        ${squid ? `
+          transformed += squidReachL * squidTentacle.x + squidReachR * squidTentacle.y;
+          transformed.y += dot(squidArc, sin(squidTentacle * 3.14159));
+        ` : ''}
       `);
     };
     mesh.material = material;
   });
   return uniforms;
 }
-const squidArmReference = new THREE.Vector3(0, 0, 1);
-const squidArmPrevious = new THREE.Vector3();
-function makeSeaTentacles(root, squid = false) {
-  const skin = new THREE.MeshStandardMaterial({ color: squid ? 0x695b91 : 0xe9c5bb, map: seaFinishArt ? seaFinishTexture('tentacle') : null,
-    emissive: squid ? 0x33326a : 0x61362e, emissiveIntensity: 0.23, roughness: squid ? 0.54 : 0.64, metalness: 0.03, side: THREE.DoubleSide });
-  const suction = new THREE.MeshStandardMaterial({ vertexColors: Boolean(seaFinishArt), color: squid ? 0xe1bbd3 : 0xefc3b0,
-    emissive: squid ? 0x5f415c : 0x52332c, emissiveIntensity: 0.19, roughness: 0.63 });
+function makeSeaTentacles(root) {
+  const skin = new THREE.MeshStandardMaterial({ color: 0xe9c5bb, map: seaFinishArt ? seaFinishTexture('tentacle') : null,
+    emissive: 0x61362e, emissiveIntensity: 0.23, roughness: 0.64, metalness: 0.03, side: THREE.DoubleSide });
+  const suction = new THREE.MeshStandardMaterial({ vertexColors: Boolean(seaFinishArt), color: 0xefc3b0,
+    emissive: 0x52332c, emissiveIntensity: 0.19, roughness: 0.63 });
   const cupGeometry = seaFinishArt ? seaFinishGeometry(MOBILE ? 'cupMobile' : 'cup') : new THREE.TorusGeometry(1, 0.25, 6, 10).rotateX(-Math.PI / 2);
   const cups = new THREE.InstancedMesh(cupGeometry, suction, 48);
   cups.frustumCulled = false; cups.count = 0; root.add(cups);
@@ -944,11 +992,11 @@ function makeSeaTentacles(root, squid = false) {
     geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(positions.array.length), 3).setUsage(THREE.DynamicDrawUsage));
     const mesh = volcanicMesh(root, geometry, skin, 0, 0, 0);
     mesh.visible = false; mesh.frustumCulled = false;
-    const points = Array.from({ length: squid ? 6 : 4 }, () => new THREE.Vector3());
-    const curve = squid ? new THREE.CatmullRomCurve3(points) : new THREE.CubicBezierCurve3(...points);
+    const points = Array.from({ length: 4 }, () => new THREE.Vector3());
+    const curve = new THREE.CubicBezierCurve3(...points);
     return { mesh, curve, segments, ring };
   });
-  return { arms, cups, skin, suction, squid };
+  return { arms, cups, skin };
 }
 function drawSeaTentacle(resource, arm, radius, cups) {
   const { mesh, curve, segments, ring } = arm, stride = ring + 1;
@@ -956,13 +1004,10 @@ function drawSeaTentacle(resource, arm, radius, cups) {
   mesh.visible = true;
   for (let j = 0; j <= segments; j++) {
     const p = j / segments;
-    const width = radius * (1 - p * (resource.squid ? 0.97 : 0.91)) ** (resource.squid ? 0.89 : 0.73);
+    const width = radius * (1 - p * 0.91) ** 0.73;
     const center = curve.getPoint(p, seaArtPoint);
-    if (resource.squid) {
-      curve.getPoint(Math.max(0, p - 0.002), squidArmPrevious);
-      curve.getPoint(Math.min(1, p + 0.002), seaArtTail).sub(squidArmPrevious).normalize();
-    } else curve.getTangent(p, seaArtTail);
-    seaArtSide.crossVectors(seaArtTail, resource.squid ? squidArmReference : seaUp);
+    curve.getTangent(p, seaArtTail);
+    seaArtSide.crossVectors(seaArtTail, seaUp);
     if (seaArtSide.lengthSq() < 0.001) seaArtSide.set(1, 0, 0);
     else seaArtSide.normalize();
     seaArtNormal.crossVectors(seaArtTail, seaArtSide).normalize();
@@ -976,11 +1021,7 @@ function drawSeaTentacle(resource, arm, radius, cups) {
     if (j < 4 || j >= segments - 2 || j % 3 !== 1) continue;
     const scale = width * 0.37;
     for (let side = -1; side <= 1 && cups < resource.cups.instanceMatrix.count; side += 2) {
-      if (resource.squid) {
-        volcanicArtDir.copy(seaArtSide).multiplyScalar(-0.91).addScaledVector(seaArtNormal, side * 0.4146).normalize();
-      } else {
-        volcanicArtDir.copy(seaArtNormal).multiplyScalar(0.91).addScaledVector(seaArtSide, side * 0.4146).normalize();
-      }
+      volcanicArtDir.copy(seaArtNormal).multiplyScalar(0.91).addScaledVector(seaArtSide, side * 0.4146).normalize();
       seaArtRotation.setFromUnitVectors(seaUp, volcanicArtDir);
       volcanicArtPoint.copy(center).addScaledVector(volcanicArtDir, width * 0.96);
       seaUnit.set(scale, 0.72 * scale, scale);
@@ -997,51 +1038,29 @@ function seaSquidRise(T) {
   const retreat = S.squid.retreatAt == null ? 0 : smoothstep(T.t - S.squid.retreatAt, 0, 1.97);
   return smoothstep(age, 0.38, 2.12) * (1 - retreat);
 }
-function renderSquidTentacles(T, art) {
-  const S = T.sea, Q = S.squid, { arms, cups: instances } = art.squidArms;
-  const { lerp, smoothstep } = THREE.MathUtils, rise = seaSquidRise(T);
+const squidHold = new THREE.Vector3(), squidStrike = new THREE.Vector3();
+function poseSquidTentacles(T, root, uniforms, rise) {
+  const Q = T.sea.squid, { smoothstep } = THREE.MathUtils;
   const port = -SEA_BOARD.deckHalf + SEA_BOARD.railingInset;
-  const baseZ = WZ(Q.d) - WZ(seaCenter());
-  let cups = 0;
-  for (const [i, arm] of arms.entries()) {
-    arm.mesh.visible = rise > 0.025 && S.octopus.at === null;
-    if (!arm.mesh.visible) continue;
-    const z = baseZ + [-3.9, 3.4, -1.3, 6.3][i];
-    const idle = Math.sin(T.t * 1.75 + i * 1.9);
-    const points = arm.curve.points, sink = (1 - rise) * 10.5;
-    points[0].set(-13.85, -2.85 - sink, baseZ + (i - 1.5) * 1.30);
-    points[1].set(-12.40 - (i % 2) * 0.70, -2.1 - sink, z + (i % 2 ? -1.4 : 1.25));
-    if (i < 2) {
-      points[2].set(port - 1.44, 0.14 - sink, z + 0.42);
-      points[3].set(port - 0.30, 1.42 - sink + i * 0.24, z);
-      points[4].set(port + 0.98 + i * 0.40, 1.13 - sink, z - 0.62 + i * 0.90);
-      points[5].set(port + 1.66 + i * 0.64, 0.25 - sink + 0.16 * idle, z + (i ? -0.92 : 1.08));
-    } else {
-      points[2].set(port - 2.38, -1.68 - sink, z - 0.75);
-      points[3].set(port - 1.10, -0.55 - sink, z + 0.76);
-      points[4].set(port - 2.26, 0.44 - sink, z + 1.32);
-      points[5].set(port - 2.95, 0.88 - sink + 0.23 * idle, z + 0.68);
-    }
-    for (const point of points) art.boat.localToWorld(point);
-
-    const strike = i >= 2 && Q.move?.strikes?.[i - 2];
+  const grip = smoothstep(rise, .45, .94);
+  for (let i = 0; i < squidTips.length; i++) {
+    const offset = i === 0 ? -3.1 : 3.1;
+    const x = port + .95 + i * .4, d = Q.d - offset / DZ;
+    squidHold.set(x, seaDeckFloor(T, d, x / BWW) + .82 + .12 * Math.sin(T.t * 1.8 + i), WZ(d));
+    const strike = Q.move?.kind === 'squidSlam' ? Q.move.strikes[i] : null;
+    let reach = 0, windup = 0;
     if (strike) {
       const age = T.t - Q.move.at;
-      const reach = smoothstep(age, strike.at - 0.88, strike.at - 0.035) * (1 - smoothstep(age, strike.at + 0.06, strike.at + 0.62));
-      const raised = smoothstep(age, strike.at - 1.18, strike.at - 0.61) * (1 - smoothstep(age, strike.at - 0.35, strike.at));
-      const x = WX(strike.lx), z = WZ(strike.d), y = seaDeckFloor(T, strike.d, strike.lx);
-      for (let j = 2; j <= 5; j++) {
-        const span = (j - 1) / 4, p = points[j];
-        p.x = lerp(p.x, lerp(-12.0, x, span), reach);
-        p.z = lerp(p.z, lerp(points[1].z, z, span), reach);
-        const arc = j === 5 ? 0.20 : 3.6 * Math.sin(Math.PI * span);
-        p.y = lerp(p.y, y + arc, reach) + (0.9 + 6.5 * span) * raised;
-      }
+      reach = smoothstep(age, strike.at - .84, strike.at - .035) * (1 - smoothstep(age, strike.at + .07, strike.at + .65));
+      windup = smoothstep(age, strike.at - 1.18, strike.at - .63) * (1 - smoothstep(age, strike.at - .35, strike.at));
+      squidStrike.set(WX(strike.lx), seaDeckFloor(T, strike.d, strike.lx) + .22, WZ(strike.d));
+      squidHold.lerp(squidStrike, reach);
     }
-    cups = drawSeaTentacle(art.squidArms, arm, [1.10, 0.94, 0.87, 0.99][i] * rise, cups);
+    squidHold.y += windup * 3.6;
+    const displacement = (i === 0 ? uniforms.squidReachL : uniforms.squidReachR).value;
+    displacement.copy(root.worldToLocal(squidHold)).sub(squidTips[i]).multiplyScalar(grip);
+    uniforms.squidArc.value.setComponent(i, (.048 + windup * .09 + reach * .06) * grip);
   }
-  instances.count = cups;
-  if (cups) instances.instanceMatrix.needsUpdate = true;
 }
 function renderSeaTentacles(T, art) {
   const O = T.sea.octopus;
@@ -1113,8 +1132,9 @@ async function loadSeaFinaleModels(art) {
   const model = seaGuard.scene;
   let skin;
   model.traverse(object => { if (object.isSkinnedMesh) skin = object; });
-  const clips = Object.fromEntries(seaGuard.animations.map(clip => [clip.name, clip]));
-  if (!skin || ['climb','board','roar','idle','walk','swipe','leap','hit','death'].some(key => !clips[key])) {
+  const names = ['climb','board','roar','idle','walk','leap','hit','death'];
+  const clips = Object.fromEntries(names.map(name => [name, THREE.AnimationClip.findByName(seaGuard.animations, name)]));
+  if (!skin || Object.values(clips).some(clip => !clip)) {
     throw new Error('Marine guardian rig or animation missing');
   }
   const sample = new THREE.AnimationMixer(model);
@@ -1159,7 +1179,7 @@ async function loadSeaFinaleModels(art) {
     frame.add(actor); group.add(frame); art.root.add(group);
     group.visible = false;
     const mixer = new THREE.AnimationMixer(actor);
-    const actions = Object.fromEntries(seaGuard.animations.map(clip => [clip.name, mixer.clipAction(clip)]));
+    const actions = Object.fromEntries(Object.entries(clips).map(([name, clip]) => [name, mixer.clipAction(clip)]));
     return { group, mesh, mixer, actions, windup };
   });
   events.push({ seaModels: ['ship','guardian','squid','octopus'], guardianAnimations: Object.keys(clips) });
@@ -1356,7 +1376,6 @@ function buildSeaFinaleArt() {
   const pontoon = new THREE.Mesh(build(parts), MAT);
   root.add(pontoon);
   const tentacles = makeSeaTentacles(root);
-  const squidArms = makeSeaTentacles(root, true);
   const foam = Array.from({ length: 10 }, () => volcanicSprite(root, glowTex, 0xaddefa, 0.67));
   const jets = volatileSpark(root, 1, 135);
   const streams = volcanicInstances(root, new THREE.CylinderGeometry(0.32, 0.48, 1, 5), 94, true);
@@ -1378,15 +1397,14 @@ function buildSeaFinaleArt() {
   const warningPlane = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
   const warnings = makeVolcanicFootprints(root, warningPlane, 3, 0x94daf4);
   const squidWarnings = makeVolcanicFootprints(root, warningPlane, 2, 0xffb78a);
-  const [guardianWarning] = makeVolcanicFootprints(root, warningPlane, 1, 0xffb582);
-  const spikeWarnings = makeVolcanicFootprints(root, warningPlane, 3, 0xfac2ff);
+  const guardianWarnings = makeVolcanicFootprints(root, warningPlane, SEA_GUARDIAN_ATTACK_LIMIT + 2, 0xffb582);
   const spines = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 5).translate(0, 0.5, 0),
-    new THREE.MeshStandardMaterial({ color: 0xf2ffff, emissive: 0x22536b, emissiveIntensity: 0.49, roughness: 0.49, flatShading: true }), 10);
+    new THREE.MeshStandardMaterial({ color: 0xf2ffff, emissive: 0x22536b, emissiveIntensity: 0.49, roughness: 0.49, flatShading: true }), SEA_SPINE_SITES.length * 2);
   spines.frustumCulled = false; spines.count = 0; root.add(spines);
   const sun = volcanicSprite(root, glowTex, 0xffb75f, 0.95);
   sun.position.set(8, 19.0, WZ(seaCenter()) - 95); sun.scale.set(60, 37, 1);
   const art = { root, boat, ocean, landmarks, foam, jets, streams, waterMist, trails, bolt, wake, squidWave,
-    squidLane, squidFoam, warnings, squidWarnings, guardianWarning, spikeWarnings, spines, sun, tentacles, squidArms };
+    squidLane, squidFoam, warnings, squidWarnings, guardianWarnings, spines, sun, tentacles };
   loadSeaFinaleModels(art).catch(error => console.warn('Sea finale models did not load', error));
   return art;
 }
@@ -1462,10 +1480,10 @@ function renderSeaGuardian(T, G, art) {
     const release = SEA_GUARDIAN_MOVES[kind].launch ?? (special ? impact : impact * 0.77);
     cue = smoothstep(elapsed, 0.03, special ? release * 0.54 : impact * 0.57) *
       (1 - smoothstep(elapsed, special ? release - 0.11 : release, special ? release + 0.22 : impact - 0.015));
-    const twist = special ? 0 : (G.index % 2 ? -1 : 1) * (kind === 'swipe' ? 0.28 : 0.12) * cue;
+    const twist = special ? 0 : (G.index % 2 ? -1 : 1) * 0.12 * cue;
     if (back) {
       actor.windup.saved.copy(back.quaternion);
-      back.rotateX((special ? 0.52 : spit ? 0.24 : kind === 'leap' ? 0.29 : -0.09) * cue);
+      back.rotateX((special ? 0.52 : spit ? 0.24 : 0.29) * cue);
       back.rotateZ(twist);
     }
     if (neck) {
@@ -1489,20 +1507,23 @@ const seaSpineOrigin = new THREE.Vector3(), seaSpineBase = new THREE.Vector3();
 const seaSpinePoint = new THREE.Vector3(), seaSpineTarget = new THREE.Vector3(), seaSpineDir = new THREE.Vector3();
 const seaSpineYaw = new THREE.Quaternion();
 function renderSeaSpines(T, art) {
-  const guardian = T.sea.guardians.find(g => g.dead === null && g.move?.markers);
-  const actor = guardian && art.guardians?.[guardian.index];
   const { spines } = art;
-  if (!actor?.group.visible || !actor.windup.back || T.crossing.death || T.end) {
-    spines.count = 0;
-    return;
+  let count = 0;
+  if (!T.crossing.death && !T.end) for (const guardian of T.sea.guardians) {
+    const actor = art.guardians?.[guardian.index];
+    if (guardian.dead === null && guardian.move?.markers && actor?.group.visible && actor.windup.back) {
+      count = renderGuardianSpines(T, guardian.move, actor, spines, count);
+    }
   }
-  const { at, kind, markers } = guardian.move, { length, impact, launch } = SEA_GUARDIAN_MOVES[kind];
+  finishVolcanicInstances(spines, count);
+}
+function renderGuardianSpines(T, move, actor, spines, count) {
+  const { at, kind, markers } = move, { length, impact, launch } = SEA_GUARDIAN_MOVES[kind];
   const { smoothstep, clamp } = THREE.MathUtils;
   const age = T.t - at, rain = kind === 'spikeRain';
   const color = rain ? 0xd3a9fa : 0xa2e1db;
   actor.windup.back.getWorldPosition(seaSpineOrigin);
   actor.group.getWorldQuaternion(seaSpineYaw);
-  let count = 0;
   if (rain && age >= launch) {
     const travel = clamp((age - launch) / (impact - launch), 0, 1);
     for (const [i, { lx, d }] of markers.entries()) {
@@ -1527,7 +1548,7 @@ function renderSeaSpines(T, art) {
         i % 2 ? color : 0xecf5ff, seaSpineDir);
     }
   }
-  finishVolcanicInstances(spines, count);
+  return count;
 }
 
 function renderSeaCreatures(T, art) {
@@ -1545,6 +1566,7 @@ function renderSeaCreatures(T, art) {
       root.rotation.set(-0.43 * rise + 0.04 * Math.sin(T.t * 2) + surge * 0.16, -1.10, -0.25 * rise - surge * 0.21);
       uniforms.seaTime.value = T.t;
       uniforms.seaFlex.value = rise * (0.64 + surge * 0.65);
+      poseSquidTentacles(T, root, uniforms, rise);
     }
   }
   if (art.octopus) {
@@ -1592,17 +1614,21 @@ function renderSeaJet(art, count, head, tail, arc, width) {
 }
 function renderSeaWaterEffects(T, art) {
   const S = T.sea, O = S.octopus;
+  const { clamp, smoothstep } = THREE.MathUtils, death = T.crossing.death;
+  const active = !death && !T.end;
+  const splashFade = T.end ? 0 : death ? 1 - smoothstep(T.t - death.at, 0, 0.24) : 1;
   let droplets = 0, streams = 0, arrows = 0;
   art.bolt.visible = false;
   for (const [i, glow] of art.foam.entries()) {
     const hit = S.splashes.at(-i - 1), age = hit ? T.t - hit.at : Infinity;
-    glow.visible = age < 1.13;
+    glow.visible = splashFade > 0 && age < 1.13;
     if (!glow.visible) continue;
     const x = WX(hit.lx), z = WZ(hit.d), s = hit.size, blue = hit.kind === 'water' || hit.kind === 'lightning';
     glow.position.set(x, hit.y + 0.15 + age * 0.75, z);
     glow.scale.set(s * (3.10 + age * 1.8), s * (0.96 + age * 1.25), 1);
     glow.material.color.setHex(blue ? 0x99dafa : 0xffb04e);
-    glow.material.opacity = (1 - age / 1.13) ** 2 * 0.73;
+    glow.material.opacity = (1 - age / 1.13) ** 2 * 0.73 * splashFade;
+    if (!active) continue;
     for (let j = 0; j < (MOBILE ? 22 : 30) && droplets < art.jets.instanceMatrix.count; j++) {
       const theta = j * 2.39996 + i * 0.61, v = 1.4 + j % 8 * 0.41;
       const height = s * (v * age - age * age * 3.85);
@@ -1629,7 +1655,7 @@ function renderSeaWaterEffects(T, art) {
       art.bolt.material.opacity = 1 - age * 2.5;
     }
   }
-  for (const special of S.specials) {
+  if (active) for (const special of S.specials) {
     if (special.power !== 'skyArrows' || !special.target) continue;
     const age = T.t - special.at, e = special.target;
     for (let j = 0; j < (MOBILE ? 18 : 23) && arrows < art.trails.instanceMatrix.count; j++) {
@@ -1644,34 +1670,22 @@ function renderSeaWaterEffects(T, art) {
         j % 3 ? 0xc09cff : 0xeed6ff, volcanicArtDir);
     }
   }
-  const move = O.move;
+  const move = active ? O.move : null;
   const age = move ? T.t - move.at : 0;
   for (const warning of art.warnings) warning.visible = false;
   for (const mist of art.waterMist) mist.visible = false;
-  const active = !T.crossing.death && !T.end;
-  const attack = active ? seaGuardianWindup(S)?.move : null;
-  art.guardianWarning.visible = false;
-  for (const warning of art.spikeWarnings) warning.visible = false;
-  if (attack) {
-    const { kind, targetX, targetD, fromX, fromD, at } = attack;
-    const sweep = kind === 'swipe';
-    const { radius, impact } = SEA_GUARDIAN_MOVES[kind];
-    const { lerp } = THREE.MathUtils;
-    if (kind === 'spikeRain') {
-      for (const [i, { lx, d }] of attack.markers.entries()) {
-        const mark = art.spikeWarnings[i];
-        drawSeaWarning(T, mark, lx, d, radius, (T.t - at) / impact, false);
-        mark.material.uniforms.warningColor.value.setHex(0xfac2ff);
-      }
-    } else {
-      const lx = kind === 'spines' ? attack.markers[0].lx : sweep ? lerp(fromX, targetX, 0.74) : targetX;
-      const d = kind === 'spines' ? attack.markers[0].d : sweep ? lerp(fromD, targetD, 0.74) : targetD;
-      drawSeaWarning(T, art.guardianWarning, lx, d, radius, (T.t - at) / impact, kind === 'water');
+  for (const warning of art.guardianWarnings) warning.visible = false;
+  let warningCount = 0;
+  if (active) for (const { kind, targetX, targetD, markers, at } of seaGuardianWindups(S)) {
+    const { radius, impact, color } = SEA_GUARDIAN_MOVES[kind];
+    for (const { lx, d } of markers ?? [{ lx: targetX, d: targetD }]) {
+      const warning = art.guardianWarnings[warningCount++];
+      drawSeaWarning(T, warning, lx, d, radius, (T.t - at) / impact, kind === 'water');
+      warning.material.uniforms.warningColor.value.setHex(color);
     }
   }
-  const { clamp, smoothstep } = THREE.MathUtils;
-  const jetter = active && S.guardians.find(G => G.move?.kind === 'water' && G.dead === null);
-  const jetActor = jetter && art.guardians?.[jetter.index];
+  const jetter = active ? S.guardians.find(G => G.move?.kind === 'water' && G.dead === null) : null;
+  const jetActor = jetter ? art.guardians?.[jetter.index] : null;
   if (jetActor?.windup.neck) {
     const { launch, impact } = SEA_GUARDIAN_MOVES.water;
     const jet = jetter.move, flight = (T.t - jet.at - launch) / (impact - launch);
@@ -1684,7 +1698,7 @@ function renderSeaWaterEffects(T, art) {
       streams = renderSeaJet(art, streams, clamp(flight, 0, 1), smoothstep(flight, 0.49, 1.18), 0.76, 0.36);
     }
   }
-  const squid = !T.end ? S.squid.move : null;
+  const squid = active ? S.squid.move : null;
   const wave = squid?.kind === 'squidWave' ? squid : null;
   art.squidWave.visible = false;
   art.squidLane.visible = false;
@@ -1725,7 +1739,7 @@ function renderSeaWaterEffects(T, art) {
       seaJetTarget.set(-SEA_BOARD.deckHalf - 0.45, seaDeckFloor(T, wave.d, -1) + 0.55, WZ(wave.d));
       streams = renderSeaJet(art, streams, clamp(travel, 0, 1), smoothstep(travel, 0.50, 1.30), 1.38, 0.65);
     }
-  } else if (active && squid?.kind === 'squidSlam') {
+  } else if (squid?.kind === 'squidSlam') {
     const age = T.t - squid.at;
     for (const [i, strike] of squid.strikes.entries()) {
       if (strike.fired) continue;
@@ -1801,7 +1815,6 @@ function renderSeaFinale(T) {
   for (const G of T.sea.guardians) renderSeaGuardian(T, G, art);
   renderSeaSpines(T, art);
   renderSeaCreatures(T, art);
-  renderSquidTentacles(T, art);
   renderSeaTentacles(T, art);
   renderSeaWaterEffects(T, art);
 }

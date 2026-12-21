@@ -64,12 +64,12 @@
   source: {vendor: Adobe, product: "Mixamo auto-rigger", url: https://www.mixamo.com}
   licence: {id: "Mixamo terms (check before release)"}
   date: 2026-11-17
-  ships: true
+  ships: false
 - path: assets/models/elf_archer_krea_rig.glb.js
   origin: code
   tool: "base64 copy of elf_archer_krea_rig.glb plus its texture, so it loads from a file"
   date: 2026-11-17
-  ships: true
+  ships: false
 - path: assets/models/troll_krea.glb
   origin: ai
   tool: "TRELLIS image-to-3D (Hugging Face Space), from the person's own AI image of a weaponless cave troll in A-pose (Gemini, after their orc)"
@@ -262,6 +262,28 @@
   tool: "Freesound MP3 preview embedded for offline playback"
   date: 2026-12-04
   ships: true
+- path: assets/audio/horse_neigh.js
+  origin: licensed
+  source: {author: "Hü", product: "Wiehern.ogg", url: "https://commons.wikimedia.org/wiki/File:Wiehern.ogg"}
+  licence: {id: LicenseRef-Public-Domain-Dedication}
+  tool: "Original Ogg recording embedded for offline playback"
+  date: 2026-12-18
+  ships: true
+- path: assets/horse_trial.glb
+  origin: code
+  tool: "User-supplied Tripo horse with an adjusted skeleton and Blender animations for gait, jump and falling to its front knees"
+  date: 2026-12-18
+  ships: true
+- path: assets/horse_finale.glb
+  origin: code
+  tool: "Blender meshes for the bridge meteor, volcano crater, flowing lava and animated sheets of falling water"
+  date: 2026-12-18
+  ships: true
+- path: assets/horse_trail_sign.glb
+  origin: code
+  tool: "Original Blender model and packed textures for the weathered oak, painted arrow, and iron fittings of the forest trail sign"
+  date: 2026-12-18
+  ships: true
 - path: assets/audio/menu_trumpet.wav
   origin: code
   source:
@@ -399,7 +421,7 @@
   ships: true
 - path: assets/models/elf_bridge_animations.js
   origin: code
-  tool: "User-supplied Mixamo archer takes retargeted to the existing elf rig, including both Jog Forward Diagonal variants and Standing Jump Running To Run Forward. The running jump follows the game’s existing trajectory. The dueling impact reaction uses elf_archer_Standing_React_Small_From_Front.fbx."
+  tool: "User-supplied Mixamo archer takes retargeted to the existing elf rig. The running jump follows the game’s existing trajectory. The dueling reaction uses elf_archer_Standing_React_Small_From_Front.fbx. The backward run uses elf_archer_Standing_Torch_Run_Back.fbx with bow-carrying arm tracks from the existing run."
   date: 2026-12-12
   ships: true
 - path: assets/models/sea_finale_models.js

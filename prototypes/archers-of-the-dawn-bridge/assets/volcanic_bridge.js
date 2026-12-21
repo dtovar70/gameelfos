@@ -13,6 +13,7 @@ const VOLCANIC_EAGLE_DIVE = {
 const VOLCANIC_RIDERS = {
   lanes: [-3.32, 0, 3.32], ranks: [[0, 1, 2], [2, 1, 0], [1, 0, 2]],
   pause: 1.78, draw: 0.59, stagger: 0.095, recovery: 0.31, arrowSpeed: 20.5, impactRadius: 0.88,
+  advanceBetweenWaves: 2.0,
   targetSpacing: 1.40, mountYaw: [0.14, -0.09, -0.14],
   pace: 3.7, firstDistance: 6.6, rankSpacing: 2.65, mountScale: 0.86, seatHeight: 3.62, seatZ: -0.57,
 };
@@ -81,7 +82,8 @@ function startVolcanicBridge(T) {
   T.crossing.crossed = true;
   T.volcanic = {
     walked: 0, eaglesSpawned: false, eaglesLeft: VOLCANIC_BRIDGE.eagleCount, fallenEagles: [],
-    riders: { wave: 0, defeated: 0, pairs: [], fallen: [], shots: [], at: Infinity, limit: null, startedAt: null, clearedAt: null },
+    riders: { wave: 0, defeated: 0, pairs: [], fallen: [], shots: [], at: Infinity, limit: null,
+      nextWaveD: null, startedAt: null, clearedAt: null },
     cinematicAt: null, eruptedAt: null, nextMeteor: Infinity, meteorCount: 0,
     fissures: [], graceUntil: 0,
     gates: VOLCANIC_BRIDGE.gates.map((d, i) => ({
@@ -153,7 +155,7 @@ function awakenVolcanicEagles(T) {
   V.eaglesSpawned = true;
   for (let i = 0; i < VOLCANIC_BRIDGE.eagleCount; i++) {
     T.ents.push({ type: 'bird', kind: 'forestEagle', index: i, lx: (i - 1.5) * 0.37,
-      d: C.d + 91 + i * 6, h: 8 + i * 0.44, hw: 0.145, dep: 3.1, hp: 1,
+      d: C.d + 91 + i * 6, h: 8 + i * 0.44, hw: 0.145, dep: 3.1, hp: 1, max: 1,
       born: T.t, yaw: 0, pitch: 0.06, bank: 0, flash: 0,
       nextDive: T.t + VOLCANIC_EAGLE_DIVE.firstAt + i * VOLCANIC_EAGLE_DIVE.stagger, dive: null });
   }
@@ -218,6 +220,7 @@ function volcanicNearPlayer(T, lx, d, radius) {
 function spawnVolcanicRiders(T) {
   const raid = T.volcanic.riders, { ranks, lanes } = VOLCANIC_RIDERS;
   const formation = ranks[raid.wave++];
+  raid.nextWaveD = null;
   raid.startedAt ??= T.t;
   raid.pairs = lanes.map((x, slot) => {
     const rank = formation.indexOf(slot);
@@ -260,7 +263,7 @@ function advanceVolcanicRiders(T, dt) {
   const rules = VOLCANIC_RIDERS, total = rules.ranks.length * rules.lanes.length;
   if (raid.limit === null || raid.defeated === total) return;
   if (raid.pairs.every(pair => pair.deadAt !== null)) {
-    if (T.t >= raid.at) spawnVolcanicRiders(T);
+    if (T.t >= raid.at && (raid.nextWaveD === null || T.crossing.d >= raid.nextWaveD - 1e-6)) spawnVolcanicRiders(T);
     return;
   }
   const { clamp, lerp } = THREE.MathUtils;
@@ -348,9 +351,9 @@ function addVolcanicFissure(T, shot) {
 }
 function advanceVolcanicMeteors(T, dt) {
   const V = T.volcanic, C = T.crossing;
-  if (V.eruptedAt === null || T.end) return;
+  if (V.eruptedAt === null || V.gates[0].openedAt !== null || T.end) return;
   const scenic = V.cinematicAt !== null;
-  if (V.gates[0].openedAt === null && T.t >= V.nextMeteor && T.meteors.length < meteorBodies.length) {
+  if (T.t >= V.nextMeteor && T.meteors.length < meteorBodies.length) {
     launchVolcanicMeteor(T, scenic);
     V.nextMeteor = T.t + (scenic ? 0.78 : 0.94 + rng() * 0.26);
   }
@@ -369,7 +372,7 @@ function advanceVolcanicMeteors(T, dt) {
       return true;
     }
     addVolcanicFissure(T, shot);
-    V.impacts.push({ kind: 'fire', lx: shot.lx, d: shot.d, h: shot.scenic ? 0.6 : 0.38, at: T.t,
+    V.impacts.push({ kind: 'fire', meteor: true, lx: shot.lx, d: shot.d, h: shot.scenic ? 0.6 : 0.38, at: T.t,
       size: shot.scenic ? 2.7 : 1.55 });
     if (!shot.scenic) {
       const [x, y] = sp(shot.lx, shot.d, 0.20);
@@ -399,6 +402,7 @@ function visibleVolcanicFissures(T) {
     .sort((a, b) => priority(a) - priority(b));
 }
 function finishVolcanicEruption(T) {
+  rememberCinematic('volcanic-eruption');
   T.volcanic.cinematicAt = null;
   down.clear();
   events.push({ volcanicEruption: 'end', t: T.t });
@@ -911,6 +915,12 @@ function damageVolcanicTarget(T, hit, arrow) {
     events.push({ volcanicGateHit: gate.d, hits: gate.hits, t: T.t });
     if (gate.hits === gate.need) {
       gate.openedAt = T.t;
+      if (gate === V.gates[0]) {
+        T.meteors.length = 0;
+        V.fissures.length = 0;
+        V.impacts = V.impacts.filter(impact => !impact.meteor);
+        V.nextMeteor = Infinity;
+      }
       V.impacts.push({ kind: 'fire', lx: hit.lx, d: hit.d, h: hit.h, at: T.t, size: bomb ? 5.7 : 2.8 });
       sfx(bomb ? 'shieldBurst' : 'runeGate'); shake(bomb ? 9 : 3.1, 0.47);
       if (bomb) burst(x, y, 39, '#ffb23e', 305, 0.85, 4.0);
@@ -931,7 +941,11 @@ function damageVolcanicTarget(T, hit, arrow) {
       raid.defeated++;
       if (raid.pairs.every(other => other.deadAt !== null)) {
         raid.shots.length = 0;
-        raid.at = T.t + VOLCANIC_RIDERS.pause;
+        if (raid.wave < VOLCANIC_RIDERS.ranks.length) {
+          raid.nextWaveD = T.crossing.d + VOLCANIC_RIDERS.advanceBetweenWaves / DZ;
+          raid.limit = Math.max(raid.limit, raid.nextWaveD);
+          raid.at = T.t;
+        }
       } else {
         const queued = raid.shots.length;
         raid.shots = raid.shots.filter(shot => shot.pair !== pair || shot.start);
@@ -1068,18 +1082,23 @@ function drawVolcanicHUD(T) {
     return;
   }
   let label = '', detail = '';
+  const hudOffset = hudTopOffset();
   if (T.end) return;
   if (C.death) {
     if (T.lives) label = 'Volviendo al puente';
   } else if (V.cinematicAt !== null) {
     if (T.t - V.cinematicAt > 0.85) label = 'ERUPCIÓN';
   } else if (V.eaglesSpawned && V.eaglesLeft) {
-    label = `Águilas negras · ${V.eaglesLeft} de 4`;
+    label = languageText(`Águilas negras · ${V.eaglesLeft} de 4`, `Black eagles · ${V.eaglesLeft} of 4`);
     detail = T.t < T.ents[0].born + 4 ? 'Derríbalas para seguir' : 'Sal de la marca cuando se lancen';
+    for (const eagle of T.ents) if (eagle.kind === 'forestEagle' && !eagle.dead) {
+      drawBlackEagleHealth(eagle.lx, eagle.d, eagle.h, eagle.hp, eagle.max);
+    }
   } else if (V.riders.limit !== null && V.riders.defeated < VOLCANIC_RIDERS.ranks.length * VOLCANIC_RIDERS.lanes.length) {
     const { riders } = V;
-    label = riders.wave ? `Jinetes de fuego · Oleada ${riders.wave}/3` : 'Jinetes de fuego';
-    detail = riders.shots.length ? '¡Esquiva la ráfaga de fuego!' : `${riders.defeated}/9 derribados`;
+    label = riders.wave ? languageText(`Jinetes de fuego · Oleada ${riders.wave}/3`, `Fire riders · Wave ${riders.wave}/3`) : 'Jinetes de fuego';
+    detail = riders.nextWaveD !== null ? 'Avanza para encontrar a la siguiente oleada'
+      : riders.shots.length ? '¡Esquiva la ráfaga de fuego!' : `${riders.defeated}/9 ${languageText('derribados', 'defeated')}`;
     for (const pair of riders.pairs) {
       if (pair.deadAt !== null) continue;
       const [x, y] = sp(pair.lx, pair.d - VOLCANIC_RIDERS.seatZ / DZ, volcanicRiderSeatHeight(pair) + 1.17);
@@ -1090,24 +1109,26 @@ function drawVolcanicHUD(T) {
   } else if (M.startedAt !== null) {
     label = 'MAGO DE LA TORMENTA';
     const width = 156;
-    ctx.fillStyle = '#0b0e20'; ctx.fillRect(CX - width / 2, 116, width, 8);
-    ctx.fillStyle = '#65bcff'; ctx.fillRect(CX - width / 2, 116, width * M.hp / M.max, 8);
-    ctx.strokeStyle = '#a3c3e7'; ctx.lineWidth = 1; ctx.strokeRect(CX - width / 2, 116, width, 8);
+    const barY = 116 + hudOffset;
+    ctx.fillStyle = '#0b0e20'; ctx.fillRect(CX - width / 2, barY, width, 8);
+    ctx.fillStyle = '#65bcff'; ctx.fillRect(CX - width / 2, barY, width * M.hp / M.max, 8);
+    ctx.strokeStyle = '#a3c3e7'; ctx.lineWidth = 1; ctx.strokeRect(CX - width / 2, barY, width, 8);
     const cycleLength = VOLCANIC_MAGE.shieldCycle.length;
     for (let left = cycleLength; left < M.max; left += cycleLength) {
       const x = CX - width / 2 + width * left / M.max;
-      ctx.strokeStyle = '#121c38'; ctx.beginPath(); ctx.moveTo(x, 116); ctx.lineTo(x, 124); ctx.stroke();
+      ctx.strokeStyle = '#121c38'; ctx.beginPath(); ctx.moveTo(x, barY); ctx.lineTo(x, barY + 8); ctx.stroke();
     }
     if (M.deadAt === null) {
       const mode = M.crystals[0].mode;
-      const hint = mode === 'fixed' ? 'Diamantes fijos' : mode === 'moving' ? 'Diamantes móviles' : 'Dispara cuando aparezcan';
-      detail = M.binding ? `Encadenado · dispara · ${Math.ceil(M.binding.until - T.t)} s`
+      const hint = gameText(mode === 'fixed' ? 'Diamantes fijos' : mode === 'moving' ? 'Diamantes móviles' : 'Dispara cuando aparezcan');
+      detail = M.binding ? `${languageText('Encadenado · dispara', 'Bound · keep shooting')} · ${Math.ceil(M.binding.until - T.t)} s`
         : `${hint} · ${M.crystals.filter(gem => gem.hitAt !== null).length}/${M.crystals.length}`;
     }
   } else {
     const gate = V.gates.find(gate => gate.openedAt === null && C.d > gate.d - 40);
     if (gate) {
-      label = gate.need === 5 ? `Bomba · ${gate.hits}/5` : `Diamantes móviles · ${gate.hits}/${gate.need}`;
+      label = gate.need === 5 ? `${languageText('Bomba', 'Bomb')} · ${gate.hits}/5`
+        : `${gameText('Diamantes móviles')} · ${gate.hits}/${gate.need}`;
       detail = gate.need === 5 ? 'Dispara al diamante central' : 'Anticipa el movimiento del diamante';
     } else if (V.eruptedAt !== null && C.d < VOLCANIC_BRIDGE.gates[0] - 40) {
       label = 'Esquiva las rocas en llamas';
@@ -1117,17 +1138,17 @@ function drawVolcanicHUD(T) {
     if (levelFourVolcanicArt && T.t > 0.32) detail = 'Avanza · Mantén Disparar para apuntar';
     }
   }
-  if (label) textO(label, CX, 101, 22, '#ffe3a0');
-  if (detail) textO(detail, CX, M.startedAt !== null ? 141 : 128, 17, '#fff0d2');
+  if (label) textO(label, CX, 101 + hudOffset, 22, '#ffe3a0');
+  if (detail) textO(detail, CX, (M.startedAt !== null ? 141 : 128) + hudOffset, 17, '#fff0d2');
   if (M.startedAt !== null) drawVolcanicDuelHealth(T);
 }
 function drawVolcanicDuelHealth(T) {
   const { health, beforeHit, hitAt } = T.volcanic.duel, max = VOLCANIC_DUEL.maxHealth;
-  const x = CX - 89, y = 174, width = 178, height = 9;
+  const x = CX - 89, y = 174 + hudTopOffset(), width = 178, height = 9;
   const { lerp, smoothstep } = THREE.MathUtils;
   const age = T.t - hitAt;
   const trailing = lerp(beforeHit, health, smoothstep(age, 0.07, 0.48));
-  textO(`Arquera · ${health}/${max}`, CX, y - 10, 16, '#ffe8c2');
+  textO(`${languageText('Arquera', 'Archer')} · ${health}/${max}`, CX, y - 10, 16, '#ffe8c2');
   ctx.fillStyle = '#171022'; ctx.fillRect(x, y, width, height);
   if (trailing > health) {
     ctx.fillStyle = '#f0bf81'; ctx.fillRect(x, y, width * trailing / max, height);
@@ -1326,6 +1347,12 @@ function makeVolcanicGate(parent, depth, bombGate) {
     ironwork.add(bars, rails);
   }
   frame.receiveShadow = ironwork.receiveShadow = true;
+  for (const side of [-1, 1]) {
+    const beacon = volcanicSprite(frame, glowTex, 0xffaa52, 0.83);
+    beacon.material.fog = false;
+    beacon.position.set(side * (width / 2 - 0.58), 4.7, 0.94);
+    beacon.scale.setScalar(1.15);
+  }
   const jewelMaterial = fortressRubies.material.clone();
   jewelMaterial.color.copy(fortressRubyRed);
   if (rebuilt) jewelMaterial.color.setHex(bombGate ? 0xffcd6b : 0xff5973);
@@ -1598,7 +1625,7 @@ function updateVolcanicPeak(art, T, slot) {
 }
 
 function renderVolcanicGate(T, gate, art) {
-  art.root.visible = T.volcanic.cinematicAt === null && T.crossing.d >= gate.d - 89;
+  art.root.visible = T.crossing.d >= gate.d - 190;
   if (!art.root.visible) return;
   const bomb = gate.need === 5;
   const age = gate.openedAt === null ? 0 : T.t - gate.openedAt;
@@ -2364,7 +2391,8 @@ function renderVolcanicDanger(T, art) {
   const V = T.volcanic, C = T.crossing;
   for (const mesh of art.floorWarnings) mesh.visible = false;
   if (T.end || C.death || V.cinematicAt !== null || V.mage.deadAt !== null) return;
-  for (const [i, meteor] of T.meteors.entries()) {
+  const meteorZone = V.gates[0].openedAt === null;
+  if (meteorZone) for (const [i, meteor] of T.meteors.entries()) {
     const marker = art.meteorShadows[i];
     const progress = meteor.age / meteor.flight;
     if (!marker || meteor.scenic || progress < 0.24 || progress >= 1) continue;
@@ -2379,7 +2407,7 @@ function renderVolcanicDanger(T, art) {
     setVolcanicFootprint(marker, eagle.dive.targetLx, eagle.dive.targetD, 1.27, p, 0.40 + 0.44 * p);
   }
   let used = 0;
-  for (const crack of V.fissures) {
+  if (meteorZone) for (const crack of V.fissures) {
     if (used >= art.fissureWarnings.length) break;
     const age = T.t - crack.at;
     if (age < VOLCANIC_METEORS.heatDelay || age >= VOLCANIC_METEORS.heatTime || Math.abs(crack.d - C.d) > 52) continue;
