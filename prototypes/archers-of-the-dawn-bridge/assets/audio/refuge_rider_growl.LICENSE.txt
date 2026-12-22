@@ -1,0 +1,5 @@
+Large dog growl — Faragó T, Pongrácz P, Miklósi Á, Huber L, Virányi Z, Range F (2010).
+Dogs' Expectation about Signalers' Body Size by Virtue of Their Growls, PLOS ONE, Audio S3.
+Original: https://commons.wikimedia.org/wiki/File:Dogs%27-Expectation-about-Signalers%27-Body-Size-by-Virtue-of-Their-Growls-pone.0015175.s007.ogg
+License: Creative Commons Attribution 2.5 Generic, https://creativecommons.org/licenses/by/2.5/
+Adaptation: converted to mono PCM, with level normalization, gentle fades and variation in playback pitch.

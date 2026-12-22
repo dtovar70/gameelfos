@@ -18,7 +18,8 @@ function selectGameLanguage(language) {
 const gameTranslations = { es: new Map(), en: new Map() };
 for (const [es, en] of [
   ['Jugar nivel 1', 'Play Level 1'],
-  ['Desafío original', 'Original challenge'],
+  ['Ver niveles', 'View levels'],
+  ['Rescate de la Tierra Élfica', 'Rescue of the Elven Lands'],
   ['Niveles', 'Levels'],
   ['Configuración', 'Settings'],
   ['Compartir juego', 'Share game'],

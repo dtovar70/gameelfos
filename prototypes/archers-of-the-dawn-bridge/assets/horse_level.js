@@ -486,39 +486,64 @@ const horseLevel = (() => {
         Number(down.has('ArrowDown') || down.has('KeyS')), -1, 1),
     };
   }
-  function advanceOnFoot(T,dt,action,side,forward,min,max) {
+  function footInput(T,dt,side,forward) {
+    const C=T.crossing;
+    const scale=1/Math.max(1,Math.hypot(side,forward));
+    let input=C.footInput;
+    if (!input || T.t-input.at>dt*1.5) input=C.footInput={side:0,forward:0,at:T.t};
+    const ease=1-Math.exp(-dt*(side||forward ? 20.5 : 37));
+    input.side=lerp(input.side,side*scale,ease);
+    input.forward=lerp(input.forward,forward*scale,ease);
+    input.at=T.t;
+    if (!side && !forward && Math.hypot(input.side,input.forward)<.025) input.side=input.forward=0;
+    return input;
+  }
+  function advanceOnFoot(T,dt,action,side,forward,min,max,track) {
     const C=T.crossing, motion=FORTRESS_CROSSING, oldX=playerX(T),oldD=metres(T);
-    const length=Math.max(1,Math.hypot(side,forward));
-    const trigger=Math.max(forward,Number(down.has('ShiftLeft')||down.has('ShiftRight')));
-    const running=Number(!C.aim)*smoothstep(trigger,.65,1)*smoothstep(forward/length,.35,.78);
-    const jump=advanceCrossingJump(T,dt,action,forward>.15&&Math.max(running,C.runBlend)>.43);
+    ({side,forward}=footInput(T,dt,side,forward));
+    const strength=Math.hypot(side,forward), angle=Math.atan2(Math.abs(side),forward);
+    const pillars=track?.pillars;
+    const runway=pillars ? crossingBridgeRunway(C.d,pillars[0]/DZ,pillars[1]/DZ) : 1;
+    const running=Number(!C.aim)*runway*smoothstep(strength,.37,.96);
+    const jump=advanceCrossingJump(T,dt,action,forward>.15&&running>.43);
     C.lift=jump.lift;
     const ease=1-Math.exp(-dt*14), grounded=Number(C.jumpAge===null);
-    const backRun=grounded*smoothstep(-forward/length,.12,.68);
+    const towardSide=smoothstep(angle,Math.PI/4,Math.PI/2);
+    const towardBack=smoothstep(angle,Math.PI/2,Math.PI);
+    const back=grounded*towardBack, lateral=grounded*towardSide*(1-towardBack)*runway;
+    const diagonal=grounded*runway*smoothstep(angle,0,Math.PI/4)*(1-towardSide)*smoothstep(strength,.12,.58);
+    // The rig applies back, diagonal and lateral weights in that order.
+    const remaining=1-back-diagonal;
+    C.backBlend=lerp(C.backBlend,back,ease);
+    C.diagonalBlend=lerp(C.diagonalBlend,Math.sign(side)*(back<.999 ? diagonal/(1-back) : 0),ease);
+    C.strafeBlend=lerp(C.strafeBlend,Math.sign(side)*(remaining>.001 ? clamp(lateral/remaining,0,1) : 0),ease);
     C.runBlend=lerp(C.runBlend,grounded*running,ease);
-    C.strafeBlend=lerp(C.strafeBlend,grounded*Math.sign(side)*smoothstep(Math.abs(side)/length,.52,.93),ease);
-    C.diagonalBlend=lerp(C.diagonalBlend,grounded*running*Math.sign(side)*
-      smoothstep(Math.abs(side/length),.20,.52)*(1-smoothstep(Math.abs(side/length),.71,.93)),ease);
-    const sideways=Math.abs(C.strafeBlend),time=jump.takingOff?0:jump.landingPace*dt/length;
-    const forwardSpeed=lerp(lerp(motion.walk,motion.run,C.runBlend),motion.backRun,backRun);
-    const sideSpeed=lerp(motion.walk,motion.strafe,sideways);
-    T.px=clamp(oldX+side*time*sideSpeed,-footLimit(),footLimit())/BWW;
-    C.d=clamp(oldD+forward*time*forwardSpeed,min,max)/DZ;
+    const time=jump.takingOff?0:jump.landingPace*dt;
+    const speed=lerp(motion.walk,motion.run*(1-back-lateral)+motion.backRun*back+motion.strafe*lateral,C.runBlend);
+    const airSpeed=pillars ? smoothstep(C.lift,.05,.38) : 0;
+    const travel=pillars&&jump.jumping ? lerp(motion.walk,motion.jump,airSpeed) : speed;
+    const nextD=clamp(oldD+forward*time*travel,min,max);
+    const center=track ? track.center(nextD) : 0, half=track?.half ?? footLimit();
+    const bend=track ? center-track.center(oldD) : 0;
+    T.px=clamp(oldX+bend+side*time*travel,center-half,center+half)/BWW;
+    C.d=nextD/DZ;
     const travelled=Math.hypot(oldX-playerX(T),oldD-metres(T));
     C.walkBlend=lerp(C.walkBlend,clamp(travelled/(motion.walk*dt)*1.6,0,1),ease);
-    C.backBlend=lerp(C.backBlend,metres(T)<oldD-1e-5?backRun:0,ease);
-    const stride=lerp(lerp(motion.walkStride,motion.runStride,C.runBlend),motion.strafeStride,sideways);
-    C.stride+=travelled/lerp(lerp(stride,motion.runStride,Math.abs(C.diagonalBlend)),motion.backStride,C.backBlend);
+    const stride=lerp(motion.walkStride,motion.runStride,C.runBlend);
+    C.stride+=travelled/(stride*(1-back-diagonal-lateral)+motion.runStride*diagonal+motion.strafeStride*lateral+motion.backStride*back);
     if (travelled>.001) T.moved=true;
     const releasing=T.t-C.shotAt<.22, aiming=crossingAimActive(C.aim);
-    let yaw=releasing?C.shotYaw:lerp(-.60*side/length,Math.atan2(-side,Math.max(.1,forward)),C.runBlend)*(1-sideways);
+    let yaw=releasing?C.shotYaw:-.47*side*(1-lateral)*(1-diagonal*.60);
     if (aiming) {
       const target=crossingAimPoint(T,C.aim);
       const dx=WX(target.lx)-playerX(T),dz=target.d*DZ-metres(T);
       yaw=Math.atan2(-dx,dz);
       const height = T.horseLevel ? bowHeight(T.horseLevel) : CROSSING_AIM.height;
       C.bowPitch=Math.atan2(target.h-crossingPlayerFloor(T,C.d)-height-C.lift,Math.hypot(dx,dz));
-    } else if (!releasing) C.bowPitch=0;
+    } else if (!releasing) {
+      C.bowPitch=0;
+      if (track && forward>0) yaw+=Math.atan2(-bend,Math.max(.015,nextD-oldD));
+    }
     const turn=yaw-C.yaw;
     C.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*(aiming||releasing?22:10));
   }
@@ -1930,7 +1955,8 @@ const horseLevel = (() => {
       player.group.rotation.y = Math.PI + (detached || L.cut ? view.playerYaw
         : view.disembark!=null ? Math.PI*(1-view.disembark) : release < .25 ? C.shotYaw : view.airSeat!=null ? Math.PI : C.yaw);
       restoreArcherStance(player.stance);
-      sampleBlendedActor(player,detached?C.death:T,clip,clamp(phase,0,1),T.t);
+      const sampledPhase=moving&&!hold&&!dead&&!leap&&view.airSeat==null?crossingGaitPhase(phase,clip):phase;
+      sampleBlendedActor(player,detached?C.death:T,clip,clamp(sampledPhase,0,1),T.t);
       if (view.airSeat!=null && !dead && !leap) for (const side of ['Left','Right']) {
         for (const limb of ['UpLeg','Leg','Foot','ToeBase']) {
           const name=side+limb;
@@ -2538,5 +2564,5 @@ const horseLevel = (() => {
     drawCrossingAim(C.aim);
   }
   return { initialize, preload, prewarmOpening, canMove, canShoot, canSkip, skip, update, aim, aimHint, render, draw, bowHeight,
-    mountedJump, controls, advanceOnFoot, poseRefugeBow, restoreArcherStance, floor:d=>courseY(state,d) };
+    mountedJump, controls, footInput, advanceOnFoot, poseRefugeBow, restoreArcherStance, floor:d=>courseY(state,d) };
 })();

@@ -16,8 +16,8 @@ En Windows, usa `.\gradlew.bat assembleDebug`. El archivo se genera en `app/buil
 
 Necesitas un teléfono con Android 8.0 o posterior. Copia el APK al teléfono y ábrelo desde la app Archivos. Si Android te pide autorizar la instalación desde esa app, puedes habilitarla para esta instalación. La copia también se puede hacer por USB en modo **Transferencia de archivos**.
 
-Deja una sola APK de entrega en `reports/Archers of the Dawn Bridge.apk`. Publica cada versión con el identificador `com.archersofthedawnbridge.game`, un `versionCode` creciente y la misma clave de firma. Instala cada versión sobre la anterior para conservar el progreso, las recompensas y la puntuación. Si existe `.android-user/debug.keystore` en este directorio, Gradle la usa para firmar las compilaciones de depuración.
+Deja una sola APK de entrega en `reports`, con el nombre `Archers of the Dawn Bridge <versión>.apk`. Publica cada versión con el identificador `com.archersofthedawnbridge.game`, un `versionCode` creciente y la misma clave de firma. Instala cada versión sobre la anterior para conservar el progreso, las recompensas y la puntuación. Si existe `.android-user/debug.keystore` en este directorio, Gradle la usa para firmar las compilaciones de depuración.
 
-En Android, abre **Configuración → Compartir juego** para enviar la versión instalada con el nombre `Archers of the Dawn Bridge.apk`.
+El nombre que aparece en Android incluye la versión instalada. **Configuración → Compartir juego** usa ese mismo nombre para el archivo APK.
 
 Para probar el nivel, abre **Archers of the Dawn Bridge**, arrastra a las arqueras y comprueba cómo se sienten la carga de hienas y la esquiva del ogro. Tras ganar, guarda una recompensa y vuelve a abrir la app para comprobar que la conservó.

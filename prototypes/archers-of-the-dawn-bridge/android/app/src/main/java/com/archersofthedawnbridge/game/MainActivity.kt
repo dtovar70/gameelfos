@@ -125,11 +125,11 @@ class MainActivity : Activity() {
     }
 
     private fun shareGameApk() {
-        val apk = GameApkProvider.uriFor(packageName)
+        val apk = GameApkProvider.uriFor(this)
         val send = Intent(Intent.ACTION_SEND).apply {
             type = GameApkProvider.MIME_TYPE
             putExtra(Intent.EXTRA_STREAM, apk)
-            clipData = ClipData.newRawUri(GameApkProvider.FILE_NAME, apk)
+            clipData = ClipData.newRawUri(apk.lastPathSegment, apk)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         startActivity(Intent.createChooser(send, null))

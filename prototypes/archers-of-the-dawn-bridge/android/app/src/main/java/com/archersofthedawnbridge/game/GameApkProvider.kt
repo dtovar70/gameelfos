@@ -2,6 +2,7 @@ package com.archersofthedawnbridge.game
 
 import android.content.ContentProvider
 import android.content.ContentValues
+import android.content.Context
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
@@ -15,12 +16,12 @@ class GameApkProvider : ContentProvider() {
 
     private fun installedApk(request: Uri): File {
         val app = requireNotNull(context)
-        if (request != uriFor(app.packageName)) throw FileNotFoundException()
+        if (request != uriFor(app)) throw FileNotFoundException()
         return File(app.applicationInfo.sourceDir)
     }
 
     override fun getType(uri: Uri): String? =
-        MIME_TYPE.takeIf { uri == uriFor(requireNotNull(context).packageName) }
+        MIME_TYPE.takeIf { uri == uriFor(requireNotNull(context)) }
 
     override fun query(
         uri: Uri,
@@ -34,7 +35,7 @@ class GameApkProvider : ContentProvider() {
         return MatrixCursor(columns, 1).apply {
             addRow(columns.map { column ->
                 when (column) {
-                    OpenableColumns.DISPLAY_NAME -> FILE_NAME
+                    OpenableColumns.DISPLAY_NAME -> uri.lastPathSegment
                     OpenableColumns.SIZE -> apk.length()
                     else -> null
                 }
@@ -54,10 +55,15 @@ class GameApkProvider : ContentProvider() {
         throw UnsupportedOperationException()
 
     companion object {
-        const val FILE_NAME = "Archers of the Dawn Bridge.apk"
         const val MIME_TYPE = "application/vnd.android.package-archive"
 
-        fun uriFor(packageName: String): Uri = Uri.Builder()
-            .scheme("content").authority("$packageName.apk").appendPath(FILE_NAME).build()
+        fun uriFor(context: Context): Uri {
+            val appLabel = context.applicationInfo.loadLabel(context.packageManager)
+            return Uri.Builder()
+                .scheme("content")
+                .authority("${context.packageName}.apk")
+                .appendPath("$appLabel.apk")
+                .build()
+        }
     }
 }

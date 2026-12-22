@@ -13,6 +13,7 @@ const refugeBridge = (() => {
   const meleeContact = .84, meleeTime = 1.48, meleeRadius = 2.35, meleeRecovery = .85;
   const kharunLanes = [-.18,.52,-.52,.22,-.04], cyclopsLanes = [0,-.46,.46];
   const kickContact = .36, kickTime = .84, iceFace = .40;
+  const volleyRecovery = .66, volleySpacing = 1.12, volleyStepSpeed = .21, volleyLaneOffset = .16;
   const holdsCyclopsRock = e => e.swing?.age >= CYCLOPS_MOTION.windupStart && e.swing.age < CYCLOPS_MOTION.releaseAt;
   const powerLabels = {
     ice: ['Flechas de hielo', 'Ice arrows'],
@@ -24,11 +25,12 @@ const refugeBridge = (() => {
     tripleBlast: ['Flecha triple explosiva', 'Triple explosive arrow'],
     magicArrow: ['Flecha mágica', 'Magic arrow'],
   };
-  const night = T => T.refuge?.mission === 2 || stormwood.firstLevel(T);
+  const night = T => T.refuge?.mission === 2 || stormwood.firstLevel(T) || Boolean(T.refuge?.stormwoodFinale);
   const active = T => T.refuge?.mission === 1 || night(T);
   const powerLabel = type => languageText(...powerLabels[type]);
   const wallTime = 5.0, wallWidthScale = 1.27, wallHalf = 3.32 * wallWidthScale;
   const introId = 'refuge-kharun-arrival', roarAt = .92, introEnd = 5.90, kharunDepth = 194;
+  const bossEntrance = { close:.72, roarAt:.45, returnAt:1.80, end:3.10 };
   const squadLimit = 54, finalOrcs = 260, iceRecovery = .44;
   const flightTime = 1.84, rushTime = .98, rocketRadius = () => BR_WIDTH * .88;
   let sky, barrier, wallModels, mistTexture, trail, scorchModels, shatter;
@@ -39,21 +41,24 @@ const refugeBridge = (() => {
 
   function initialize(T) {
     const woods = stormwood.firstLevel(T);
+    const afterDark = night(T);
     const selection = woods ? stormwood.powers : powers;
     Object.assign(T.refuge, {
       nextBanner: .30, nextChest: 3.6, bannerIndex: 0, chestIndex: 0, walls: [], wind: [],
       flights: [], scars: [], lastStand: null, shattered: [],
       kharuns: [], cyclopes: [], rocks: [], nextRock: 0, nextKharun: 44, nextCyclops: 106,
-      nextNightBoss: firstBuffalo,
+      nextNightBoss: stormwood.active(T) ? .85 : firstBuffalo,
       charges: Object.fromEntries(selection.map(power => [power, 0])), nextPower: 0, powerIndex: 0,
     });
-    T.archers += 4;
-    T.peak = T.shown = T.archers;
-    if (woods) prepareStormwoodBosses();
-    else prepareRefugeBosses(night(T));
+    T.archers = T.peak = T.shown = T.refuge.stormwoodFinale ? T.archers + 4 : 4;
+    if (stormwood.active(T)) prepareStormwoodBosses(!woods);
+    else prepareRefugeBosses(afterDark);
     if (!woods) loadBarrier();
-    if (night(T)) refugeNight.initialize(T, !woods);
-    if (night(T) && !woods) {
+    if (afterDark) refugeNight.initialize(T, !woods);
+    if (T.refuge.stormwoodFinale) return;
+    spawnBanner(T, afterDark && !woods, true);
+    T.refuge.nextBanner += afterDark ? 2.45 : 2.8;
+    if (afterDark && !woods) {
       const openingOrcs = stormwood.active(T) ? 84 : 68;
       for (let i = 0; i < openingOrcs; i++) {
         const orc = spawnOrc('grunt', ((i % 10) - 4.5) * .189 + (rng() - .5) * .10);
@@ -90,7 +95,7 @@ const refugeBridge = (() => {
     const { boss } = intro;
     const woods = stormwood.firstLevel(T);
     const actor = woods ? stormwoodActors.tiger[0] : KHARUN;
-    const clip = woods ? audio?.clips.hyenaSnarl ?? audio?.clips.kharunRoar : audio?.clips.kharunRoar;
+    const clip = woods ? audio?.clips.tigerRoar : audio?.clips.kharunRoar;
     const waiting = intro.age < roarAt && intro.age + dt >= roarAt && (intro.waited ?? 0) < .85 &&
       (!actor.userData.rigged || (!muted && audio?.out && !clip));
     intro.age = waiting ? roarAt - dt * .5 : intro.age + dt;
@@ -137,25 +142,26 @@ const refugeBridge = (() => {
     const pullback = smoothstep(intro.age, 3.35, introEnd);
     return {
       blend: 1 - pullback,
-      caption: smoothstep(intro.age, .36, .96) * (1 - smoothstep(intro.age, 3.38, 4.10)),
       opacity: 1 - smoothstep(intro.age, 3.87, 5.71),
-      depth: WZ(kharunDepth), pan: 2.6 - 3.4 * smoothstep(intro.age, 0, 3.65),
     };
   }
 
   function advance(T, dt) {
     const R = T.refuge;
+    const finale = Boolean(R.stormwoodFinale);
     const foes = T.ents.reduce((count, e) => count + Number(e.type === 'orc' && !e.dead), 0);
     const afterDark = night(T);
     const woods = stormwood.firstLevel(T);
     const moreOrcs = T.refuge.mission === 2 && stormwood.active(T);
-    if (afterDark && !woods) advanceNightBosses(T);
-    const bossesCleared = woods ? stormwood.advanceBosses(T, T.stormwood, createKharun, createCyclops, announceBoss)
+    if (afterDark && !stormwood.active(T)) advanceNightBosses(T);
+    const bossesCleared = finale ? stormwoodJourney.advanceBattle(T, createCyclops, announceBoss)
+      : woods ? stormwood.advanceBosses(T, T.stormwood, createKharun, createCyclops, announceBoss)
+      : moreOrcs ? stormwood.advanceNightBosses(T, createKharun, createCyclops, announceBoss)
       : afterDark && R.kharuns.length === nightCyclopes.length &&
         R.cyclopes.length === nightCyclopes.length && R.kharuns.every(boss => boss.dead) && R.cyclopes.every(boss => boss.dead);
     if (woods) stormwood.advanceEagles(T, bossesCleared);
-    if (bossesCleared && foes === 0 && (!woods ||
-        (!T.stormwood.eagles.length && R.rocks.every(rock => rock.landed)))) { win(); return; }
+    if (bossesCleared && foes === 0 && (!woods || !T.stormwood.eagles.length) &&
+        (!(woods || finale) || R.rocks.every(rock => rock.landed))) { win(); return; }
     if (!afterDark && R.cyclopes.length === cyclopsLanes.length && R.cyclopes.every(boss => boss.dead) && !R.lastStand) {
       R.lastStand = { remaining: finalOrcs };
       T.banner = { txt: languageText('¡La horda sigue llegando!', 'The horde is still coming!'), t: 2.5, col: '#ffdbad' };
@@ -169,7 +175,7 @@ const refugeBridge = (() => {
       R.kharuns.push(boss);
       R.nextKharun = T.t + 4;
       T.trollIn = true;
-      announceBoss(T, boss);
+      announceBoss(T, boss, 'roar');
     }
     if (!afterDark && R.cyclopes.length < cyclopsLanes.length && T.t >= R.nextCyclops &&
         R.kharuns.length === kharunLanes.length && R.kharuns.every(boss => boss.dead)) {
@@ -177,10 +183,11 @@ const refugeBridge = (() => {
       R.cyclopes.push(boss);
       R.nextCyclops = T.t + 6;
       T.ogreIn = true;
-      announceBoss(T, boss);
+      announceBoss(T, boss, boss.refugeSlot === 0 ? 'cutaway' : 'roar');
     }
+    if (R.bossEntrance) return;
 
-    if (!bossesCleared && (!last || last.remaining > 0)) {
+    if (!finale && !bossesCleared && (!last || last.remaining > 0)) {
       const pressure = squadPressure(T);
       const rate = hordeArrivalRate(T, pressure, false, false);
       const arrivalRate = woods ? Math.max(18.5, rate * 3.55) : afterDark ? Math.max(13, rate * 2.56) * (moreOrcs ? 1.22 : 1)
@@ -205,7 +212,7 @@ const refugeBridge = (() => {
       if (last) last.remaining -= count;
     }
     if (T.t >= R.nextBanner && T.ents.filter(e => e.type === 'rune' && !e.dead).length < 5) {
-      spawnBanner(R, afterDark && !woods);
+      spawnBanner(T, afterDark && !woods);
       R.nextBanner = T.t + (afterDark ? 2.45 : 2.8);
     }
     if (T.t >= R.nextChest && T.ents.filter(e => e.type === 'cage' && !e.dead).length < 4) {
@@ -236,13 +243,13 @@ const refugeBridge = (() => {
       R.kharuns.push(buffalo);
       R.nextNightBoss = T.t + (giant ? giantDelay : rangedDelay);
       T.trollIn = true;
-      announceBoss(T, buffalo);
+      announceBoss(T, buffalo, pair === 0 ? 'cutaway' : 'roar');
     } else {
       const cyclops = createCyclops(T, cyclopsSlot, pair);
       R.cyclopes.push(cyclops);
       R.nextNightBoss = T.t + nextPairDelay;
       T.ogreIn = true;
-      announceBoss(T, cyclops);
+      announceBoss(T, cyclops, 'roar');
     }
   }
 
@@ -274,22 +281,49 @@ const refugeBridge = (() => {
       hp: max, max, hw: small ? .235 : .31, dep: small ? 6.5 : 8.1,
       flash: 0, yaw: 0, walkPhase: 0, healthHeight: height,
       melee, longRange: small, firstThrow: small, nextThrow: small ? T.t : T.t + 3 };
+    if (!afterDark) boss.volleyThrows = 0;
     T.ents.push(boss);
     return boss;
   }
-  function announceBoss(T, boss) {
-    if (boss.longRange) soundBossRoar('cyclops', true);
-    else boss.roar = { age: 0 };
+  function announceBoss(T, boss, entrance = 'cutaway') {
     events.push({ refugeBoss: boss.kind, slot: boss.refugeSlot, hp: boss.hp, t: T.t });
+    if (entrance === 'roar') boss.roar = { age: 0 };
+    if (entrance !== 'cutaway') return;
+    T.refuge.bossEntrance = { boss, age:0, waited:0 };
+    cancelBannerAim();
+    drag.dx = 0; drag.on = false;
+  }
+  function bossEntranceBlend(age) {
+    const { smoothstep } = THREE.MathUtils;
+    return smoothstep(age, 0, bossEntrance.close) * (1 - smoothstep(age, bossEntrance.returnAt, bossEntrance.end));
+  }
+  function updateBossEntrance(T, dt) {
+    const entrance = T.refuge.bossEntrance, { boss, age } = entrance;
+    drag.dx = 0;
+    if (T.shakeT > 0) T.shakeT -= dt;
+    else T.shakeM = 0;
+    if (boss.dead) { T.refuge.bossEntrance = null; return; }
+    if (age >= .27 && entrance.waited < .75 && !bridgeBossActor(boss).userData.rigged) {
+      entrance.waited += dt;
+      return;
+    }
+    entrance.age += dt;
+    if (age < bossEntrance.roarAt && entrance.age >= bossEntrance.roarAt) boss.roar = { age:0 };
+    if (boss.roar) advanceBossRoar(boss, dt);
+    if (entrance.age >= bossEntrance.end) T.refuge.bossEntrance = null;
   }
   function advanceCyclops(T, boss, dt) {
-    const travel = rearPace(boss, .59) * dt;
+    const R = T.refuge, volley = boss.volleyThrows !== undefined;
+    const travel = rearPace(boss, boss.faunStrike ? .10 : .59) * dt;
     if (boss.meleeKick) { advanceMeleeCyclops(T, boss, dt, travel); return; }
-    if (!boss.longRange && advanceCyclopsKick(T, boss, dt, travel)) return;
+    const rangedIceKick = boss.longRange && R.mission === 2 && !stormwood.active(T);
+    if ((!boss.longRange || rangedIceKick) && advanceCyclopsKick(T, boss, dt, travel)) return;
     if (advanceBossRoar(boss, dt)) return;
     if (boss.melee) { advanceMeleeCyclops(T, boss, dt, travel); return; }
     const { lerp, clamp } = THREE.MathUtils;
-    const { releaseAt, throwTime, releasePoint, walkStride } = CYCLOPS_MOTION;
+    const motion = boss.fireThrow ? stormwoodJourney.throwMotion : CYCLOPS_MOTION;
+    const { releaseAt, throwTime } = motion;
+    const { releasePoint, walkStride } = CYCLOPS_MOTION;
     const attack = boss.swing;
     if (attack) {
       const before = attack.age;
@@ -298,56 +332,74 @@ const refugeBridge = (() => {
         const height = boss.healthHeight;
         const [x, y, z] = releasePoint;
         const sin = Math.sin(boss.yaw), cos = Math.cos(boss.yaw);
-        const from = { x: WX(boss.lx) + (x * cos + z * sin) * height, y: y * height,
+        const from = boss.fireThrow ? stormwoodJourney.releaseOrigin(boss) : { x: WX(boss.lx) + (x * cos + z * sin) * height, y: y * height,
           z: WZ(boss.d) + (z * cos - x * sin) * height };
         T.refuge.rocks.push({ from,
           lx: attack.lx, d: attack.d, radius: boss.longRange ? .78 : 1.03, age: 0, flight: Math.min(2.25, .91 + boss.d * .012),
-          seed: attack.seed, landed: false, slot: boss.refugeSlot });
+          seed: attack.seed, landed: false, slot: boss.refugeSlot, fiery: boss.fireThrow });
         playCombat('stoneCrash', .41, 0, 'ogreFall', 1.11);
         events.push({ cyclopsRock: 'launched', slot: boss.refugeSlot, lx: attack.lx, t: T.t });
       }
       if (attack.age >= throwTime) {
         boss.swing = null;
-        boss.nextThrow = T.t + 3.4 + boss.refugeSlot * .46;
+        boss.nextThrow = T.t + (volley ? volleyRecovery : 3.4 + boss.refugeSlot * .46);
+        if (volley) {
+          boss.volleyThrows++;
+          const rally = !stormwood.firstLevel(T) && (boss.volleyThrows + boss.refugeSlot) % 3 === 0;
+          if (rally && !R.cyclopes.some(ally => !ally.dead && ally.roar) &&
+              R.cyclopes.some(ally => !ally.dead && ally.swing?.age < releaseAt)) {
+            boss.roar = { age: 0 };
+            events.push({ cyclopsVolleyRoar: boss.refugeSlot, t: T.t });
+          }
+        }
       }
       return;
     }
     const blockade = boss.longRange ? barrierDepth(T, boss, travel) : -Infinity;
     const retreat = Math.min(boss.d, Math.max(boss.stopD, blockade, boss.d - travel));
-    if (retreat < boss.d) boss.walkPhase += (boss.d - retreat) * DZ / (walkStride * boss.healthHeight);
+    let sidestep = 0;
+    if (volley && boss.volleyThrows > 0) {
+      const to = cyclopsLanes[boss.refugeSlot] + (boss.volleyThrows % 2 ? volleyLaneOffset : -volleyLaneOffset);
+      sidestep = clamp(to - boss.lx, -volleyStepSpeed * dt, volleyStepSpeed * dt);
+      boss.lx += sidestep;
+    }
+    boss.walkPhase += Math.hypot((boss.d - retreat) * DZ, WX(sidestep)) / (walkStride * boss.healthHeight);
     boss.d = retreat;
     const yaw = clamp(Math.atan2(WX(T.px - boss.lx), boss.d * DZ), -.57, .57);
     boss.yaw = lerp(boss.yaw, yaw, Math.min(1, dt * 5));
-    const R = T.refuge;
     if ((!boss.longRange && boss.d > boss.stopD + 15) ||
         T.t < boss.nextThrow || (!boss.firstThrow && T.t < R.nextRock) || R.rocks.length >= 4) return;
     boss.firstThrow = false;
     boss.rockHand = null;
-    boss.swing = { cyclops: true, age: 0, lx: clamp(T.px, -.84, .84), d: 1.6, seed: rng() * 7 };
-    R.nextRock = T.t + 1.7;
+    boss.swing = { cyclops: true, throwFaun: boss.fireThrow, age: 0, lx: clamp(T.px, -.84, .84), d: 1.6, seed: rng() * 7 };
+    R.nextRock = T.t + (volley ? volleySpacing : 1.7);
     playCombat('woodCreak', .39, 0, 'wood', .78);
     events.push({ cyclopsRock: 'marked', slot: boss.refugeSlot, lx: boss.swing.lx, t: T.t });
   }
   function advanceMeleeCyclops(T, boss, dt, travel) {
     const { clamp, lerp, smoothstep } = THREE.MathUtils;
+    const faunStrike = boss.faunStrike;
     const kick = boss.meleeKick;
     if (kick) {
       const previous = kick.age;
       kick.age += dt;
       boss.yaw = lerp(kick.fromYaw, kick.yaw, smoothstep(kick.age, 0, kick.contact * .60));
       if (previous < kick.contact && kick.age >= kick.contact) {
-        const hits = forestImpact(T, kick.lx, kick.d, meleeRadius, 2.7, Math.max(6, Math.ceil(drawn() * .25)),
-          languageText('El cíclope gigante alcanzó al escuadrón', 'The giant cyclops hit the squad'), 0);
+        const reason = faunStrike ? languageText('El fauno alcanzó al escuadrón', 'The faun hit the squad')
+          : languageText('El cíclope gigante alcanzó al escuadrón', 'The giant cyclops hit the squad');
+        const loss = boss.smallFaun ? Math.max(3, Math.ceil(drawn() * .16)) : Math.max(6, Math.ceil(drawn() * .25));
+        const hits = forestImpact(T, kick.lx, kick.d, kick.radius, 2.7, loss, reason, 0);
         const [x, y] = sp(kick.lx, kick.d, .28);
         burst(x, y, 23, '#f2c69e', 277, .51, 2.7, 'shard');
         kickDust(kick.lx, kick.d, 2.15);
         playCombat('stoneCrash', .97, 0, 'ogreFall', .86);
         shake(6.1, .35);
-        events.push({ cyclopsMelee: 'impact', slot: boss.refugeSlot, hits, t: T.t });
+        events.push({ cyclopsMelee: 'impact', clip: kick.clip ?? 'kick', slot: boss.refugeSlot, hits, t: T.t });
       }
       if (kick.age >= kick.duration) {
         boss.meleeKick = null;
         boss.nextStrike = T.t + meleeRecovery;
+        stormwood.rotateFaunStrike(boss);
         const previousSide = boss.stepSide ?? (boss.refugeSlot % 2 ? -1 : 1);
         boss.stepSide = Math.abs(T.px) > .56 ? -Math.sign(T.px) : -previousSide;
       }
@@ -358,28 +410,38 @@ const refugeBridge = (() => {
     const recovery = clamp(((boss.nextStrike ?? 0) - T.t) / meleeRecovery, 0, 1);
     const step = (boss.stepSide ?? 0) * .19 * Math.sin(Math.PI * recovery) * (1 - smoothstep(Math.abs(gap), .16, .36));
     boss.lx += clamp(gap + step, -1.05 * tracking * dt, 1.05 * tracking * dt);
-    boss.d = Math.max(boss.stopD, boss.d - travel);
+    boss.backpedaling = Boolean(boss.alternatesFaunStrikes && boss.d < boss.stopD);
+    boss.d = boss.backpedaling ? Math.min(boss.stopD, boss.d + travel * .56) : Math.max(boss.stopD, boss.d - travel);
     const yaw = Math.atan2(WX(T.px - boss.lx), Math.max(2.2, (boss.d - 1.6) * DZ));
     const forward = (oldDepth - boss.d) * DZ, sideways = WX(boss.lx - oldLane);
-    const movingYaw = clamp(Math.atan2(sideways, forward + dt * 2), -.98, .98);
+    const movingYaw = boss.backpedaling ? yaw : clamp(Math.atan2(sideways, forward + dt * 2), -.98, .98);
     const moved = Math.hypot(forward, sideways);
     boss.yaw = lerp(boss.yaw, moved > .004 ? movingYaw : yaw * tracking, Math.min(1, dt * 8));
-    boss.walkPhase += moved / (CYCLOPS_MOTION.walkStride * boss.healthHeight);
-    if (boss.d > boss.stopD || T.t < (boss.nextStrike ?? 0) || Math.abs(T.px - boss.lx) > .39) return;
+    const stride = faunStrike ? STORMWOOD_MOTION.faun.walkStride : CYCLOPS_MOTION.walkStride;
+    boss.walkPhase += moved / (stride * boss.healthHeight);
+    if (boss.d !== boss.stopD || T.t < (boss.nextStrike ?? 0) || Math.abs(T.px - boss.lx) > .39) return;
     if (T.refuge.cyclopes.some(other => other !== boss && !other.dead &&
         other.meleeKick?.age < other.meleeKick?.contact + .24)) return;
-    const [footX, , footZ] = CYCLOPS_MOTION.kickPoint;
-    const strikeYaw = clamp(yaw - Math.atan2(footX, footZ), -.84, .84);
+    const [kickX, , kickZ] = CYCLOPS_MOTION.kickPoint;
+    const [contactX, contactZ] = faunStrike?.point ?? [kickX, kickZ];
+    const strikeYaw = clamp(yaw - Math.atan2(contactX, contactZ), -.84, .84);
     const reach = boss.healthHeight;
-    const dx = (footX * Math.cos(strikeYaw) + footZ * Math.sin(strikeYaw)) * reach;
-    const dz = (footZ * Math.cos(strikeYaw) - footX * Math.sin(strikeYaw)) * reach;
-    boss.meleeKick = { age: 0, contact: meleeContact, duration: meleeTime,
+    const dx = (contactX * Math.cos(strikeYaw) + contactZ * Math.sin(strikeYaw)) * reach;
+    const dz = (contactZ * Math.cos(strikeYaw) - contactX * Math.sin(strikeYaw)) * reach;
+    boss.meleeKick = { age: 0, clip: faunStrike?.clip, frame: faunStrike?.frame,
+      contact: faunStrike?.contact ?? meleeContact, duration: faunStrike?.duration ?? meleeTime,
+      radius: boss.smallFaun ? 1.62 : meleeRadius,
       lx: boss.lx + dx / BWW, d: boss.d - dz / DZ, fromYaw: boss.yaw, yaw: strikeYaw };
     playCombat('wing', .46, 0, 'wing', .81);
-    events.push({ cyclopsMelee: 'marked', slot: boss.refugeSlot, t: T.t });
+    events.push({ cyclopsMelee: 'marked', clip: boss.meleeKick.clip ?? 'kick', slot: boss.refugeSlot, t: T.t });
+  }
+  function iceStrikePoint(boss) {
+    if (!boss.faunStrike) return CYCLOPS_MOTION.kickPoint;
+    const { point, height } = stormwood.faunSwipe;
+    return [point[0], height, point[1]];
   }
   function cyclopsKickReach(boss) {
-    const [x, , z] = CYCLOPS_MOTION.kickPoint;
+    const [x, , z] = iceStrikePoint(boss);
     return Math.hypot(x, z) * boss.healthHeight;
   }
   function advanceCyclopsKick(T, boss, dt, travel) {
@@ -394,15 +456,18 @@ const refugeBridge = (() => {
       const lx = clamp(boss.lx, wall.lx - lateral, wall.lx + lateral);
       const x = WX(lx - boss.lx);
       const z = Math.sqrt(Math.max(.25, reach * reach - x * x));
-      const [footX, , footZ] = CYCLOPS_MOTION.kickPoint;
+      const [footX, , footZ] = iceStrikePoint(boss);
       const heading = Math.atan2(x, z) - Math.atan2(footX, footZ);
-      kick = boss.iceKick = { age: 0, contact: kickContact, duration: kickTime, wall, lx, fromD: boss.d,
+      const swipe = boss.faunStrike && stormwood.faunSwipe;
+      kick = boss.iceKick = { age: 0, contact: swipe ? .52 : kickContact, duration: swipe ? 1.15 : kickTime,
+        clip: swipe?.clip, frame: swipe?.frame, wall, lx, fromD: boss.d,
         plantedD: wall.d + (z + iceFace) / DZ, fromYaw: boss.yaw, heading };
-      wall.until = Math.max(wall.until, T.t + kickContact + .2);
+      wall.until = Math.max(wall.until, T.t + kick.contact + .2);
       boss.swing = null;
       boss.roar = null;
       boss.rockHand = null;
-      boss.nextThrow = Math.max(boss.nextThrow, T.t + kickTime + .35);
+      const readyToThrow = T.t + kick.duration + .35;
+      boss.nextThrow = boss.longRange ? readyToThrow : Math.max(boss.nextThrow, readyToThrow);
       playCombat('wing', .28, 0, 'wing', .96);
       events.push({ cyclopsIceKick: 'started', slot: boss.refugeSlot, t: T.t });
     }
@@ -413,7 +478,7 @@ const refugeBridge = (() => {
       boss.d = lerp(kick.fromD, kick.plantedD, plant);
       boss.yaw = lerp(kick.fromYaw, kick.heading, plant);
       if (kick.age >= kick.contact && T.refuge.walls.includes(kick.wall)) {
-        shatterIce(T, kick.wall, kick.lx, CYCLOPS_MOTION.kickPoint[1] * boss.healthHeight, boss);
+        shatterIce(T, kick.wall, kick.lx, iceStrikePoint(boss)[1] * boss.healthHeight, boss);
         playCombat('ogreStep', .56, 0, 'ogreFall', .89);
         events.push({ cyclopsIceKick: 'impact', slot: boss.refugeSlot, t: T.t });
       }
@@ -430,11 +495,12 @@ const refugeBridge = (() => {
       if (T.end || T.retryAt !== null) continue;
       const { lx, d } = rock;
       const reason = rock.eagle ? languageText('Una roca de águila negra alcanzó al escuadrón', 'A black eagle’s rock hit the squad')
+        : rock.fiery ? languageText('Una roca ardiente alcanzó al escuadrón', 'A burning boulder hit the squad')
         : languageText('La roca del cíclope alcanzó al escuadrón', 'The cyclops’ boulder hit the squad');
       const hits = forestImpact(T, lx, d, rock.eagle ? rock.radius : 1.73, 2.5,
         rock.eagle ? 6 : 4 + (rock.slot === 2 ? 1 : 0), reason, 0);
       const [x, y] = sp(lx, d, .43);
-      burst(x, y, 23, '#ffc185', 249, .48, 2.55, 'shard');
+      burst(x, y, 23, rock.fiery ? '#ff6644' : '#ffc185', 249, .48, 2.55, 'shard');
       kickDust(lx, d, 1.5);
       playCombat('stoneCrash', .82, 0, 'ogreFall', .79);
       shake(4.2, .28);
@@ -444,17 +510,18 @@ const refugeBridge = (() => {
     T.refuge.rocks = T.refuge.rocks.filter(rock => rock.age < rock.flight + .82);
   }
 
-  function spawnBanner(R, afterDark) {
-    const i = R.bannerIndex++;
+  function spawnBanner(T, afterDark, opening = false) {
+    const i = T.refuge.bannerIndex++;
     const options = afterDark ? nightBanners : banners;
-    const val = options[i % options.length];
+    const val = opening ? '+4' : options[i % options.length];
     const refugeRune = val === 'mine' || val === 'storm' ? val : undefined;
-    const lx = lanes[(i * 4) % lanes.length], to = lanes[(i * 4 + (i % 2 ? 5 : 3)) % lanes.length];
-    const d = i === 0 ? 39 : 58 + i % 3 * 7;
-    const hp = Math.ceil((refugeRune ? 9 : val === 'x2' ? 15 : val[0] === '-' ? 8 : 5) * tune.arrowDamage);
-    state.ents.push({ type: 'rune', val, refugeRune, good: val[0] !== '-', lx, d, hw: .20 * LXS, dep: 1.2, hp, max: hp, flash: 0,
+    const lx = opening ? 0 : lanes[(i * 4) % lanes.length];
+    const to = opening ? 0 : lanes[(i * 4 + (i % 2 ? 5 : 3)) % lanes.length];
+    const d = opening ? 24 : i === 0 ? 39 : 58 + i % 3 * 7;
+    const hp = Math.ceil((opening ? 2 : refugeRune ? 9 : val === 'x2' ? 15 : val[0] === '-' ? 8 : 5) * tune.arrowDamage);
+    T.ents.push({ type: 'rune', val, refugeRune, good: val[0] !== '-', lx, d, hw: .20 * LXS, dep: 1.2, hp, max: hp, flash: 0,
       refugeTravel: { from: lx, to, depth: d, pace: tune.runeSpeed } });
-    events.push({ refugeBanner: val, lx, to, t: state.t });
+    events.push({ refugeBanner: val, lx, to, t: T.t });
   }
   function spawnSupply(R, options) {
     const i = R.chestIndex++;
@@ -923,7 +990,7 @@ const refugeBridge = (() => {
       if (!boss.dead && swing && swing.age < releaseAt) drawCyclopsMark(swing, swing.age / releaseAt);
       const kick = boss.meleeKick;
       if (!boss.dead && kick && kick.age < kick.contact)
-        drawCyclopsMark(kick, kick.age / kick.contact, meleeRadius, '#ff965a');
+        drawCyclopsMark(kick, kick.age / kick.contact, kick.radius, '#ff965a');
     }
     for (const rock of T.refuge.rocks) {
       if (!rock.landed) drawCyclopsMark(rock, rock.age / rock.flight, rock.eagle ? rock.radius : undefined);
@@ -994,16 +1061,6 @@ const refugeBridge = (() => {
     ctx.strokeStyle = '#fff4c5'; ctx.lineWidth = 3.2; ctx.stroke();
     ctx.globalAlpha = 1;
   }
-  function cue(T) {
-    const { cyclopes, charges, walls } = T.refuge;
-    if (T.refuge.rocks.some(rock => !rock.landed) || cyclopes.some(boss => !boss.dead && boss.swing))
-      return languageText('¡Esquiva las rocas!', 'Dodge the boulders!');
-    if (T.refuge.lastStand) return languageText('Resiste el último avance de la horda', 'Hold off the horde’s final charge');
-    if (T.t < 2) return languageText('Alinea el escuadrón con el estandarte', 'Line up with the banner');
-    if (walls.length) return languageText('Aprovecha el bloqueo para recoger refuerzos', 'Use the ice wall to pick up reinforcements');
-    if (charges.ice && T.t < 27) return languageText('El hielo detiene la carga de los orcos', 'Ice stops charging orcs');
-    return languageText('Defiende el puente de la horda', 'Hold the bridge against the horde');
-  }
   function drawBossHealth(bosses) {
     const { clamp } = THREE.MathUtils;
     const near = bosses.filter(e => e.refugeBoss && e.hp > 0 && bridgeBossActor(e).userData.rigged).sort((a,b) => a.d - b.d);
@@ -1039,14 +1096,11 @@ const refugeBridge = (() => {
     }
   }
   function drawNightHud(T) {
-    const { cyclopes, rocks } = T.refuge;
-    const kick = cyclopes.some(b => !b.dead && b.meleeKick?.age < b.meleeKick?.contact);
-    const stones = rocks.some(r => !r.landed) || cyclopes.some(b => !b.dead && b.swing);
-    const label = kick ? languageText('¡Esquiva la patada!', 'Dodge the kick!')
-      : stones ? languageText('¡Esquiva las rocas!', 'Dodge the boulders!') : T.banner?.txt;
+    const label = T.banner?.txt;
     if (!label) return;
     const width = Math.min(260, W * .57), x = 12, y = H - 66;
     ctx.save();
+    ctx.globalAlpha = Math.min(1, T.banner.t * 3);
     ctx.fillStyle = '#151321de';
     ctx.strokeStyle = '#9e846d8c';
     ctx.lineWidth = 1.2;
@@ -1056,7 +1110,7 @@ const refugeBridge = (() => {
     ctx.fill(); ctx.stroke();
     ctx.font = `bold 14px ${FONT}`;
     const size = Math.min(14, 14 * (width - 14) / Math.max(1, ctx.measureText(label).width));
-    text(label, x+width/2, y+14, size, kick||stones?'#ffbc85':'#ffe9c8', 'center', 'bold');
+    text(label, x+width/2, y+14, size, '#ffe9c8', 'center', 'bold');
     ctx.restore();
   }
 
@@ -1064,7 +1118,8 @@ const refugeBridge = (() => {
     refugeNight.activateBanner(T, e, isTarget, hordeCenter(T));
   }
 
-  return { active, night, initialize, activateBanner, advance, updateIntro, canSkipIntro, finishIntro, introFrame, moveSupply, grant, arm, refund, makeRocketDescent,
+  return { active, night, initialize, activateBanner, advance, updateIntro, canSkipIntro, finishIntro, introFrame,
+    bossEntranceBlend, updateBossEntrance, moveSupply, grant, arm, refund, makeRocketDescent,
     advanceCyclops, holdsCyclopsRock, impact, barrierDepth, advanceIceStrike, dress, render, drawEffects,
-    cue, drawNightHud, drawBossHealth, powerLabel, squadLimit };
+    drawNightHud, drawBossHealth, powerLabel, squadLimit };
 })();

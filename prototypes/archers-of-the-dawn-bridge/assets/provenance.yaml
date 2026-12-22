@@ -329,6 +329,13 @@
   tool: "Freesound previews edited and mixed at 24 kHz. The longer war horn cuts retain more of the original sustain. The eagle call is a short excerpt of an isolated bald eagle recording. Archer falls mix Foley with a brief equipment scrape. Defeat mixes an acoustic floor tom and soft gong. The troll and ogre growls are filtered, leveled excerpts. stoneTick is an edit of stoneCrash."
   date: 2026-12-09
   ships: true
+- path: assets/audio/tiger_roar.js
+  origin: cc0
+  source: {author: "eZZin", product: "Tiger roar female", url: "https://freesound.org/people/eZZin/sounds/811790/"}
+  licence: {id: CC0-1.0, url: "https://creativecommons.org/publicdomain/zero/1.0/"}
+  tool: "Live tigress recording from the Freesound preview, converted to mono 24 kHz PCM with short edge fades and peak leveling."
+  date: 2026-12-22
+  ships: true
 - path: assets/audio/kharun_roar.js
   origin: cc0
   sources:
@@ -453,8 +460,48 @@
   tool: "Original timber-and-wire barricade, bark-covered log, fractured masonry and animated root walkway meshes modeled with Blender via MCP and exported as an embedded GLB."
   date: 2026-12-21
   ships: true
+- path: assets/models/refuge_broken_log.glb.js
+  origin: code
+  tool: "Two fracture pieces cut from the original Refuge log in Blender and exported as an embedded GLB."
+  date: 2026-12-22
+  ships: true
+- path: assets/audio/refuge_rider_growl.wav
+  origin: code
+  tool: "Original sustained growl synthesized from oscillators and filtered noise."
+  date: 2026-12-22
+  ships: true
+- path: assets/audio/refuge_chase.wav
+  origin: code
+  tool: "Original suspense loop composed and synthesized for the Refuge log chase."
+  date: 2026-12-22
+  ships: true
 - path: assets/models/stormwood_bosses.glb.js
   origin: code
-  tool: "User-supplied Tripo black tiger and faun, painted atlases, and individual Mixamo clips for each character. The GLBs preserve the supplied Mixamo skin and skeletal motion."
+  tool: "User-supplied Tripo black tiger and faun, painted atlases, and individual Mixamo clips for each character, including the faun’s supplied Goalie Throw. The GLBs preserve the supplied Mixamo skin and skeletal motion."
+  date: 2026-12-22
+  ships: true
+- path: assets/models/stormwood_tiger_coats.js
+  origin: code
+  tool: "White and red fur variants baked from the user-supplied Tripo tiger's atlas and mesh. The fur keeps the original stripes and the rest of the atlas retains its original textures."
+  date: 2026-12-22
+  ships: true
+- path: assets/stormwood_forest.js
+  origin: code
+  tool: "Original banks, trunks and layered tree canopies built from vertex-colored geometry and placed in instanced groups."
+  date: 2026-12-22
+  ships: true
+- path: assets/models/stormwood_rescue.glb.js
+  origin: code
+  tool: "Original triangulated ice, shards, wooden cage and hinged door, flame tongues, burning boulder and portcullis made in Blender. Smoke and flame motion are animated by the game."
+  date: 2026-12-22
+  ships: true
+- path: assets/models/stormwood_bear.glb.js
+  origin: code
+  tool: "User-supplied grizzly with Mixamo skeletal animations for walking, roaring, attacking and falling."
+  date: 2026-12-22
+  ships: true
+- path: assets/models/stormwood_woodland.glb.js
+  origin: code
+  tool: "Original Blender models for branched oaks, roots, ferns, shrubs, mossy rocks, fallen trunks, forest floor and the sloped trail. Original bark, cross-cut wood, foliage, lichen and leaf-litter textures are packed in the GLB."
   date: 2026-12-22
   ships: true

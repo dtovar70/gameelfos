@@ -65,17 +65,13 @@
   .reward-card strong { font-size: 15px; color: #ffdd9e; }
   .reward-card small { margin-top: 2px; font-size: 12px; color: #e4d1bf; }
   .reward-actions { display: grid; gap: 5px; margin-top: 9px; }
-  .reward-actions button, .title-actions button, .level-picker-actions :is(button, a), .run-menu {
+  .reward-actions button, .title-actions > button, .level-picker-actions :is(button, a), .run-menu {
     min-height: 44px; border: 1px solid #cfa368; border-radius: 7px;
     font: bold 14px Georgia, serif; background: #e6ba78; color: #25182a; cursor: pointer; }
-  .title-actions button { min-height: 52px; border-color: #d0aaf2; color: #fff3df;
-    font-size: 16px; background: linear-gradient(180deg, #674197, #482768); box-shadow: 0 9px 24px #28112da8; }
-  .title-actions button:hover { background: linear-gradient(180deg, #774ba9, #563178); }
-  .title-actions :is(#play-level-one, #open-levels) { min-height: 44px; font-size: 14px; border-color: #a5826b; background: #302437; }
-  .title-actions :is(#play-level-one, #open-levels):hover { background: #48344e; }
-  .title-actions #open-settings { grid-column: 1 / -1; min-height: 44px; font-size: 14px;
-    border-color: #a5826b; background: #302437; }
-  .title-actions #open-settings:hover { background: #48344e; }
+  #play-level-one:hover { background: #f2ce95; }
+  .title-actions :is(#open-levels, #open-settings) { color: #f9e6c8; border-color: #a5826b; background: #302437; }
+  .title-actions :is(#open-levels, #open-settings):hover { background: #48344e; }
+  .title-actions #open-settings { grid-column: 1 / -1; }
   :is(#level-picker, #settings-dialog) { width: min(calc(100% - 24px), 345px); max-height: calc(100% - 24px); overflow: auto;
     box-sizing: border-box; padding: clamp(16px, 3vh, 24px); border: 1px solid #b48d5d; border-radius: 13px;
     background-color: #251a30;
@@ -138,8 +134,8 @@
 <div id="wrap">
   <canvas id="gl"></canvas><canvas id="game" tabindex="-1"></canvas>
   <div class="title-actions" id="title-actions" hidden>
-    <button type="button" id="play-level-one" data-ui>Desafío original</button>
-    <button type="button" id="open-levels" aria-haspopup="dialog" aria-controls="level-picker" data-ui>Niveles</button>
+    <button type="button" id="play-level-one" data-ui>Jugar nivel 1</button>
+    <button type="button" id="open-levels" aria-haspopup="dialog" aria-controls="level-picker" data-ui>Ver niveles</button>
     <button type="button" id="open-settings" aria-haspopup="dialog" aria-controls="settings-dialog" data-ui>Configuración</button>
   </div>
   <dialog id="settings-dialog" aria-labelledby="settings-title">
@@ -159,17 +155,17 @@
     <section class="level-group" aria-labelledby="refuge-levels-title">
       <h3 id="refuge-levels-title">El Refugio Élfico</h3>
       <div class="level-choices">
-        <button class="level-choice" type="button" data-refuge-level="1" autofocus>
+        <button class="level-choice" type="button" data-refuge-level="1">
           1 <span class="level-indicator" aria-hidden="true" hidden>✓</span>
           <span class="level-lock" aria-hidden="true" hidden></span>
         </button>
-        <button class="level-choice" type="button" data-refuge-level="2">
+        <button class="level-choice" type="button" data-refuge-level="2" disabled>
           2 <span class="level-indicator" aria-hidden="true" hidden>✓</span>
-          <span class="level-lock" aria-hidden="true" hidden></span>
+          <span class="level-lock" aria-hidden="true"></span>
         </button>
-        <button class="level-choice" type="button" data-refuge-level="3">
+        <button class="level-choice" type="button" data-refuge-level="3" disabled>
           3 <span class="level-indicator" aria-hidden="true" hidden>✓</span>
-          <span class="level-lock" aria-hidden="true" hidden></span>
+          <span class="level-lock" aria-hidden="true"></span>
         </button>
       </div>
     </section>
@@ -185,31 +181,36 @@
           2 <span class="level-indicator" aria-hidden="true" hidden>✓</span>
           <span class="level-lock" aria-hidden="true"></span>
         </button>
+        <button data-stormwood-level="3" class="level-choice" type="button" disabled>
+          3 <span class="level-indicator" aria-hidden="true" hidden>✓</span>
+          <span class="level-lock" aria-hidden="true"></span>
+        </button>
       </div>
     </section>
-    <section class="level-group" aria-labelledby="original-levels-title">
-      <h3 id="original-levels-title">Desafío original</h3>
+    <section class="level-group" aria-labelledby="campaign-levels-title">
+      <h3 id="campaign-levels-title" data-ui>Rescate de la Tierra Élfica</h3>
+      <p id="campaign-levels-status"></p>
       <div class="level-choices">
-      <button class="level-choice" type="button" data-level="1" aria-label="Nivel 1 Disponible">
-        1 <span class="level-indicator" aria-hidden="true" hidden>✓</span>
-        <span class="level-lock" aria-hidden="true" hidden></span>
-      </button>
-      <button class="level-choice" type="button" data-level="2" aria-label="Nivel 2 Bloqueado" disabled>
-        2 <span class="level-indicator" aria-hidden="true" hidden>✓</span>
-        <span class="level-lock" aria-hidden="true"></span>
-      </button>
-      <button class="level-choice" type="button" data-level="3" aria-label="Nivel 3 Bloqueado" disabled>
-        3 <span class="level-indicator" aria-hidden="true" hidden>✓</span>
-        <span class="level-lock" aria-hidden="true"></span>
-      </button>
-      <button class="level-choice" type="button" data-level="4" aria-label="Nivel 4 Bloqueado" disabled>
-        4 <span class="level-indicator" aria-hidden="true" hidden>✓</span>
-        <span class="level-lock" aria-hidden="true"></span>
-      </button>
-      <button class="level-choice" type="button" data-level="5" aria-label="Nivel 5 Bloqueado" disabled>
-        5 <span class="level-indicator" aria-hidden="true" hidden>✓</span>
-        <span class="level-lock" aria-hidden="true"></span>
-      </button>
+        <button class="level-choice" type="button" data-level="1" aria-label="Nivel 1 Bloqueado" disabled>
+          1 <span class="level-indicator" aria-hidden="true" hidden>✓</span>
+          <span class="level-lock" aria-hidden="true"></span>
+        </button>
+        <button class="level-choice" type="button" data-level="2" aria-label="Nivel 2 Bloqueado" disabled>
+          2 <span class="level-indicator" aria-hidden="true" hidden>✓</span>
+          <span class="level-lock" aria-hidden="true"></span>
+        </button>
+        <button class="level-choice" type="button" data-level="3" aria-label="Nivel 3 Bloqueado" disabled>
+          3 <span class="level-indicator" aria-hidden="true" hidden>✓</span>
+          <span class="level-lock" aria-hidden="true"></span>
+        </button>
+        <button class="level-choice" type="button" data-level="4" aria-label="Nivel 4 Bloqueado" disabled>
+          4 <span class="level-indicator" aria-hidden="true" hidden>✓</span>
+          <span class="level-lock" aria-hidden="true"></span>
+        </button>
+        <button class="level-choice" type="button" data-level="5" aria-label="Nivel 5 Bloqueado" disabled>
+          5 <span class="level-indicator" aria-hidden="true" hidden>✓</span>
+          <span class="level-lock" aria-hidden="true"></span>
+        </button>
       </div>
     </section>
     <div class="level-picker-actions">
@@ -281,6 +282,7 @@
 <script src="assets/audio/combat_recordings.js"></script>
 <script src="assets/audio/kharun_roar.js"></script>
 <script src="assets/audio/cyclops_roar.js"></script>
+<script src="assets/audio/tiger_roar.js"></script>
 <script src="assets/audio/sea_finale_audio.js"></script>
 <script src="assets/audio/cage_help.js"></script>
 <script src="assets/audio/storm_mage_battle.js"></script>
@@ -316,6 +318,7 @@
 <script src="assets/models/kharun_refuge.glb.js"></script>
 <script src="assets/models/cyclops_refuge.glb.js"></script>
 <script src="assets/models/stormwood_bosses.glb.js"></script>
+<script src="assets/models/stormwood_tiger_coats.js"></script>
 <script src="assets/models/trollPreviewArt.js"></script>
 <script src="assets/models/ogre_krea_rig.glb.js"></script>
 <script src="assets/models/ogre_tripo_rig.glb.js"></script>
@@ -335,9 +338,18 @@
 <script src="assets/refuge_night.js"></script>
 <script src="assets/refuge_bridge.js"></script>
 <script src="assets/models/refuge_journey.glb.js"></script>
+<script src="assets/models/refuge_broken_log.glb.js"></script>
+<script src="assets/rescued_elves.js"></script>
 <script src="assets/refuge_journey.js"></script>
 <script src="assets/refuge_chapter.js"></script>
 <script src="assets/stormwood.js"></script>
+<script src="assets/stormwood_forest.js"></script>
+<script src="assets/models/stormwood_woodland.glb.js"></script>
+<script src="assets/stormwood_woodland.js"></script>
+<script src="assets/models/stormwood_rescue.glb.js"></script>
+<script src="assets/models/stormwood_bear.glb.js"></script>
+<script src="assets/stormwood_route_art.js"></script>
+<script src="assets/stormwood_journey.js"></script>
 <script src="assets/level_one_water.js"></script>
 <script src="assets/models/levelOneBridgeEdgeArt.js"></script>
 <script src="assets/models/levelOneDrawbridgeArt.js"></script>
@@ -508,6 +520,7 @@ function pauseGame() {
   cancelCrossingInput();
   if ((scene === 'play' || scene === 'bridgeRaid' || scene === 'crossing' || scene === 'forestArrival'
       || scene === 'refugeArrival') && !state.end) scene = 'pause';
+  refugeJourney.updateAudio(state);
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pauseGame();
@@ -573,6 +586,7 @@ function startAudio() {
         horseNeigh: window.HORSE_NEIGH,
         kharunRoar: window.KHARUN_ROAR_RECORDING,
         cyclopsRoar: window.CYCLOPS_ROAR_RECORDING,
+        tigerRoar: window.TIGER_ROAR_RECORDING,
       };
       for (const [name, encoded] of Object.entries(recordings)) {
         if (!encoded) continue;
@@ -591,6 +605,7 @@ function startAudio() {
   }
   if (audio.ac.state === 'suspended') audio.ac.resume();
   prepareCampaignAudio(state.level);
+  if (refugeJourney.active(state)) refugeJourney.preloadAudio();
 }
 function prepareCampaignAudio(level) {
   if (!audio) return;
@@ -636,6 +651,7 @@ function setMuted(m) {
   if (audio?.out) audio.out.gain.value = m ? 0 : tune.volume;
   if (muted) { stopMenuMusic(); stopStormAudio(); stopVolcanicMusic(); stopSeaMusic(); }
   else startMenuMusic();
+  refugeJourney.updateAudio(state);
 }
 addEventListener('tune', () => setMuted(muted));
 function tone(freq, dur, type = 'square', vol = 0.3, slide = 0, delay = 0) {
@@ -1139,11 +1155,13 @@ const KHARUN_HEIGHT = 4.10;
 const KHARUN_MOTION = window.KHARUN_MOTION;
 const CYCLOPS_MOTION = window.CYCLOPS_MOTION;
 const STORMWOOD_MOTION = {
+  bear: { walkCycle: 31 / 30, walkContacts: [.25, .76], attackContact: 1.73, roarVoice: 1.78, deathTime: 3, deathLand: .56 },
   tiger: { walkCycle: 31 / 30, walkContacts: [.30, .79], attackContact: 1.37, roarVoice: 1.78, deathTime: 3.05, deathLand: .74 },
-  faun: { attackContact: 1.37, roarVoice: 1.02, deathTime: 2.85, deathLand: .62 },
+  faun: { walkStride: .89, roarVoice: 1.02, deathTime: 2.85, deathLand: .62 },
 };
 const KHARUN_COATS = [null, [.72,.91,1.30], [1.37,.76,.61], [1.20,1.19,.94], [.48,.54,.63]];
 const CYCLOPS_HEIGHTS = [11.2, 11.7, 12.2, KHARUN_HEIGHT * BOSS_S, KHARUN_HEIGHT * BOSS_S];
+const STORMWOOD_FAUN_HEIGHTS = [...CYCLOPS_HEIGHTS.slice(0, 3), 6.8, 7.4];
 // Highlight colors are applied in linear space, using the texture's luminance for fur shading.
 const KHARUN_NIGHT_COATS = [null, '#e4af59', '#ecebe2', '#805332', '#ab493f'];
 const refugeNightCoat = { value: 0 };
@@ -1197,6 +1215,7 @@ const CAM_Y = 10, CAM_Z = 13.5, LOOK_Y = 1.4, LOOK_Z = -5;
 const BATTLE_CAMERA = { fov: 42, y: 10.2, z: 13.03, lookY: 2.42, lookZ: -8.6 };
 const BOSS_REVEAL = { lead: 0.56, hold: 0.82, duration: 3.1, troll: 0.89, ogre: 1 };
 const BOSS_ROAR = { plant: 0.35, sound: 0.81, finish: 2.52, cameraHold: 1.65 };
+const FOREST_BOSS_CAMERA = { x:.90, y:5.60, reach:19.50, targetX:.03, targetY:4.55, targetZ:.18, fov:58 };
 camera.position.set(0, CAM_Y, CAM_Z); camera.lookAt(0, LOOK_Y, LOOK_Z);
 camera.updateMatrixWorld(); camera.updateProjectionMatrix();
 let camX = 0; // the camera slides with the squad so its lane is always in view
@@ -1817,6 +1836,11 @@ const FORTRESS_CROSSING = {
   supplies: { d: 16, lx: 0.34 }, rescue: { d: crossingLandingDepth + 46, lx: -0.31 },
   jumpTime: 1.16, shotTime: 0.43,
 };
+// Match the foot contacts in each authored loop to the forward run cycle.
+const CROSSING_GAIT_PHASES = { walk: .0375, back: .2125, left: -.0625, right: .025, diagonalLeft: .40, diagonalRight: .45 };
+function crossingGaitPhase(phase, clip) {
+  return THREE.MathUtils.euclideanModulo(phase + (CROSSING_GAIT_PHASES[clip] ?? 0), 1);
+}
 const CROSSING_OVERHEAD = { start: FORTRESS_CROSSING.supplies.d + 2, settled: brokenBridge.start - 4.5 };
 const CROSSING_AIM = { hold: 0.16, sightDepth: 24, height: 1.35, range: 62 };
 const CROSSING_ZOOM_LIMIT = 2;
@@ -3285,6 +3309,7 @@ function makeRig(spec) {
   }
   loadRigAsset(spec, b64).then(async gltf => {
     const axe = spec.prop === 'axe' ? await modelAssets.orc_axe : null;
+    const tigerCoat = spec.tigerCoat ? await sharedRigTexture(window.STORMWOOD_TIGER_COATS[spec.tigerCoat], true) : null;
     const trollArt = spec.glb === 'trollk' ? window.TROLL_PREVIEW_ART : null;
     const tripoTroll = spec.glb === 'trollk' ? window.TRIPO_TROLL_GRIP : null;
     const tripoOgre = spec.tripoOgre ? window.TRIPO_OGRE_GRIP : null;
@@ -3531,6 +3556,7 @@ function makeRig(spec) {
           ? skinMaterial.clone()
           : fittedGrip ? material(null, skinMaterial.map)
           : material(texKey ? texs[texKey] : texs[sm.material && sm.material.name]);
+        if (tigerCoat) mat.map = tigerCoat;
         if (spec.refugeBuffalo || spec.refugeCyclops) mat.emissiveMap = mat.map;
         if (spec.coat) tintBuffaloFur(mat, spec.coat, spec.nightCoat);
         if (part.jawTint) mat.vertexColors = true;
@@ -4550,26 +4576,38 @@ function poseRigs(t, elephantShake) { // advance each rig's animation and copy i
     const fight = R.spec.fight && R.act[R.spec.fight];
     if (fight) {
       const busy = !fall && !roar && R.spec.fightWhen();
-      const canSwipe = R.spec.stormwoodRole === 'faun' && kick;
-      const want = fall ? 'death' : roar ? 'roar' : canSwipe ? R.spec.fight : kick ? 'kick' : busy ? R.spec.fight : R.spec.clip;
+      const melee = kick?.clip ?? 'kick';
+      const movement = cyclops?.backpedaling ? 'backward' : R.spec.clip;
+      const throwFaun = busy && cyclops?.swing?.throwFaun && R.act.throw;
+      const want = fall ? 'death' : roar ? 'roar' : kick ? melee : throwFaun ? 'throw' : busy ? R.spec.fight : movement;
       if (want !== R.move || (iceStrike && iceChanged && busy)) {
-        switchClip(R, want, iceStrike && busy ? 0 : want === 'kick' ? .08 : fall ? 0.10 : busy ? 0.15 : 0.2);
+        switchClip(R, want, iceStrike && busy ? 0 : kick && want === melee ? .08 : fall ? 0.10 : busy ? 0.15 : 0.2);
         R.move = want;
       }
-      const walk = R.act.walk, boss = R.targets[0];
-      const phase = state.level === 1 && boss?.visible && want === 'walk' ? boss.userData.walkPhase : undefined;
+      const walk = R.act[want === 'backward' ? 'backward' : 'walk'], boss = R.targets[0];
+      const phase = (state.level === 1 || stormwoodJourney.active(state)) && boss?.visible && (want === 'walk' || want === 'backward') ? boss.userData.walkPhase : undefined;
       if (walk) {
         walk.paused = phase !== undefined;
         if (walk.paused) walk.time = R.spec.refugeBuffalo && !R.spec.stormwoodRole
           ? KHARUN_MOTION.walkLead + (phase < 0 ? phase : phase % 1) * KHARUN_MOTION.walkCycle
           : (phase % 1) * walk.getClip().duration;
       }
-      if (want === 'kick') {
+      if (want === 'throw') {
+        const { releaseAt, releaseFrame, throwTime } = stormwoodJourney.throwMotion;
+        const age = cyclops.swing.age;
+        const action = R.act.throw;
+        action.paused = true;
+        action.time = age < releaseAt ? releaseFrame * age / releaseAt :
+          THREE.MathUtils.lerp(releaseFrame, action.getClip().duration, THREE.MathUtils.clamp((age-releaseAt)/(throwTime-releaseAt),0,1));
+      }
+      if (kick && want === melee) {
         const { age, contact, duration } = kick;
-        const { kickContact, kickDuration } = CYCLOPS_MOTION;
-        R.act.kick.paused = true;
-        R.act.kick.time = age <= contact ? kickContact * age / contact
-          : THREE.MathUtils.lerp(kickContact, kickDuration, THREE.MathUtils.clamp((age - contact) / (duration - contact), 0, 1));
+        const action = R.act[melee];
+        const contactFrame = kick.frame ?? CYCLOPS_MOTION.kickContact;
+        const clipDuration = melee === 'kick' ? CYCLOPS_MOTION.kickDuration : action.getClip().duration;
+        action.paused = true;
+        action.time = age <= contact ? contactFrame * age / contact
+          : THREE.MathUtils.lerp(contactFrame, clipDuration, THREE.MathUtils.clamp((age - contact) / (duration - contact), 0, 1));
       }
       if (roar) {
         R.act.roar.paused = true;
@@ -4645,6 +4683,8 @@ function poseRigs(t, elephantShake) { // advance each rig's animation and copy i
       crossingDeath.setEffectiveWeight(deathWeight);
       const onLog = refugeJourney.active(state) && refugeJourney.board(state);
       const onShield = crossing.slideAt !== null && !crossing.shieldExit || onLog;
+      const logLanding = onLog ? refugeJourney.logLandingBlend(state) : null;
+      const boardBlend = logLanding ?? Number(onShield);
       const surfing = onShield && (crossing.jumpAge === null || onLog) && !falling;
       const armed = falling || crossing.death ? 0 : drawing + shooting;
       const jumping = falling ? THREE.MathUtils.lerp(crossing.jumpBlend, 1, smooth(falling.age, 0, 0.16))
@@ -4655,28 +4695,28 @@ function poseRigs(t, elephantShake) { // advance each rig's animation and copy i
       const backward = moving * crossing.backBlend;
       const straight = (moving - backward) * (1 - Math.abs(crossing.diagonalBlend));
       const forwardWeight = straight * (1 - Math.abs(crossing.strafeBlend));
-      crossingWalk.time = phase * crossingWalk.getClip().duration;
+      crossingWalk.time = crossingGaitPhase(phase, 'walk') * crossingWalk.getClip().duration;
       crossingWalk.setEffectiveWeight(forwardWeight * (1 - crossing.runBlend));
       crossingRun.time = phase * crossingRun.getClip().duration;
       crossingRun.setEffectiveWeight(forwardWeight * crossing.runBlend);
-      crossingRunBack.time = phase * crossingRunBack.getClip().duration;
+      crossingRunBack.time = crossingGaitPhase(phase, 'back') * crossingRunBack.getClip().duration;
       crossingRunBack.setEffectiveWeight(backward);
-      crossingLeft.time = phase * crossingLeft.getClip().duration;
-      crossingRight.time = phase * crossingRight.getClip().duration;
+      crossingLeft.time = crossingGaitPhase(phase, 'left') * crossingLeft.getClip().duration;
+      crossingRight.time = crossingGaitPhase(phase, 'right') * crossingRight.getClip().duration;
       crossingLeft.setEffectiveWeight(straight * Math.max(0, -crossing.strafeBlend));
       crossingRight.setEffectiveWeight(straight * Math.max(0, crossing.strafeBlend));
-      crossingDiagonalLeft.time = phase * crossingDiagonalLeft.getClip().duration;
-      crossingDiagonalRight.time = phase * crossingDiagonalRight.getClip().duration;
+      crossingDiagonalLeft.time = crossingGaitPhase(phase, 'diagonalLeft') * crossingDiagonalLeft.getClip().duration;
+      crossingDiagonalRight.time = crossingGaitPhase(phase, 'diagonalRight') * crossingDiagonalRight.getClip().duration;
       crossingDiagonalLeft.setEffectiveWeight((moving - backward) * Math.max(0, -crossing.diagonalBlend));
       crossingDiagonalRight.setEffectiveWeight((moving - backward) * Math.max(0, crossing.diagonalBlend));
       crossingIdle.setEffectiveWeight(ground * (1 - crossing.walkBlend));
       const jumpFrame = falling ? crossing.jumpFrame - 0.29 * smooth(falling.age, 0, 0.48)
         : surfing ? 0.69 + 0.035 * Math.sin(state.t * 6.2) : crossing.jumpFrame;
       crossingJump.time = crossingBoard.time = jumpFrame;
-      const runningJump = crossing.jumpRunning && !onShield && !falling;
-      const jumpWeight = onShield ? 0 : jumping * (1 - armed) * posture;
-      crossingJump.setEffectiveWeight(runningJump ? 0 : jumpWeight);
-      crossingRunningJump.setEffectiveWeight(runningJump ? jumpWeight : 0);
+      const runningJump = crossing.jumpRunning && (!onShield || logLanding !== null) && !falling;
+      const jumpWeight = jumping * (1 - armed) * posture;
+      crossingJump.setEffectiveWeight(runningJump ? 0 : jumpWeight * (1 - boardBlend));
+      crossingRunningJump.setEffectiveWeight(runningJump ? jumpWeight * (1 - boardBlend) : 0);
       if (runningJump) {
         const age = crossing.jumpAge ?? 0, { takeoff, landing } = window.ELF_BRIDGE_ANIMATIONS.runningJump;
         const { lerp } = THREE.MathUtils;
@@ -4684,7 +4724,7 @@ function poseRigs(t, elephantShake) { // advance each rig's animation and copy i
           : age < 0.80 ? lerp(takeoff, landing, (age - 0.14) / 0.66)
             : lerp(landing, crossingRunningJump.getClip().duration, (age - 0.80) / (FORTRESS_CROSSING.jumpTime - 0.80));
       }
-      crossingBoard.setEffectiveWeight(onShield ? jumping * (1 - armed) * posture : 0);
+      crossingBoard.setEffectiveWeight(jumpWeight * boardBlend);
       aim.time = salute || finaleAim ? aim.getClip().duration * 0.57 : holdAge % aim.getClip().duration;
       aim.setEffectiveWeight(falling || crossing.death ? 0 : drawing * posture);
       shoot.time = Math.min(shoot.getClip().duration, shotAge * 1.68);
@@ -4938,7 +4978,7 @@ const forestEyeMatrix = new THREE.Matrix4(), forestEyePoint = new THREE.Vector3(
 function renderForestEagles(T) {
   const { forestEagleFlap: flap, forestEagleGlide: glide } = IM;
   flap.count = glide.count = 0;
-  const arena = T.forestBattle ?? T.volcanic ?? T.refuge?.journey;
+  const arena = T.forestBattle ?? T.volcanic ?? T.refuge?.journey ?? T.refuge?.stormwoodJourney;
   if (!arena && !T.stormwood) return;
   const volcanic = Boolean(T.volcanic && levelFourVolcanicArt);
   const place = (e, age) => {
@@ -4949,7 +4989,7 @@ function renderForestEagles(T) {
     const approach = volcanic && age === null && e.dive
       ? THREE.MathUtils.smoothstep(T.t - e.dive.at, 0, 0.19) * (1 - THREE.MathUtils.smoothstep(T.t - e.dive.at, 0.38, 0.57)) : 0;
     put(host, host.count++, WX(e.lx) + (age ?? 0) * Math.sin(e.yaw) * 0.62,
-      Math.max(0.18, e.h - e.h * fall ** 1.55), WZ(e.d) + (age ?? 0) * Math.cos(e.yaw) * 1.32,
+      THREE.MathUtils.lerp(e.h, e.forestFloor ?? .18, fall ** 1.55), WZ(e.d) + (age ?? 0) * Math.cos(e.yaw) * 1.32,
       e.yaw, FOREST_EAGLES.size * (1 - 0.54 * fall ** 5),
       e.bank + fall * 1.5 + (e.index % 2 ? -0.25 : 0.25) * approach, e.pitch + fall * 0.88 + 0.41 * approach,
       e.flash > 0 ? FLASH : ONE, 'YXZ');
@@ -4995,11 +5035,14 @@ function refugeBossGroup(name, scale) {
 }
 const kharunActors = [KHARUN, ...KHARUN_COATS.slice(1).map((_, i) => refugeBossGroup('Kharun ' + (i + 2), BOSS_S))];
 const cyclopsActors = CYCLOPS_HEIGHTS.map((_, i) => refugeBossGroup('Cíclope ' + (i + 1), 1));
+const stormwoodTigerCoats = [null, null, null, 'white', 'red'];
 const stormwoodActors = {
-  tiger: Array.from({length:3}, (_, i) => refugeBossGroup('Tigre ' + (i + 1), BOSS_S)),
-  faun: CYCLOPS_HEIGHTS.slice(0,3).map((_, i) => refugeBossGroup('Fauno ' + (i + 1), 1)),
+  tiger: stormwoodTigerCoats.map((_, i) => refugeBossGroup('Tigre ' + (i + 1), BOSS_S)),
+  faun: STORMWOOD_FAUN_HEIGHTS.map((_, i) => refugeBossGroup('Fauno ' + (i + 1), 1)),
+  buffalo: Array.from({length:2},(_,i)=>refugeBossGroup('Búfalo negro ' + (i + 1), BOSS_S)),
+  bear: [refugeBossGroup('Oso grizzly', 1)],
 };
-const animatedBridgeBosses = [...kharunActors, ...cyclopsActors, ...stormwoodActors.tiger, ...stormwoodActors.faun];
+const animatedBridgeBosses = [...kharunActors, ...cyclopsActors, ...Object.values(stormwoodActors).flat()];
 const bridgeBossActors = [TROLL, OGRE, ...animatedBridgeBosses];
 const HORNER = new THREE.Group(); HORNER.userData = { mats: [] }; HORNER.visible = false; world.add(HORNER); // the war-horn orc (rig only)
 const TRIPO_HORNER = new THREE.Group();
@@ -5019,7 +5062,7 @@ const bossGroups = { TROLL, OGRE, HORNER, TRIPO_HORNER,
     actors.map((actor, i) => [role + '_' + i, actor]))),
   ...Object.fromEntries(golemEscorts.map((g, i) => [`ESCORT_${i}`, g])) };
 function bridgeBossActor(enemy) {
-  const forestBoss = stormwoodActors[enemy.stormwoodRole]?.[enemy.stormwoodOrder];
+  const forestBoss = stormwoodActors[enemy.stormwoodRole]?.[enemy.stormwoodActorSlot ?? enemy.stormwoodOrder];
   if (forestBoss?.userData.rigged) return forestBoss;
   if (enemy.kind === 'cyclops') return cyclopsActors[enemy.refugeSlot];
   if (enemy.kind !== 'troll') return OGRE;
@@ -5032,31 +5075,40 @@ function prepareRefugeBosses(afterDark) {
   const count = afterDark ? REFUGE_BOSS_SPECS.length : REFUGE_BOSS_SPECS.length - 2;
   while (preparedRefugeBosses < count) makeRig(REFUGE_BOSS_SPECS[preparedRefugeBosses++]);
 }
-let stormwoodRigPreparation = false;
-function prepareStormwoodBosses() {
-  if (stormwoodRigPreparation) return;
-  stormwoodRigPreparation = true;
-  for (const [role, actors] of Object.entries(stormwoodActors)) {
+const preparedStormwoodRigs = new Set();
+function prepareStormwoodBosses(afterDark = false) {
+  for (const role of ['tiger', 'faun']) {
+    const actors = stormwoodActors[role];
     for (const [i, actor] of actors.entries()) {
       const name = role + '_' + i;
+      if (preparedStormwoodRigs.has(actor) || (i >= 3 && !afterDark)) continue;
+      preparedStormwoodRigs.add(actor);
       const tiger = role === 'tiger';
       const base = REFUGE_BOSS_SPECS[tiger ? 0 : KHARUN_COATS.length + i];
       makeRig({ ...base, glb: tiger ? 'tigerStormwood' : 'faunStormwood', stormwoodRole: role, coat: null, nightCoat: null,
+        height: tiger ? base.height : STORMWOOD_FAUN_HEIGHTS[i], tigerCoat: tiger ? stormwoodTigerCoats[i] : null,
         bosses: [[name, null, 1]], fightWhen: () => Boolean(actor.userData.entity?.swing),
-        strikePose: duration => {
-          const entity = actor.userData.entity;
-          if (!entity) return;
-          const { attackContact } = STORMWOOD_MOTION[role];
-          if (tiger) return bossStrikePose('troll', duration, attackContact, entity);
-          const strike = entity.iceKick ?? entity.meleeKick;
-          if (!strike) return;
-          const { age, contact, duration: recoveryEnd } = strike;
-          return age <= contact ? attackContact * age / contact : THREE.MathUtils.lerp(attackContact, duration,
-            THREE.MathUtils.clamp((age - contact) / (recoveryEnd - contact), 0, 1));
-        },
+        strikePose: tiger ? duration => bossStrikePose('troll', duration, STORMWOOD_MOTION.tiger.attackContact, actor.userData.entity)
+          : undefined,
       });
     }
   }
+  if (afterDark) for (const [i,actor] of stormwoodActors.buffalo.entries()) {
+    if (preparedStormwoodRigs.has(actor)) continue;
+    preparedStormwoodRigs.add(actor);
+    makeRig({ ...REFUGE_BOSS_SPECS[0], coat:[1,1,1], nightCoat:'#303543', bosses:[['buffalo_'+i,null,1]],
+      fightWhen:()=>Boolean(actor.userData.entity?.swing),
+      strikePose:duration=>bossStrikePose('troll',duration,KHARUN_MOTION.attackContact,actor.userData.entity) });
+  }
+}
+
+function prepareStormwoodBear() {
+  const [actor] = stormwoodActors.bear;
+  if (preparedStormwoodRigs.has(actor)) return;
+  preparedStormwoodRigs.add(actor);
+  makeRig({ ...REFUGE_BOSS_SPECS[0], glb: 'bearStormwood', stormwoodRole: 'bear', coat: null, nightCoat: null,
+    height: 9.8, bosses: [['bear_0', null, 1]], fightWhen: () => Boolean(actor.userData.entity?.swing),
+    strikePose: duration => bossStrikePose('troll', duration, STORMWOOD_MOTION.bear.attackContact, actor.userData.entity) });
 }
 
 function dragonLink(parts, color, start, end, base, tip) {
@@ -6108,13 +6160,16 @@ const divineBannerGlow = glow(0, 0, 0, 1, 0xffc250, 0.30);
 divineBannerGlow.visible = false;
 const skyBannerGlow = glow(0, 0, 0, 1, 0xa65bff, 0.32);
 skyBannerGlow.visible = false;
+const stormwoodMagicColor = '#ffe166';
+const skyArrowPalette = ['#e9c5ff', '#b462ff', '#bf76ff'];
+const stormwoodArrowPalette = ['#fff2a0', '#ffd331', '#ffe166'];
 const skyArrowBodies = new THREE.InstancedMesh(arrowMesh.geometry,
-  new THREE.MeshBasicMaterial({ color: 0xe9c5ff, toneMapped: false }), SKY_ARROWS.maximum);
+  new THREE.MeshBasicMaterial({ color: skyArrowPalette[0], toneMapped: false }), SKY_ARROWS.maximum);
 const skyArrowTrails = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.48, 1, 1, 6),
-  new THREE.MeshBasicMaterial({ color: 0xb462ff, opacity: 0.73, transparent: true,
+  new THREE.MeshBasicMaterial({ color: skyArrowPalette[1], opacity: 0.73, transparent: true,
     depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }), SKY_ARROWS.maximum);
 const skyArrowGlows = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1),
-  new THREE.MeshBasicMaterial({ color: 0xbf76ff, map: glowTex, opacity: 0.67, transparent: true,
+  new THREE.MeshBasicMaterial({ color: skyArrowPalette[2], map: glowTex, opacity: 0.67, transparent: true,
     depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }), SKY_ARROWS.maximum);
 const skyArrowMeshes = [skyArrowBodies, skyArrowTrails, skyArrowGlows];
 for (const mesh of skyArrowMeshes) {
@@ -6130,6 +6185,8 @@ function skyArrowPosition(shot, progress, point) {
 function renderSkyArrows(T) {
   skyArrowBodies.geometry = arrowMesh.geometry;
   for (const mesh of skyArrowMeshes) mesh.count = 0;
+  const palette = T.skyRain?.magic ? stormwoodArrowPalette : skyArrowPalette;
+  if (T.skyRain) skyArrowMeshes.forEach((mesh, i) => mesh.material.color.set(palette[i]));
   for (const shot of T.skyRain?.shots ?? []) {
     if (shot.age < 0 || shot.age > shot.flight + 0.35) continue;
     const p = Math.min(1, shot.age / shot.flight);
@@ -6906,7 +6963,7 @@ const siegeSun = new THREE.Color(0xffcfaa), ashSun = new THREE.Color(0xa894ba);
 let mixedAshCover = 0;
 function dressBridge(level, forest = false, refugeMission = 0, woods = false) {
   const refugeRain = refugeMission === 2;
-  const stage = woods ? 'stormwood' : refugeMission ? 'refuge' + refugeMission : forest ? (level === 3 ? 'forest' : 'volcanicForest') : level;
+  const stage = woods ? 'stormwood' + refugeMission : refugeMission ? 'refuge' + refugeMission : forest ? (level === 3 ? 'forest' : 'volcanicForest') : level;
   if (stage === bridgeLevel) return;
   bridgeLevel = stage;
   const isSiege = level === 2;
@@ -6919,9 +6976,10 @@ function dressBridge(level, forest = false, refugeMission = 0, woods = false) {
   deck.visible = !fortress;
   brokenRailings.visible = farRailings.visible = !fortress && !sculptedEdge;
   bridgeRailings.visible = bridgeLampGlows.visible = !forest && !sculptedEdge;
-  bridgeCliffs.visible = !forest;
+  bridgeCliffs.visible = !forest && !woods;
   forestDeck.visible = forest;
-  forestBorder.visible = woods || forest && (!levelThreeBridgeArt || level === 3);
+  forestBorder.visible = forest && (!levelThreeBridgeArt || level === 3);
+  stormwoodForest.visible = woods;
   if (levelThreeBridgeArt) classicForestBorder.visible = forest && level !== 3;
   if (volcanicForestBorder) {
     volcanicForestBorder.visible = forest && level === 5;
@@ -6956,14 +7014,19 @@ function dressBridge(level, forest = false, refugeMission = 0, woods = false) {
 function renderBridgeEffects(T, t) {
   const refugeRain = refugeBridge.night(T);
   refugeNightCoat.value = Number(refugeRain);
-  const woods = stormwood.firstLevel(T);
-  dressBridge(T.level, Boolean(T.forestBattle || T.volcanic), woods ? 2 : T.refuge?.mission, woods);
+  const woods = stormwood.active(T);
+  dressBridge(T.level, Boolean(T.forestBattle || T.volcanic), refugeRain ? 2 : T.refuge?.mission, woods);
   renderBranchBridges(T);
   renderWeather(T);
-  if (refugeJourney.active(T)) fortressDeck.visible = keepModel.visible = false;
+  if (crossingJourney(T)) fortressDeck.visible = keepModel.visible = false;
+  const forestRoute = stormwoodJourney.active(T);
+  river.visible = !forestRoute;
+  if (forestRoute) stormwoodForest.visible = false;
+  else if (woods) stormwoodWoodland.upgradeBridge(stormwoodForest);
   refugeJourney.renderScenery(T);
   refugeBridge.dress(T);
   stormwood.dress(T);
+  stormwoodJourney.renderScenery(T);
   renderDawnBridgeLanterns(t);
   if (T.level === 2) {
     const age = T.meteorStart === null ? 0 : t - T.meteorStart;
@@ -7621,7 +7684,7 @@ function chestPrize(reward, triple) {
   if (reward === 'wind') return { title: refugeBridge.powerLabel(reward), color: '#c3fff2' };
   if (reward === 'superBlast') return { mesh: 'blastLoot', title: refugeBridge.powerLabel(reward), color: '#ffad87' };
   if (reward === 'tripleBlast') return { mesh: 'blastLoot', title: refugeBridge.powerLabel(reward), color: '#ffcd91' };
-  if (reward === 'magicArrow') return { title: refugeBridge.powerLabel(reward), color: '#dfa5ff' };
+  if (reward === 'magicArrow') return { title: refugeBridge.powerLabel(reward), color: stormwoodMagicColor };
   if (reward === 'rocket') return { mesh: 'rocketLoot', title: refugeBridge.powerLabel(reward), color: '#ffc177' };
   if (reward === 'zigzag') return { title: refugeBridge.powerLabel(reward), color: '#d7b8ff' };
   if (reward === 'vortex') return { title: refugeBridge.powerLabel(reward), color: '#8dffe3' };
@@ -8521,6 +8584,7 @@ const forestBorder = levelThreeBridgeArt ? (() => {
     world.add(group);
     return group;
 })() : classicForestBorder;
+const stormwoodForest = makeStormwoodForest();
 const volcanicForestBorder = levelFourVolcanicArt && (() => {
   const group = new THREE.Group();
   const edge = FOREST_BRIDGE_WIDTH * 0.5;
@@ -8777,6 +8841,33 @@ function levelOneReveal(T) {
   return Math.max(arriving, trollLead, ogreLead);
 }
 const cameraTarget = new THREE.Vector3(), cutawayEye = new THREE.Vector3(), cutawayTarget = new THREE.Vector3();
+function frameBossArrival(boss, target, fov, amount, sweep, companion = null, maxReach = Infinity) {
+  if (!amount) return fov;
+  const { lerp, clamp } = THREE.MathUtils, shot = FOREST_BOSS_CAMERA;
+  const height = boss.healthHeight ?? (boss.kind === 'troll' && boss.refugeBoss
+    ? KHARUN_HEIGHT * BOSS_S : LARGE_ENEMY_HEALTH[boss.kind]?.height ?? FOREST_TREE_HEIGHT);
+  const size = height / FOREST_TREE_HEIGHT;
+  const x = WX((boss.lx + (companion?.lx ?? boss.lx)) / 2);
+  const z = WZ((boss.d + (companion?.d ?? boss.d)) / 2);
+  const floor = boss.forestFloor ?? 0;
+  // Stay on the bridge side of the opening boss while it turns to rejoin the army.
+  const front = boss.refugeIntro || Math.cos(boss.yaw ?? 0) >= 0 ? 1 : -1;
+  const span = companion ? Math.abs(WX(boss.lx - companion.lx)) / 2 : 0;
+  const halfWidth = height * .23 + span;
+  const fittingReach = halfWidth / (camera.aspect * Math.tan(shot.fov * Math.PI / 360));
+  const reach = Math.min(maxReach, Math.max(shot.reach * size, fittingReach));
+  const side = x > 0 ? -1 : 1;
+  const pan = side * clamp(lerp(shot.x * 2.7, -shot.x * 1.2, sweep) * size, -3.4, 3.4) * (companion ? .40 : 1);
+  const closeFov = Math.min(86, Math.max(shot.fov, 360 / Math.PI * Math.atan(halfWidth / (camera.aspect * reach))));
+  camera.position.lerp(cutawayEye.set(x + pan, floor + shot.y * size, z + front * reach), amount);
+  target.lerp(cutawayTarget.set(x + shot.targetX, floor + shot.targetY * size, z + front * shot.targetZ), amount);
+  return lerp(fov, closeFov, amount);
+}
+function frameCrossingPillars(target, fov, middle, side, overview, shakeX = 0, shakeY = 0) {
+  camera.position.lerp(cutawayEye.set(side + shakeX * 0.18, 20.2 + shakeY * 0.2, middle + 2.7), overview);
+  target.lerp(cutawayTarget.set(side, -0.18, middle), overview);
+  return THREE.MathUtils.lerp(fov, 54, overview);
+}
 function hornExitProgress(T) {
   const { smoothstep, lerp } = THREE.MathUtils, skip = T.hornSkip;
   if (skip) return lerp(skip.from, 1, smoothstep(sceneT, skip.at, skip.end));
@@ -8816,7 +8907,8 @@ function frameHornActor(T) {
 }
 function aimCamera() {
   const T = state;
-  if (refugeJourney.active(T)) { refugeJourney.cameraView(T); return; }
+  const journey = crossingJourney(T);
+  if (journey) { journey.cameraView(T); return; }
   camX = T.camX || 0;
   const sx = T.shakeM > 0 ? (fxr() - 0.5) * T.shakeM * 0.05 : 0, sy = T.shakeM > 0 ? (fxr() - 0.5) * T.shakeM * 0.05 : 0;
   const refuge = refugeBridge.active(T);
@@ -8852,6 +8944,20 @@ function aimCamera() {
   cameraTarget.set(frameX, (view?.lookY ?? LOOK_Y) + 1.45 * bossView + 0.2 * bossRoom + 1.18 * jumpView,
     (view?.lookZ ?? LOOK_Z) + formationRoom - lookAhead);
   const { lerp, smoothstep } = THREE.MathUtils;
+  if (stormwood.active(T) && !T.crossing && !T.refuge.intro && !T.refuge.bossEntrance) {
+    const faun = T.ents.reduce((nearest,e) =>
+      e.stormwoodRole === 'faun' && e.healthHeight >= 9 && !e.dead && (!nearest || e.d < nearest.d) ? e : nearest,null);
+    if (faun) {
+      const close=1-smoothstep(faun.d,9,37);
+      const squad=WX(T.px), flank=WX(faun.lx), separation=smoothstep(Math.abs(squad-flank),2.4,9.6);
+      const middle=lerp(squad,flank,.49);
+      camera.position.x=lerp(camera.position.x,middle+sx,close);
+      camera.position.y+=close*(2.75+separation);
+      camera.position.z+=close*(5.6+separation*4.2);
+      cameraTarget.set(lerp(cameraTarget.x,middle,close),lerp(cameraTarget.y,4.55,close),lerp(cameraTarget.z,-3.25,close));
+      fov+=close*(8.5+separation*7.5);
+    }
+  }
   const crossing = T.crossing;
   if (T.volcanic) {
     fov = aimVolcanicCamera(T, sx, sy);
@@ -8921,9 +9027,7 @@ function aimCamera() {
     const approachOffset = Math.max(0, CROSSING_OVERHEAD.settled - depth);
     const mid = WZ((brokenBridge.start + brokenBridge.end) * 0.5 - 1.28 * approachOffset);
     const side = player * 0.34 * (1 - overview);
-    camera.position.lerp(cutawayEye.set(side + sx * 0.18, 20.2 + sy * 0.2, mid + 2.7), overview);
-    cameraTarget.lerp(cutawayTarget.set(side, -0.18, mid), overview);
-    fov = lerp(fov, 54, overview);
+    fov = frameCrossingPillars(cameraTarget, fov, mid, side, overview, sx, sy);
     const zoomDistance = Math.pow(0.90, crossing.zoom);
     camera.position.sub(cameraTarget).multiplyScalar(zoomDistance).add(cameraTarget);
   } else if (T.forestBattle?.inIntro) {
@@ -8933,9 +9037,10 @@ function aimCamera() {
       cameraTarget.set(0, 1.0, -0.6);
       fov = 55;
     } else {
-      camera.position.set(0.90, 5.60, z + 19.50);
-      cameraTarget.set(0.03, 4.55, z + 0.18);
-      fov = 58;
+      const shot = FOREST_BOSS_CAMERA;
+      camera.position.set(shot.x, shot.y, z + shot.reach);
+      cameraTarget.set(shot.targetX, shot.targetY, z + shot.targetZ);
+      fov = shot.fov;
     }
   } else if (T.forestBattle) {
     camera.position.y += 1;
@@ -8955,10 +9060,12 @@ function aimCamera() {
       fov += close * (4.7 + 9.5 * separation);
     }
   } else if (T.refuge?.intro) {
-    const { blend, depth, pan } = refugeBridge.introFrame(T.refuge.intro);
-    camera.position.lerp(cutawayEye.set(pan + sx * .52, 5.9 + sy * .46, depth + 28.5), blend);
-    cameraTarget.lerp(cutawayTarget.set(.15, 2.0, depth - 1.10), blend);
-    fov = lerp(fov, 41, blend);
+    const intro = T.refuge.intro;
+    const { blend } = refugeBridge.introFrame(intro);
+    fov = frameBossArrival(intro.boss, cameraTarget, fov, blend, smoothstep(intro.age, 0, 3.35));
+  } else if (T.refuge?.bossEntrance) {
+    const { boss, age } = T.refuge.bossEntrance;
+    fov = frameBossArrival(boss, cameraTarget, fov, refugeBridge.bossEntranceBlend(age), smoothstep(age, .4, 2.03));
   } else if (scene === 'horn') {
     const depth = WZ(T.hornDeparture?.d ?? hornActorDepth(T)), mounted = T.level === 2;
     const focus = smoothstep(sceneT, 0, 0.84) * (1 - hornExitProgress(T));
@@ -9221,7 +9328,7 @@ function renderEnemyFalls(T, n) {
       const boss = bridgeBossActor(fall);
       if (boss.visible) continue;
       boss.visible = true; boss.userData.fall = fall;
-      boss.position.set(x, -sink, z);
+      boss.position.set(x, (fall.forestFloor ?? 0) - sink, z);
       const rigged = boss.userData.deathClip;
       boss.rotation.set(rigged ? 0 : -settled * 1.44, yaw, 0, 'YXZ');
       flashMats(boss, false);
@@ -9620,7 +9727,7 @@ function renderRewardGlow(T, C) {
   if (!supplyHalo.visible) return;
 
   if (available && !swirling) {
-    const { lx, d } = FORTRESS_CROSSING.supplies;
+    const { lx, d } = C.fireSupply ?? FORTRESS_CROSSING.supplies;
     const x = WX(lx), z = WZ(d), pulse = Math.sin(T.t * 3.8);
     crossingSupplies.position.set(x, 0, z);
     supplyArrows.position.y = fireSupplyScene ? 0.12 + 0.045 * pulse : 0.14 + 0.095 * pulse;
@@ -9647,7 +9754,7 @@ function renderRewardGlow(T, C) {
   }
   const p = age / SUPPLY_SWIRL_TIME, x = WX(T.px);
   const depth = C?.d ?? -Math.min(3.4, (Math.ceil(drawn() / cols(drawn())) - 1) * 0.42);
-  const z = WZ(depth), floor = C ? crossingElevation(depth) : 0;
+  const z = WZ(depth), floor = C ? crossingPlayerFloor(T,depth) : 0;
   const width = rescue ? THREE.MathUtils.clamp(WX(squadHalfWidth()) * 0.80 + 0.72, 1.18, 2.48) : 1;
   const length = rescue ? width * 0.76 : 1;
   supplySwirl.position.set(x, floor + (C?.lift ?? 0) * 0.55, z);
@@ -9828,13 +9935,13 @@ function renderForestRocks(T, count, rocks) {
       if (!drawFrustum.intersectsSphere(entityBounds)) continue;
     }
     const model = crossingRockBodies[body++];
-    if (rock.eagle) {
+    if (rock.eagle || rock.chase) {
       const { mesh } = model;
       mesh.geometry = meteorRock;
       mesh.material = meteorStone;
       mesh.visible = true;
       mesh.position.copy(position);
-      mesh.scale.setScalar(.72 * remaining);
+      mesh.scale.setScalar((rock.chase ? radius / .73 : .72) * remaining);
       mesh.rotation.set(p*5.2, rock.seed+p*2.1, p*3.9);
       continue;
     }
@@ -9894,7 +10001,7 @@ function renderCrossingRocks(T, count) {
   const rocks = T.crossing?.rocks;
   rockSmokeGeometry.setDrawRange(0, 0);
   const thrown = T.forestBattle?.rocks ?? T.refuge?.rocks;
-  if (thrown) return renderForestRocks(T, count, thrown);
+  if (thrown) return renderForestRocks(T, count, thrown.filter(rock=>!rock.fiery));
   if (!rocks?.length) return count;
   let smokeCount = 0;
   for (const [index, rock] of rocks.entries()) {
@@ -10469,6 +10576,7 @@ function renderWorld(t) {
   divineBannerGlow.visible = false;
   skyBannerGlow.visible = false;
   if (!renderer) return;
+  rescuedElves.beginFrame();
   for (const flame of cagedFireFlames) flame.visible = false;
   for (const mesh of [pulseSeals, captiveCollars, captiveChains]) mesh.count = 0;
   forestOrcGear.count = 0;
@@ -10494,7 +10602,7 @@ function renderWorld(t) {
   renderBossStrikeZones(T, levelOneCombatView?.bosses);
   renderDistantDragons(T);
   for (const model of [runeGateModel, fortressGateModel, secondFortressGateModel]) if (model) model.visible = false;
-  const refugeRoute = refugeJourney.active(T);
+  const journey = crossingJourney(T), refugeRoute = Boolean(journey);
   if (!refugeRoute) {
     renderRuneGate(T.runeGate || T.crossing?.gate, t);
     renderRuneGate(T.crossing?.secondGate, t);
@@ -10516,8 +10624,8 @@ function renderWorld(t) {
   renderFortressPillars(T);
   const fortressRoute = T.volcanic || refugeRoute ? null : crossing;
   renderFortressDescent(T, fortressRoute);
-  renderRewardGlow(T, fortressRoute);
-  if (refugeRoute) refugeJourney.renderPeople(T,n);
+  renderRewardGlow(T, stormwoodJourney.active(T) ? crossing : fortressRoute);
+  journey?.renderPeople(T,n);
   if (fortressRoute) {
     const cageAge = crossing.cageAt === null ? undefined : T.t - crossing.cageAt;
     if (cageAge === undefined || cageAge < 1.25) renderRewardProp(crossing.cage, t, n, cageAge);
@@ -10679,7 +10787,7 @@ function renderWorld(t) {
     } else if (e.type === 'boss') {
       const g = bridgeBossActor(e);
       g.userData.entity = e;
-      g.visible = true; g.position.set(x, 0, z);
+      g.visible = true; g.position.set(x, e.forestFloor ?? 0, z);
       const buffalo = kharunActors.includes(g) || e.stormwoodRole === 'tiger';
       if (buffalo) e.healthHeight = KHARUN_HEIGHT * BOSS_S;
       g.userData.walkPhase = e.walkPhase ?? 0;
@@ -10747,7 +10855,7 @@ function renderWorld(t) {
   const solo = IM.crossingArcher;
   const fall = crossing?.fall;
   const death = crossing?.death;
-  solo.count = crossing && (!fall || fall.y > RIVER_Y - 2.25) && (!refugeRoute || refugeJourney.showPlayer(T)) ? 1 : 0;
+  solo.count = crossing && (!fall || fall.y > RIVER_Y - 2.25) && (!journey || journey.showPlayer(T)) ? 1 : 0;
   crossingShadow.visible = Boolean(crossing && !fall &&
     (refugeRoute && solo.count || seaOnDeck(T) || crossing.overview > 0.1 && crossingGround(T, T.px, crossing.d)));
   if (solo.count) {
@@ -10757,9 +10865,9 @@ function renderWorld(t) {
     const tumble = smoothstep(age, 0.11, 0.86);
     const riding = crossing.slideAt !== null;
     const d = crossing.d - (riding ? 1.04 : 0.58) * tumble / DZ;
-    const boarded = refugeRoute && refugeJourney.board(T);
-    const y = crossingPlayerFloor(T, d) + (boarded ? refugeJourney.boardHeight + crossing.lift * .90 :
-      riding ? (FORTRESS_DESCENT.boardHeight + crossing.lift) * (1 - tumble) : refugeRoute ? refugeJourney.playerLift(T) : 0);
+    const boarded = refugeJourney.active(T) && refugeJourney.board(T);
+    const y = crossingPlayerFloor(T, d) + (boarded ? refugeJourney.boardLift(T) :
+      riding ? (FORTRESS_DESCENT.boardHeight + crossing.lift) * (1 - tumble) : journey?.playerLift(T) ?? 0);
     const x = WX(T.px) + (riding ? crossing.lean * tumble * 0.5 : 0);
     const yaw = Math.PI + crossing.yaw;
     if (crossing.shieldExit) {
@@ -10862,7 +10970,7 @@ function renderWorld(t) {
     entityBounds.center.set(WX(a.lx), a.h ?? 1.25 + Math.max(0, a.d) * 0.004, WZ(a.d));
     if (!drawFrustum.intersectsSphere(entityBounds)) continue;
     const special = a.runePlate !== undefined ? RUNE_ARROW : a.explosive === 'super' || a.refugePower === 'superBlast' ? EMBER
-      : a.refugePower === 'ice' ? REFUGE_ICE_ARROW : a.refugePower === 'wind' ? REFUGE_WIND_ARROW
+      : (a.ice || a.refugePower === 'ice') ? REFUGE_ICE_ARROW : a.refugePower === 'wind' ? REFUGE_WIND_ARROW
       : a.explosive ? BLAST_ARROW : a.fire ? FIRE : a.aimed ? RUNE_ARROW : null;
     const yaw = a.aimed ? Math.atan2(-WX(a.vlx), a.vd * DZ) : -a.vlx * 0.5;
     const pitch = a.aimed ? Math.atan2(a.vh, Math.hypot(WX(a.vlx), a.vd * DZ)) : 0;
@@ -10939,7 +11047,7 @@ function renderWorld(t) {
   if (bridgeContactShadows?.count) uploadActiveRange(bridgeContactShadows.instanceMatrix, bridgeContactShadows.count);
   poseRigs(animT, elephantShake);
   placeBootsOnShield(T);
-  if (refugeRoute && refugeJourney.board(T)) {
+  if (refugeJourney.active(T) && refugeJourney.board(T)) {
     const bow = RIGS.find(r=>r.spec.crossingActor)?.parts.find(part=>part.bow);
     for (const [mesh] of bow?.ims ?? []) mesh.visible=false;
   }
@@ -10953,9 +11061,11 @@ function renderWorld(t) {
     if (sample !== shadowSample) { shadowSample = sample; renderer.shadowMap.needsUpdate = true; }
   }
   const hidden = prepareBossRender(T) ? undefined : prepareOpeningRender(T);
+  const hiddenRiders = refugeJourney.prepareRiders(T);
   prepareDragonRender(T);
+  rescuedElves.endFrame();
   renderer.render(world, camera);
-  if (hidden) for (const mesh of hidden) {
+  for (const mesh of [...(hidden ?? []),...hiddenRiders]) {
     mesh.visible = false;
     mesh.count = 0;
   }
@@ -11026,9 +11136,9 @@ function drawRewardIcon(x, y, k, kind, t) {
       ctx.fillStyle = '#ffbe70'; ctx.fill(); ctx.strokeStyle = '#ff7c56'; ctx.lineWidth = 1.2; ctx.stroke();
     }
   } else if (kind === 'magicArrow') {
-    ctx.strokeStyle = '#af6afd'; ctx.lineWidth = 3.4;
+    ctx.strokeStyle = stormwoodMagicColor; ctx.lineWidth = 3.4;
     ctx.beginPath(); ctx.moveTo(3,-10); ctx.lineTo(-2,5); ctx.stroke();
-    poly([-6,1,-1,1,2,4,-4,9]); fs('#eed7ff');
+    poly([-6,1,-1,1,2,4,-4,9]); fs('#fff2a0');
   } else if (kind === 'triple') {
     ctx.strokeStyle = '#ffe9a8'; ctx.lineWidth = 1.6;
     for (const a of [-0.45, 0, 0.45]) { ctx.save(); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(0, 8); ctx.lineTo(0, -8); ctx.stroke();
@@ -11160,7 +11270,7 @@ function saveCampaign() {
 
 function canPlayLevel(level) {
   if (!Number.isInteger(level) || level < 1 || level > CAMPAIGN_LEVELS) return false;
-  return LEVELS_OPEN_FOR_TESTING || level === 1 || campaign[`level${level - 1}Cleared`];
+  return LEVELS_OPEN_FOR_TESTING || (stormwood.unlockedNext() && (level === 1 || campaign[`level${level - 1}Cleared`]));
 }
 function openLevelPicker() {
   if (scene !== 'title' || levelPicker.open || settingsDialog.open) return;
@@ -11170,6 +11280,8 @@ function openLevelPicker() {
     stone.getContext('2d').drawImage(dawnPavingTex.image, 0, 760, 640, 320, 0, 0, stone.width, stone.height);
     levelPicker.style.setProperty('--level-stone', `url("${stone.toDataURL()}")`);
   }
+  document.getElementById('campaign-levels-status').textContent = canPlayLevel(1) ? '' :
+    languageText('Bloqueada · Completa El Bosque de la Tormenta', 'Locked · Complete The Stormwood');
   for (const button of levelButtons) {
     const level = Number(button.dataset.level);
     const available = canPlayLevel(level);
@@ -11178,12 +11290,13 @@ function openLevelPicker() {
     const status = !available ? languageText('Bloqueado', 'Locked')
       : complete ? languageText('Completado', 'Complete') : languageText('Disponible', 'Available');
     button.setAttribute('aria-label', `${languageText('Nivel', 'Level')} ${level} · ${status}`);
-    button.querySelector('.level-indicator').hidden = !complete;
+    button.querySelector('.level-indicator').hidden = !available || !complete;
     button.querySelector('.level-lock').hidden = available;
   }
   down.clear(); hit.clear(); tap = null;
   refugeChapter.updateMenu();
-  if (refugeChapter.unlockedNext()) prepareStormwoodBosses();
+  if (refugeChapter.unlockedNext()) prepareStormwoodBosses(stormwood.canPlay(2));
+  if (stormwood.canPlay(3)) stormwoodJourney.preload();
   levelPicker.showModal();
   if (canPlayLevel(4)) horseLevel.preload();
 }
@@ -11197,17 +11310,20 @@ function showRewards() {
     const { mission } = state.refuge;
     const woods = stormwood.active(state);
     const final = woods ? stormwood.isFinal(mission) : refugeChapter.isFinal(mission);
+    const nextAdventure = final && (woods ? stormwood.unlockedNext() : refugeChapter.unlockedNext());
     document.getElementById('victory-title').textContent = woods ? languageText('¡Puente defendido!', 'Bridge defended!') : final
       ? languageText('¡Refugio salvado!', 'Refuge saved!') : refugeChapter.title(mission);
     document.getElementById('victory-stats').textContent = state.reason;
     rewardChoices.hidden = saveRewardButton.hidden = rewardFeedback.hidden = true;
     replayLevelButton.hidden = !final;
     replayLevelButton.textContent = woods ? languageText('Repetir nivel', 'Replay level') : languageText('Repetir capítulo', 'Replay chapter');
-    nextLevelButton.hidden = final;
-    nextLevelButton.textContent = woods ? languageText(`Continuar al nivel ${mission + 1}`, `Continue to Level ${mission + 1}`)
-      : languageText('Siguiente misión', 'Next mission');
+    nextLevelButton.hidden = final && !nextAdventure;
+    nextLevelButton.textContent = nextAdventure
+      ? `${languageText('Jugar', 'Play')} ${woods ? gameText('Rescate de la Tierra Élfica') : stormwood.title()}`
+      : woods ? languageText(`Continuar al nivel ${mission + 1}`, `Continue to Level ${mission + 1}`)
+        : languageText('Siguiente misión', 'Next mission');
     victoryScreen.hidden = false;
-    (final ? replayLevelButton : nextLevelButton).focus({ preventScroll: true });
+    (nextLevelButton.hidden ? replayLevelButton : nextLevelButton).focus({ preventScroll: true });
     return;
   }
   const chooseReward = level === 1;
@@ -11255,11 +11371,13 @@ rewardForm.addEventListener('submit', event => {
 nextLevelButton.addEventListener('click', () => {
   if (scene !== 'results' || !state.end?.win) return;
   if (stormwood.active(state)) {
-    if (!stormwood.isFinal(state.refuge.mission)) stormwood.start(state.refuge.mission + 1);
+    if (stormwood.isFinal(state.refuge.mission)) beginRun(1);
+    else stormwood.start(state.refuge.mission + 1);
     return;
   }
   if (state.refuge) {
-    if (!refugeChapter.isFinal(state.refuge.mission)) refugeChapter.start(state.refuge.mission+1);
+    if (refugeChapter.isFinal(state.refuge.mission)) stormwood.start(1);
+    else refugeChapter.start(state.refuge.mission + 1);
     return;
   }
   if (state.level > 1 && state.level < CAMPAIGN_LEVELS) { beginRun(state.level + 1); return; }
@@ -11275,7 +11393,7 @@ replayLevelButton.addEventListener('click', () => {
   else if (!state.refuge) restartRun();
 });
 document.getElementById('play-level-one').addEventListener('click', () => {
-  if (scene === 'title' && !levelPicker.open && !settingsDialog.open) beginRun();
+  if (scene === 'title' && !levelPicker.open && !settingsDialog.open) refugeChapter.start(1);
 });
 document.getElementById('open-settings').addEventListener('click', () => {
   if (scene !== 'title' || levelPicker.open || settingsDialog.open) return;
@@ -12371,6 +12489,7 @@ function startEnemyFall(e, scale) {
     : style.motion * (e.woodland && forestOrcPoses ? 1.24 : heavy ? 1 : 0.95 + 0.03 * ((e.ph || 0) % 4)));
   const fall = { kind: e.kind, lx: e.lx, d: e.d, yaw: e.yaw || 0, woodland: e.woodland, scale,
     refugeBoss: e.refugeBoss, refugeSlot: e.refugeSlot, stormwoodRole: e.stormwoodRole, stormwoodOrder: e.stormwoodOrder,
+    stormwoodActorSlot: e.stormwoodActorSlot, forestFloor: e.forestFloor,
     deathLand: refugeMotion?.deathLand,
     age: 0, motion, fadeAt: motion + style.linger, side: e.lx < 0 ? -1 : 1 };
   if (brute) {
@@ -13516,10 +13635,14 @@ function advanceBeast(T, e, dt, attacker) {
 }
 
 // --- the fortress crossing ---
+function crossingJourney(T) {
+  if (stormwoodJourney.active(T)) return stormwoodJourney;
+  return refugeJourney.active(T) ? refugeJourney : null;
+}
 function canJumpCrossing() {
   return scene === 'crossing' && !graphicsLost && !state.end && !state.crossing.fall &&
     !state.crossing.death && !state.crossing.shieldExit && !state.sea?.cinematic &&
-    (!state.horseLevel || horseLevel.canMove(state)) && (!refugeJourney.active(state) || refugeJourney.controlled(state));
+    (!state.horseLevel || horseLevel.canMove(state)) && (crossingJourney(state)?.controlled(state) ?? true);
 }
 function canControlCrossing() {
   return canJumpCrossing() && state.volcanic?.cinematicAt == null;
@@ -13532,7 +13655,7 @@ function crossingShootingUnlocked(C) {
 }
 function canShootCrossing() {
   return canControlCrossing() && crossingShootingUnlocked(state.crossing) &&
-    (!state.horseLevel || horseLevel.canShoot(state)) && (!refugeJourney.active(state) || refugeJourney.shootable(state));
+    (!state.horseLevel || horseLevel.canShoot(state)) && (crossingJourney(state)?.shootable(state) ?? true);
 }
 function* crossingLocks(C, aiming = false) {
   if (aiming && !C.crossed) return;
@@ -13604,10 +13727,11 @@ const crossingSlopePlane = new THREE.Plane().setFromNormalAndCoplanarPoint(
   new THREE.Vector3(0, 1, Math.tan(SHIELD_SLOPE_ANGLE)).normalize(),
   new THREE.Vector3(0, 0, WZ(FORTRESS_CROSSING.slopeStart)));
 function crossingPlayerFloor(T, d) {
+  if (stormwoodJourney.active(T)) return stormwoodJourney.floor(d * DZ);
   return refugeJourney.active(T) ? 0 : T.horseLevel ? horseLevel.floor(d * DZ) : T.volcanic ? seaDeckFloor(T, d) : crossingElevation(d);
 }
 function crossingBowHeight(C) {
-  const height = state.horseLevel ? horseLevel.bowHeight(state.horseLevel) : refugeJourney.active(state) ? refugeJourney.bowHeight(state) : CROSSING_AIM.height;
+  const height = state.horseLevel ? horseLevel.bowHeight(state.horseLevel) : crossingJourney(state)?.bowHeight(state) ?? CROSSING_AIM.height;
   return crossingPlayerFloor(state, C.d) + height + C.lift * (C.slideAt === null ? 0.66 : 1)
     + (C.slideAt === null ? 0 : FORTRESS_DESCENT.boardHeight);
 }
@@ -13615,7 +13739,7 @@ function startCrossingAim(event) {
   const C = state.crossing, start = toLogical(event);
   const screenEdge = toLogical({ clientX: innerWidth, clientY: innerHeight });
   const aimDepth = C.d + CROSSING_AIM.sightDepth;
-  const hint=refugeJourney.active(state) ? refugeJourney.aimHint(state) : null;
+  const hint=crossingJourney(state)?.aimHint(state);
   const cue=hint ? {x:hint.x,d:hint.zDepth??hint.d,h:hint.h} : state.horseLevel && horseLevel.aimHint(state);
   const [x,y]=cue ? sp(cue.x/BWW,cue.d/DZ,cue.h) :
     sp(state.px, aimDepth, crossingBowHeight(C) + crossingPlayerFloor(state, aimDepth) - crossingPlayerFloor(state, C.d));
@@ -13658,7 +13782,8 @@ function crossingAimPoint(T, aim, preview = false) {
     .unproject(camera).sub(camera.position).normalize();
   if (T.volcanic) return volcanicAimPoint(T, crossingSightRay);
   if (T.horseLevel) return horseLevel.aim(T, crossingSightRay);
-  if (refugeJourney.active(T)) return refugeJourney.aim(T,crossingSightRay);
+  const journey = crossingJourney(T);
+  if (journey) return journey.aim(T,crossingSightRay);
   const { direction, origin } = crossingSightRay;
   let distance = 68, surface = 'air', lock = null, diamond = null;
   if (direction.y < 0) {
@@ -13737,6 +13862,7 @@ function cancelCrossingInput() {
   if (state?.crossing) {
     state.crossing.action = false;
     state.crossing.shoot = null;
+    state.crossing.footInput = null;
   }
 }
 function rescueFortressCage(T) {
@@ -14065,6 +14191,10 @@ function advanceCrossingJump(T, dt, action, running = false) {
   }
   return { jumping, lift, takingOff, landingPace };
 }
+function crossingBridgeRunway(d, start, end) {
+  const {smoothstep} = THREE.MathUtils;
+  return Math.max(1 - smoothstep(d,start-14,start-5),smoothstep(d,end,end+6));
+}
 function updateFortressCrossing(T, dt) {
   const C = T.crossing, route = FORTRESS_CROSSING, volcanic = T.volcanic;
   const { clamp, lerp, smoothstep } = THREE.MathUtils;
@@ -14083,8 +14213,9 @@ function updateFortressCrossing(T, dt) {
     updateFx(dt);
     return;
   }
-  if (refugeJourney.active(T)) {
-    refugeJourney.update(T,dt,action,shoot);
+  const journey = crossingJourney(T);
+  if (journey) {
+    journey.update(T,dt,action,shoot);
     updateFx(dt);
     return;
   }
@@ -14180,8 +14311,7 @@ function updateFortressCrossing(T, dt) {
   const stickRun = Math.abs(diagonal) * smoothstep(Math.hypot(crossingInput.x, crossingInput.y), 0.83, 0.98);
   const trigger = Math.max(smoothstep(crossingInput.y, 0.70, 0.98), stickRun,
     Number(down.has('ShiftLeft') || down.has('ShiftRight')));
-  const runway = volcanic ? 1 : Math.max(1 - smoothstep(C.d, brokenBridge.start - 14, brokenBridge.start - 5),
-    smoothstep(C.d, brokenBridge.end, brokenBridge.end + 6));
+  const runway = volcanic ? 1 : crossingBridgeRunway(C.d,brokenBridge.start,brokenBridge.end);
   const requestedRun = (onShip ? 1 : trigger) * runway *
     smoothstep((onShip ? Math.abs(forward) : forward) / inputLength, 0.35, 0.78);
   const { jumping, lift, takingOff, landingPace } = advanceCrossingJump(T, dt, action,
@@ -14582,7 +14712,7 @@ function advanceSkyArrows(T, dt) {
       if (e.hp <= 0) { killEnt(e, false); rain.kills++; }
     }
     const [x, y] = sp(shot.lx, shot.d, 0.52);
-    burst(x, y, 3, '#d19bff', 119, 0.33, 2);
+    burst(x, y, 3, rain.magic ? stormwoodMagicColor : '#d19bff', 119, 0.33, 2);
     if (soundAllowed('skyArrowHit', 0.18)) playCombat('body', 0.28, 0, 'bow', 0.92);
   }
   if (!rain.shots.every(shot => shot.age >= shot.flight + 0.37)) return;
@@ -15036,7 +15166,7 @@ const BANNER_AIM = { interval: 0.32, height: 1.35, minDepth: 2, maxDepth: 125 };
 let aimPointer = null;
 const aimRay = new THREE.Vector3();
 function canAimBanner() {
-  return scene === 'play' && !state.end && !state.runeGate && !graphicsLost && drawn() > 0;
+  return scene === 'play' && !state.end && !state.runeGate && !state.refuge?.bossEntrance && !graphicsLost && drawn() > 0;
 }
 function beginBannerAim() {
   state.bannerAim = { x: 0, y: 0 };
@@ -15129,6 +15259,10 @@ function fireBannerShot(T, shot, shooter, count) {
 }
 function updatePlay(dt) {
   const T = state;
+  if (T.refuge?.bossEntrance && !T.end && T.retryAt === null) {
+    refugeBridge.updateBossEntrance(T, dt);
+    return;
+  }
   if (T.retryAt !== null) {
     T.t += dt;
     updateFx(dt);
@@ -15179,7 +15313,7 @@ function updatePlay(dt) {
   if (T.refuge) refugeBridge.advance(T, dt);
   else if (T.runeGate) advanceRuneGate(T, dt);
   else directBattle(T, dt);
-  if (T.end) return;
+  if (T.end || T.refuge?.bossEntrance) return;
   for (const boss of T.ents) if (boss.type === 'boss' && !boss.dead) scaleBossLife(T, boss);
   const gate = T.runeGate;
   const gateDepth = gate?.openedAt === null ? gate.puzzle.depth : Infinity;
@@ -15454,7 +15588,7 @@ function updatePlay(dt) {
       if (!T.end) advanceForestEagle(T, e, dt);
     } else if (e.kind === 'cyclops') {
       if (!T.end) refugeBridge.advanceCyclops(T, e, dt);
-    } else if (T.level === 1 && e.type === 'boss' && LEVEL_ONE_BOSS[e.kind] && !T.end) {
+    } else if (T.level === 1 && e.type === 'boss' && LEVEL_ONE_BOSS[e.kind] && !e.forestWaiting && !T.end) {
       advanceLevelOneBoss(T, e, dt);
     }
     trackHyenaRun(e, previousX, previousD, dt);
@@ -15637,7 +15771,7 @@ function levelOneCageReward(e) {
     case 'zigzag': return [refugeBridge.powerLabel(e.reward), '#d7b8ff'];
     case 'vortex': return [refugeBridge.powerLabel(e.reward), '#8dffe3'];
     case 'tripleBlast': return [refugeBridge.powerLabel(e.reward), '#ffcd91'];
-    case 'magicArrow': return [refugeBridge.powerLabel(e.reward), '#dfa5ff'];
+    case 'magicArrow': return [refugeBridge.powerLabel(e.reward), stormwoodMagicColor];
     case 'fireBomb': return ['Bomba de fuego', '#ffba6e'];
     case 'blast': return [EXPLOSIVE_ARROW.charges + ' ' + languageText('explosivas', 'explosive shots'), '#e5b3f7'];
     case 'triple': return [['Tiro triple', 'Cinco flechas', 'Tiro al máximo'][state.triple], '#a6e5da'];
@@ -16502,6 +16636,7 @@ function returnToTitle() {
     audio.out = null;
   }
   scene = 'title'; sceneT = 0;
+  refugeJourney.updateAudio(state);
   stage('title');
   refugeChapter.updateMenu();
   titleActions.hidden = false;
@@ -16546,6 +16681,7 @@ function beginRun(level = 1, refugeMission = null, chapter = null) {
   if (scene === 'horn') state.banner = { txt: 'THE WAR HORN SOUNDS', t: intro, col: '#ffb070' };
 }
 function restartRun() {
+  if (state.refuge?.stormwoodFinale) { stormwoodJourney.restartBattle(state); return; }
   if (stormwood.active(state)) { stormwood.start(state.refuge.mission); return; }
   if (state.refuge) { refugeChapter.start(state.refuge.mission); return; }
   beginRun(LEVELS_OPEN_FOR_TESTING || state.lives > 0 ? state.level : 1);
@@ -16639,8 +16775,9 @@ const scenes = {
     },
     draw() {
       const C = state.crossing, { gate, secondGate, rescue } = FORTRESS_CROSSING;
-      if (refugeJourney.active(state)) {
-        refugeJourney.draw(state);
+      const journey = crossingJourney(state);
+      if (journey) {
+        journey.draw(state);
         return;
       }
       if (state.horseLevel) {
@@ -16708,15 +16845,11 @@ const scenes = {
       refugeBridge.updateIntro(state, dt);
     },
     draw() {
-      const { caption, blend } = refugeBridge.introFrame(state.refuge.intro);
+      const { blend } = refugeBridge.introFrame(state.refuge.intro);
       if (stormwood.firstLevel(state)) drawStormBolt();
       ctx.fillStyle = '#151022';
       ctx.fillRect(0, 0, W, 21 * blend);
       ctx.fillRect(0, H - 26 * blend, W, 26 * blend);
-      ctx.save();
-      ctx.globalAlpha = caption;
-      textO(languageText('Defiende el puente', 'Defend the bridge'), CX, hudTextFloor() + 27, 24, '#ffdda9');
-      ctx.restore();
       drawHearts(state);
       iconButton(BTN.mute.x, BTN.mute.y, 'mute'); iconButton(BTN.pause.x, BTN.pause.y, 'pause');
     },
@@ -16729,8 +16862,17 @@ const scenes = {
       updatePlay(dt);
     },
     draw() {
+      if (state.refuge?.bossEntrance) {
+        const frame = refugeBridge.bossEntranceBlend(state.refuge.bossEntrance.age);
+        ctx.fillStyle = '#140f1a';
+        ctx.fillRect(0, 0, W, 22 * frame);
+        ctx.fillRect(0, H - 29 * frame, W, 29 * frame);
+        drawHearts(state);
+        iconButton(BTN.mute.x, BTN.mute.y, 'mute'); iconButton(BTN.pause.x, BTN.pause.y, 'pause');
+        return;
+      }
       drawOverlayPlay(state.t); drawHud(state.t);
-      if (state.refuge && state.retryAt === null) refugeChapter.draw(state);
+      if (refugeBridge.night(state) && !state.end && state.retryAt === null) refugeBridge.drawNightHud(state);
       if (state.retryAt !== null) {
         const message = state.refuge ? languageText('Reintentando la misión', 'Retrying the mission')
           : state.forestBattle ? 'Volviendo a la batalla' : `${languageText('Volviendo al nivel', 'Returning to Level')} ${state.level}`;
@@ -16825,7 +16967,9 @@ const scenes = {
 function step() {
   if (pressed('KeyM') || inBtn(tap, BTN.mute)) { startAudio(); setMuted(!muted); hit.delete('KeyM'); }
   if (scene !== 'play') drag.dx = 0;
-  animT += STEP; scenes[scene].update(STEP); updateStormAudio(state); updateVolcanicMusic(state); updateSeaMusic(state); hit.clear(); tap = null;
+  animT += STEP; scenes[scene].update(STEP); updateStormAudio(state); updateVolcanicMusic(state); updateSeaMusic(state);
+  refugeJourney.updateAudio(state);
+  hit.clear(); tap = null;
 }
 let last, acc = 0, ALPHA = 1;
 function tick(timestamp) {

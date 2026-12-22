@@ -30,7 +30,6 @@ const refugeChapter = (() => {
   const unlockedNext = () => progress.complete;
   function updateMenu() {
     document.getElementById('refuge-levels-title').textContent=title();
-    document.getElementById('original-levels-title').textContent=say('Desafío original','Original Challenge');
     stormwood.updateMenu(unlockedNext());
     for (const button of document.querySelectorAll('[data-refuge-level]')) {
       const mission=Number(button.dataset.refugeLevel), available=canPlay(mission), cleared=progress.cleared>=mission;
@@ -51,12 +50,13 @@ const refugeChapter = (() => {
   function initialize(T,mission) {
     T.lives=progress.lives;
     T.maxLives=LEVEL_LIVES;
-    T.archers=T.peak=T.shown=[7,16,1][mission-1];
     T.hornRoar=null;
     T.hornDuration=0;
     T.refuge={mission};
-    if (isFinal(mission)) refugeJourney.initialize(T);
-    else refugeBridge.initialize(T);
+    if (isFinal(mission)) {
+      T.archers=T.peak=T.shown=1;
+      refugeJourney.initialize(T);
+    } else refugeBridge.initialize(T);
   }
   function spend(T) {
     progress.lives=T.lives||LEVEL_LIVES;
@@ -73,12 +73,5 @@ const refugeChapter = (() => {
       'You saved the Elven Refuge and unlocked the next adventure.');
     return say(`Completaste el nivel ${mission} del Refugio Élfico.`,`You completed Level ${mission} of the Elven Refuge.`);
   }
-  function draw(T) {
-    if (T.end) return;
-    if (refugeBridge.night(T)) { refugeBridge.drawNightHud(T); return; }
-    const y=hudTextFloor()+94;
-    textO(`${title()} · ${number(T.refuge.mission)}`,CX,y,19,'#ffdf9b');
-    textO(refugeBridge.cue(T),CX,y+28,17,'#fff0d0');
-  }
-  return {load,updateMenu,start,initialize,spend,finish,title,isFinal,canPlay,unlockedNext,draw};
+  return {load,updateMenu,start,initialize,spend,finish,title,isFinal,canPlay,unlockedNext};
 })();

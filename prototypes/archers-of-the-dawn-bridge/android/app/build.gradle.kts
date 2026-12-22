@@ -5,6 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val gameVersion = "0.1.298"
 val gameAssets = layout.buildDirectory.dir("generated/gameAssets")
 val stageGameAssets by tasks.registering(Sync::class) {
     from(rootProject.layout.projectDirectory.dir("..")) {
@@ -29,8 +30,9 @@ android {
         applicationId = "com.archersofthedawnbridge.game"
         minSdk = 26
         targetSdk = 35
-        versionCode = 277
-        versionName = "0.1.276"
+        versionCode = 299
+        versionName = gameVersion
+        manifestPlaceholders["appLabel"] = "Archers of the Dawn Bridge $gameVersion"
     }
 
     compileOptions {

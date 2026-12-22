@@ -12,18 +12,32 @@ const refugeJourney = (() => {
   const shootable = T => controlled(T) && J(T).phase !== 'chase' && J(T).phase !== 'beyond';
   const ridePace = 8.6, chasePace = 8.1, chaseTime = 40, hurdleStep = 8.6;
   const boardHeight = .60, chaseLead = 20;
-  const mountStart = .70, mountEnd = 2.62, dismountEnd = 2.68, revealTime = 4.25;
+  const logJumpHeight = 2.64, barricadeClearance = 1.79;
+  const mountStart = .70, mountEnd = 2.62, dismountEnd = 2.68;
+  const giantEntries = [1.12,1.55];
+  const logTrigger = 9, logLead = 6.15, logRunAt = 6.13;
+  const logTakeoffAt = logRunAt+1.32, logLandAt = logTakeoffAt+.68, revealTime = logLandAt+.36;
+  const gateRushAt=4.13, gateKickAt=4.98, gateKickContact=.48, gateKickTime=1.02;
+  const horseRevealTime = 2.64, chaseRespawn = 2.0;
+  const riderEntries = [[-3.8,57],[3.7,62],[-1.52,68],[1.73,72]];
+  const horseJumpTime=1.27, horseClearance=1.51, chaseRockFlight=1.29, chaseRockImpact=1.42;
+  const logDepth = gate => gate.d + logTrigger + logLead;
+  function chaseDistance(age) {
+    const ramp = .72, takeoff = Math.min(age,ramp);
+    return chasePace*(Math.max(0,age-ramp)+takeoff*takeoff/(2*ramp));
+  }
   const cageClearance = .44;
   const warningYellow = 0xffcc33, strikeRed = 0xff4a42;
   const biteAt = 1.24;
   const labels = {
     rescue: ['Libera a las cuatro arqueras', 'Free the four archers'],
     riders: ['Derrota a los jinetes de hiena', 'Defeat the hyena riders'],
+    horseReveal: ['Rodeando al caballo', 'Circling the horse'],
     approach: ['Acércate al caballo', 'Approach the horse'],
     ride: ['Esquiva las barricadas', 'Dodge the barricades'],
-    gate: ['Dispara a los prismas en rojo', 'Shoot the prisms when red'],
+    gate: ['Rompe los diamantes rojos', 'Break the red diamonds'],
     beyond: ['Cruza el portón', 'Go through the gate'],
-    chase: ['Esquiva los obstáculos sobre el tronco', 'Dodge obstacles on the log'],
+    chase: ['Salta las barricadas sobre el tronco', 'Jump over the barricades on the log'],
     roots: ['Activa los tres sellos del puente de raíces', 'Activate the three seals of the root bridge'],
   };
   const rayHit = new THREE.Vector3(), probe = new THREE.Sphere();
@@ -32,7 +46,9 @@ const refugeJourney = (() => {
   const transferRotation = new THREE.Quaternion();
   const stirrupTarget = new THREE.Vector3(), liftKnee = new THREE.Vector3();
   const swingFoot = new THREE.Vector3();
-  let art, artLoading, mount, mountLoading;
+  let art, artLoading, piecesLoading, mount, mountLoading;
+  let chaseMusic, playingChase, refugeAudioLoading, preparedRiders=0, preparedHorse;
+  const riderVoices=new Map();
 
   function gems(parent, offsets, size, front) {
     return crossingDiamonds(parent.d / DZ, parent.x / BWW, offsets, size, front)
@@ -46,6 +62,7 @@ const refugeJourney = (() => {
       cage.diamonds = cage.locks;
       return cage;
     });
+    T.refuge.rocks = [];
     T.refuge.journey = {
       phase:'rescue', phaseAt:0, cages, riders:[], fallenEagles:[], bird:null, birds:0, birdAt:118,
       horseAt:76, horseRun:{ x:0, distance:76, yaw:0, elapsed:0, phase:0, fromPhase:0, jumpTime:null, jumpQueuedUntil:-Infinity },
@@ -58,7 +75,11 @@ const refugeJourney = (() => {
   }
   function preload() {
     if (!renderer) return;
-    mountLoading ??= horseMount.getModels().then(asset=>{mount=asset;}).catch(error=>{
+    rescuedElves.preload();
+    mountLoading ??= horseMount.getModels().then(async asset=>{
+      await renderer.compileAsync(asset.actor,camera,world);
+      mount=asset;
+    }).catch(error=>{
       mountLoading=null;
       console.warn('Refuge horse', error);
     });
@@ -84,6 +105,74 @@ const refugeJourney = (() => {
       for (const group of [...art.barricades, ...art.pedestals, art.log, art.roots, art.fracture, art.lip, art.nearLip, art.meeting])
         group.traverse(o=>{if(o.isMesh) o.receiveShadow=true;});
     }).catch(error=>{artLoading=null; console.warn('Refuge route art',error);});
+    piecesLoading ??= new THREE.GLTFLoader().parseAsync(glbBuffer(window.REFUGE_BROKEN_LOG_GLB),'').then(({scene})=>{
+      art.logPieces.add(scene);
+      art.pieces = ['Mitad_delantera','Mitad_trasera'].map(name=>scene.getObjectByName(name));
+      if (art.pieces.some(piece=>!piece)) throw Error('Missing fractured log pieces');
+      return renderer.compileAsync(scene,camera,world);
+    }).catch(error=>{piecesLoading=null; console.warn('Refuge broken log',error);});
+  }
+  function preloadAudio() {
+    if (!audio) return;
+    if (!chaseMusic) {
+      chaseMusic=new Audio('assets/audio/refuge_chase.wav');
+      chaseMusic.loop=true;
+      chaseMusic.preload='auto';
+    }
+    refugeAudioLoading ??= Promise.all(Object.entries({refugeRiderGrowl:'refuge_rider_growl.wav',refugeRockWhoosh:'refuge_rock_whoosh.wav'})
+      .map(async ([name,file])=>{
+        const response=await fetch('assets/audio/'+file);
+        audio.clips[name]=await audio.ac.decodeAudioData(await response.arrayBuffer());
+      })).catch(error=>{refugeAudioLoading=null;console.warn('Refuge encounter audio',error);});
+  }
+  function updateAudio(T) {
+    if (!chaseMusic) return;
+    const playing=active(T)&&scene==='crossing'&&!T.end&&!muted&&!document.hidden;
+    const riders=playing&&J(T).phase==='riders'&&!T.crossing.death ? J(T).riders : [];
+    for(const [rider,stop] of riderVoices) {
+      if(!rider.dead&&riders.includes(rider)) continue;
+      stop();
+      riderVoices.delete(rider);
+      rider.nextGrowl=0;
+    }
+    const chasing=playing&&J(T).phase==='chase';
+    if (!chasing || muted || document.hidden) {
+      if (playingChase) chaseMusic.pause();
+      playingChase=false;
+      return;
+    }
+    chaseMusic.volume=tune.volume*(T.crossing.death ? .20 : .44);
+    if (playingChase) return;
+    playingChase=true;
+    chaseMusic.currentTime=J(T).chaseAge%16;
+    chaseMusic.play().catch(error=>{
+      if (error.name!=='AbortError' && error.name!=='NotAllowedError') console.warn('Refuge chase music',error);
+    });
+  }
+  function prepareRiders(T) {
+    if (!active(T) || J(T).phase!=='rescue') return [];
+    if (mount && preparedHorse!==mount) {
+      preparedHorse=mount;
+      art.field.add(mount.actor);
+      mount.actor.position.set(0,-40,-24);
+      mount.riderPivot.visible=true;
+      mount.actor.visible=true;
+      return [mount.actor];
+    }
+    if (!animalMovePoses.run || !animalMovePoses.bite || !IM.hyenaRider.userData.rider) return [];
+    const run=animalMovePoses.run, bite=animalMovePoses.bite;
+    if (preparedRiders>run.length+bite.length) return [];
+    const index=preparedRiders++;
+    const meshes=index===0 ? [IM.hyenaRider] :
+      index<=run.length ? run[index-1].meshes : bite[index-run.length-1].meshes;
+    for(const mesh of meshes) {
+      if (index<=1 || index===run.length+1) prepareOpeningMaterial(mesh);
+      mesh.setMatrixAt(0,hiddenOpeningInstance);
+      uploadActiveRange(mesh.instanceMatrix,1);
+      mesh.count=1;
+      mesh.visible=true;
+    }
+    return meshes;
   }
   function phase(T, name) {
     const R = J(T);
@@ -99,6 +188,15 @@ const refugeJourney = (() => {
   function hurt(T, message) {
     if (T.t < J(T).grace || T.crossing.death || T.end) return;
     loseCrossingLife(T, message);
+    const R=J(T);
+    if (R.phase==='chase' && T.crossing.death) {
+      R.logBreak={x:lane(T),d:metres(T),lift:T.crossing.lift*.90,at:T.t};
+      playCombat('splinter',.98,0,'splinter',.62);
+      playCombat('woodCreak',.81,.04,'wood',.66);
+      const [x,y]=sp(T.px,T.crossing.d,R.logBreak.lift+.42);
+      burst(x,y,29,'#dec29c',224,.65,2.9,'shard');
+      events.push({refugeLogBroken:true,t:T.t});
+    }
   }
   function respawn(T) {
     const C=T.crossing, R=J(T), { x,d,chaseAge }=R.safe;
@@ -109,7 +207,16 @@ const refugeJourney = (() => {
     C.safeLx=x/BWW;
     respawnCrossing(T);
     R.chaseAge=chaseAge;
-    if (R.phase==='chase') C.yaw=0;
+    if (R.phase==='chase') {
+      C.yaw=0;
+      R.logBreak=null;
+      T.refuge.rocks.length=0;
+      R.nextThrow=R.chaseAge+2.1;
+      for(const [i,e] of R.giants.entries()) {
+        e.swing=null;
+        e.d=(d-20.5-i*2.6)/DZ;
+      }
+    }
     R.grace=T.t+1.55;
     R.horseRun.jumpTime=null;
     R.horseRun.jumpQueuedUntil=-Infinity;
@@ -209,6 +316,7 @@ const refugeJourney = (() => {
     }
     if (e.kind==='prism') {
       e.dead=true;
+      if (R.prisms.every(prism=>prism.dead)) R.gate.prismsClearedAt=T.t;
       sfx('fortressGem');
       events.push({ refugePrism:'broken', index:e.index, t:T.t });
       return;
@@ -265,36 +373,37 @@ const refugeJourney = (() => {
     T.arrows=T.arrows.filter(a=>!a.dead);
   }
 
-  function spawnRiders(T) {
-    const R=J(T);
-    R.riders=[[-3.8,57],[3.7,62],[-1.52,68],[1.73,72]].map(([x,d],index)=>{
-      const e=spawnOrc('wolf',x/BWW);
-      return Object.assign(e,{ lx:x/BWW,x, d:d/DZ,zDepth:d,h:1.73,radius:1.18,kind:'wolf',refugeRider:true,
-        hp:3,max:3,lane:x,index,runMoving:true,next:T.t+1.8+index*1.35,attack:null,yaw:0 });
-    });
-  }
   function riders(T,dt) {
     const R=J(T), depth=metres(T);
+    const index=R.riders.length;
+    if (index<riderEntries.length && T.t-R.phaseAt>=index*.50) {
+      const [x,d]=riderEntries[index], e=spawnOrc('wolf',x/BWW);
+      const entryX=clamp(x*1.36,-BWW+.36,BWW-.36), entryD=d+7.5;
+      R.riders.push(Object.assign(e,{lx:entryX/BWW,x:entryX,d:entryD/DZ,zDepth:entryD,h:1.73,radius:1.18,refugeRider:true,
+        hp:3,max:3,lane:x,index,runMoving:true,next:T.t+1.65+index*.85,nextGrowl:T.t+.23,attack:null,yaw:0}));
+    }
     for (const e of alive(R.riders)) {
       e.flash=Math.max(0,e.flash-dt);
       const retreat=e.zDepth>depth+12;
       if (!e.attack && T.t>=e.next && e.zDepth-depth<21 && !R.riders.some(r=>r.attack))
         e.attack={ at:T.t,x:lane(T),d:depth,fromX:e.x,fromD:e.zDepth,struck:false };
       const attack=e.attack;
+      if(T.t>=e.nextGrowl && audio?.clips.refugeRiderGrowl && soundAllowed('refugeHyena'+e.index,0)) {
+        const range=Math.hypot(e.x-lane(T),e.zDepth-depth);
+        const volume=(attack ? .86 : .72)*lerp(1,.55,smoothstep(range,7,32))/Math.sqrt(1+index*.28);
+        riderVoices.get(e)?.();
+        riderVoices.set(e,playSample(audio.clips.refugeRiderGrowl,volume,0,[.78,.86,.73,.93][e.index],1.94));
+        e.nextGrowl=T.t+1.98+e.index*.14;
+        events.push({refugeHyenaGrowl:e.index,attacking:Boolean(attack),t:T.t});
+      }
       let x,d;
       if (attack) {
         const age=T.t-attack.at, sprint=smoothstep(age,.61,1.25), loop=smoothstep(age,1.32,2.65);
         x=lerp(lerp(attack.fromX,attack.x,sprint),e.lane,loop);
         d=lerp(lerp(attack.fromD,attack.d+.10,sprint),depth+14.5,loop);
-        if (!attack.growled && age>=.90) {
-          attack.growled=true;
-          if (audio?.clips.hyenaSnarl && soundAllowed('refugeHyenaWindup',.15))
-            playSample(audio.clips.hyenaSnarl,.38,0,.79+e.index*.024,.34);
-        }
         if (!attack.struck && age>=biteAt) {
           attack.struck=true;
           if (soundAllowed('refugeHyenaBite',.15)) {
-            if (audio?.clips.hyenaSnarl) playSample(audio.clips.hyenaSnarl,.58,0,1.15,.22);
             playCombat('body',.34,0,'body',1.39);
             playCombat('splinter',.23,.016,'splinter',1.45);
           }
@@ -318,7 +427,7 @@ const refugeJourney = (() => {
   function spawnBird(T) {
     const R=J(T), d=metres(T)+14;
     const e={kind:'forestEagle',type:'eagle',index:R.birds,x:R.birds?2.2:-2.2,lx:0,d:d/DZ,zDepth:d,h:3.25,
-      hp:3,max:3,flash:0,radius:1.06,next:T.t+2.55,dive:null,bank:0,pitch:0,yaw:0};
+      hp:3,max:3,flash:0,radius:1.06,spawnedAt:T.t,next:T.t+2.55,dive:null,bank:0,pitch:0,yaw:0};
     T.ents.push(e);
     R.bird=e;
     events.push({refugeBlackEagle:R.birds+1,t:T.t});
@@ -382,12 +491,12 @@ const refugeJourney = (() => {
     const n=d+dt*(ridePace+Math.max(forward,0)*.85);
     const steer=clamp(x+side*dt*5.75,-BWW+.65,BWW-.65);
     moveTo(T,steer,n);
-    const { duration, landingPhase, buffer }=horseLevel.mountedJump;
+    const { landingPhase, buffer }=horseLevel.mountedJump;
     if (R.exitRide && n>=R.exitRide) run.jumpQueuedUntil=-Infinity;
     else if (action) run.jumpQueuedUntil=T.t+buffer;
     if (run.jumpTime!==null) {
       run.jumpTime+=dt;
-      if (run.jumpTime>=duration) {
+      if (run.jumpTime>=horseJumpTime) {
         run.jumpTime=null;
         run.phase=(mount?.gallop.getClip().duration??1)*.36;
       }
@@ -397,14 +506,14 @@ const refugeJourney = (() => {
       run.fromPhase=run.phase;
       run.jumpQueuedUntil=-Infinity;
     }
-    const p=run.jumpTime===null?0:run.jumpTime/duration*landingPhase;
-    C.lift=.78*smoothstep(p,.14,.51)*(1-smoothstep(p,.54,landingPhase));
+    const p=run.jumpTime===null?0:run.jumpTime/horseJumpTime*landingPhase;
+    C.lift=1.78*smoothstep(p,.10,.27)*(1-smoothstep(p,.59,landingPhase));
     run.phase=(run.phase+(n-d)/4.45)%(mount?.gallop.getClip().duration??1);
     run.elapsed=Math.min(.65,run.elapsed+dt);
     run.yaw=lerp(run.yaw,clamp(-Math.atan2(steer-x,n-d),-.70,.70),Math.min(1,dt*7));
     C.yaw=run.yaw;
     nextBarricades(T,n,R.rideStart+13,Infinity);
-    checkBarricades(T,d,n,p>.22&&p<.75);
+    checkBarricades(T,d,n,C.lift>=horseClearance);
     if (C.death) return;
     if ((!R.bird || R.bird.dead) && R.birds<2 && n>=R.birdAt) spawnBird(T);
     if (R.bird) eagle(T,dt);
@@ -435,34 +544,37 @@ const refugeJourney = (() => {
     R.gate=gate;
   }
   function startChase(T) {
-    const R=J(T), d=metres(T);
-    R.chaseStart=d;
-    R.gap=d+chasePace*chaseTime+3.1;
+    const R=J(T), C=T.crossing, d=metres(T);
+    R.chaseStart=logDepth(R.gate);
+    R.gap=R.chaseStart+chaseDistance(chaseTime)+3.1;
     R.rootStart=R.gap+26;
     R.chaseAge=0;
     R.fieldIndex=0;
     R.barriers.length=0;
     R.giants=[];
-    R.cut={x:lane(T),d,yaw:T.crossing.yaw};
-    T.crossing.walkBlend=0;
-    T.crossing.lift=0;
+    R.thrower=0;
+    R.nextThrow=2.05;
+    R.cut={x:lane(T),d,yaw:C.yaw};
+    Object.assign(C,{walkBlend:0,runBlend:0,backBlend:0,strafeBlend:0,diagonalBlend:0,lift:0,
+      jumpAge:null,jumpBlend:0,jumpRunning:false,lean:0});
     phase(T,'turn');
-    checkpoint(T,0,d);
+    checkpoint(T,0,R.chaseStart);
   }
   function callGiants(T, index, distant) {
     playCyclopsRoar(distant ? .59 : .87);
     events.push({refugeGiantCall:index+1,distant,t:T.t});
   }
   function revealGiants(T,dt,age) {
-    const R=J(T),C=T.crossing;
-    for (const [i,entry] of [1.12,1.55].entries()) {
+    const R=J(T);
+    for (const [i,entry] of giantEntries.entries()) {
       if (age<entry) continue;
       if (!R.giants[i]) {
         const stride=i*1.53;
         const e={type:'boss',kind:'cyclops',refugeBoss:true,refugeSlot:i+1,
           lx:((i?2.43:-2.43)+.64*Math.sin(stride*.69))/BWW,
-          d:(R.chaseStart-20.5-i*2.6+2.1*Math.sin(stride*.66))/DZ,
+          d:(R.cut.d-20.5-i*2.6+2.1*Math.sin(stride*.66))/DZ,
           yaw:Math.PI,walkPhase:i*.27,healthHeight:CYCLOPS_HEIGHTS[i+1],hp:1,max:1,hw:.29,dep:8,flash:0,roar:{age:0}};
+        e.revealD=e.d*DZ;
         T.ents.push(e);
         R.giants.push(e);
         events.push({refugeGiantAppeared:i+1,t:T.t});
@@ -473,42 +585,145 @@ const refugeJourney = (() => {
       e.roar.age+=dt;
       if (e.roar.age>=BOSS_ROAR.finish) e.roar=null;
     }
-    const board=smoothstep(age,2.38,3.75);
-    moveTo(T,lerp(R.cut.x,0,board),R.cut.d);
-    C.yaw=lerp(R.cut.yaw,0,board);
-    C.lift=boardHeight*board;
-    C.walkBlend=smoothstep(age,2.38,2.61)*(1-smoothstep(age,3.45,3.75));
-    C.stride+=dt*C.walkBlend*1.5;
+    if(age>=gateRushAt) advanceGateBreak(T,age);
+    animateLogMount(T,dt,age);
+  }
+  function advanceGateBreak(T,age) {
+    const R=J(T),gate=R.gate,[first,second]=R.giants;
+    const [footX,,footZ]=CYCLOPS_MOTION.kickPoint;
+    const setDepth=(actor,depth)=>{
+      actor.walkPhase+=Math.max(0,depth-actor.d*DZ)/(CYCLOPS_MOTION.walkStride*actor.healthHeight);
+      actor.d=depth/DZ;
+    };
+    const advance=smoothstep(age,gateRushAt,gateKickAt);
+    const plant=gate.d-footZ*first.healthHeight-.12;
+    setDepth(first,lerp(first.revealD,plant,advance));
+    setDepth(second,lerp(second.revealD,gate.d-5.64,advance));
+    const strike=age-gateKickAt;
+    if(strike>=0 && strike<gateKickTime) {
+      first.meleeKick={age:strike,contact:gateKickContact,duration:gateKickTime};
+    } else first.meleeKick=null;
+    if(strike>=gateKickContact && gate.brokenAt===undefined) {
+      gate.brokenAt=T.t;
+      const impact=first.lx-footX*first.healthHeight/BWW;
+      const [x,y]=sp(impact,gate.d/DZ,CYCLOPS_MOTION.kickPoint[1]*first.healthHeight);
+      burst(x,y,33,'#d5c2aa',295,.68,2.6,'shard');
+      kickDust(impact,gate.d/DZ,2.95);
+      playCombat('stoneCrash',1.07,0,'ogreFall',.76);
+      playCombat('splinter',.72,.035,'armour',.76);
+      shake(7.6,.49);
+      events.push({refugeGateBroken:'kick',slot:first.refugeSlot,t:T.t});
+    }
+    const pursuit=Math.max(0,age-gateKickAt-gateKickTime)*4.25;
+    if(pursuit>0) {
+      setDepth(first,plant+pursuit);
+      setDepth(second,gate.d-5.64+pursuit*.93);
+    }
+  }
+  function animateLogMount(T,dt,age) {
+    const R=J(T), C=T.crossing, cut=R.cut;
+    const runway=R.chaseStart-1.62;
+    const run=clamp((age-logRunAt)/(logTakeoffAt-logRunAt),0,1);
+    const progress=run*run*(2-run);
+    const leap=clamp((age-logTakeoffAt)/(logLandAt-logTakeoffAt),0,1);
+    const x=lerp(cut.x,0,progress), d=lerp(cut.d,runway,progress)+leap*(R.chaseStart-runway);
+    if(age<logTakeoffAt)C.stride+=Math.hypot(x-lane(T),d-metres(T))/FORTRESS_CROSSING.runStride;
+    moveTo(T,x,d);
+    const glance=lerp(cut.yaw,cut.x<0?-Math.PI:Math.PI,smoothstep(age,.22,1.36));
+    const heading=Math.atan2(cut.x,runway-cut.d);
+    C.yaw=lerp(glance,heading,smoothstep(age,logRunAt-.55,logRunAt+.16))*(1-smoothstep(age,logTakeoffAt-.19,logLandAt));
+    C.walkBlend=smoothstep(age,logRunAt,logRunAt+.24)*(1-smoothstep(leap,0,.18));
+    C.runBlend=smoothstep(age,logRunAt,logRunAt+.30);
+    const preparing=smoothstep(age,logTakeoffAt-.13,logTakeoffAt);
+    C.jumpBlend=smoothstep(age,logTakeoffAt-.13,logTakeoffAt+.08);
+    C.jumpRunning=C.jumpBlend>0;
+    C.jumpAge=C.jumpRunning ? .14*preparing+.66*leap : null;
+    C.lift=age<logLandAt ? boardHeight*leap+4*leap*(1-leap)*1.04 : 0;
+    if(age>=logTakeoffAt && age-dt<logTakeoffAt)sfx('crossingJump');
+    if(age>=logLandAt && !R.onLog) {
+      R.onLog=true;
+      playCombat('footfall',.52,0,'wood',.89);
+      playCombat('woodCreak',.48,.02,'splinter',.85);
+      shake(2.8,.22);
+      events.push({refugeLogMounted:true,t:T.t,d});
+    }
     if (age>=revealTime) {
-      R.onLog=true; C.lift=0; C.walkBlend=0;
+      Object.assign(C,{walkBlend:0,runBlend:0,jumpAge:null,jumpBlend:0,jumpRunning:false});
+      R.chaseFormation=R.giants.map(e=>e.d*DZ);
       phase(T,'chase');
     }
   }
   function chase(T,dt,action,side) {
     const C=T.crossing,R=J(T),d=metres(T),x=lane(T);
     R.chaseAge=Math.min(chaseTime,R.chaseAge+dt);
-    const n=R.chaseStart+chasePace*R.chaseAge;
+    const n=R.chaseStart+chaseDistance(R.chaseAge);
     moveTo(T,clamp(x-side*dt*6.0,-BWW+.61,BWW-.61),n);
     C.lean=lerp(C.lean,side,Math.min(dt*10,1));
-    const jump=advanceCrossingJump(T,dt,action,false);
-    C.lift=jump.lift;
+    const jump=advanceCrossingJump(T,dt,action,true);
+    C.lift=jump.lift*logJumpHeight/.91;
     nextBarricades(T,n,R.chaseStart+chaseLead,R.gap-6);
-    checkBarricades(T,d,n,C.lift>.72);
+    checkBarricades(T,d,n,C.lift>=barricadeClearance);
     if (C.death) return;
-    for (const [i,e] of R.giants.entries()) {
-      const pace=R.chaseAge*2.24+i*1.53;
-      e.d=(n-20.5-i*2.6+2.1*Math.sin(pace*.66))/DZ;
-      e.lx=((i?2.43:-2.43)+.64*Math.sin(pace*.69))/BWW;
-      e.walkPhase+=dt*lerp(1.29,2.07,smoothstep(R.chaseAge,0,.77));
-    }
+    advancePursuers(T,dt,n);
+    if (C.death) return;
     if (Math.floor((R.chaseAge+.001)/10)>Math.floor((R.safe.chaseAge+.001)/10))
       checkpoint(T,0,n);
     if (R.chaseAge>=chaseTime-1e-6) {
       R.chaseAge=chaseTime;
       R.cut={d:n,x:lane(T)};
       C.jumpAge=null;
+      T.refuge.rocks.length=0;
+      for(const e of R.giants)e.swing=null;
       phase(T,'collapse');
     }
+  }
+  function advancePursuers(T,dt,depth) {
+    const R=J(T), rocks=T.refuge.rocks;
+    const {releaseAt,throwTime,releasePoint}=CYCLOPS_MOTION;
+    for(const [i,e] of R.giants.entries()) {
+      const attack=e.swing;
+      if(attack) {
+        const before=attack.age;
+        attack.age+=dt;
+        if(before<releaseAt && attack.age>=releaseAt) {
+          const [x,y,z]=releasePoint.map(offset=>offset*e.healthHeight);
+          rocks.push({from:{x:WX(e.lx)-x,y,z:WZ(e.d)-z},lx:attack.lx,d:attack.d,
+            age:0,flight:chaseRockFlight,radius:.83,seed:i+.24,chase:true,slot:e.refugeSlot});
+          if(audio?.clips.refugeRockWhoosh && soundAllowed('refugeRockWhoosh',0))
+            playSample(audio.clips.refugeRockWhoosh,.94,0,1+i*.065);
+          events.push({refugeChaseRock:'launched',slot:e.refugeSlot,t:T.t});
+        }
+        if(attack.age>=throwTime) {
+          e.swing=null;
+          R.thrower=1-i;
+          R.nextThrow=R.chaseAge+.36;
+        }
+        continue;
+      }
+      const pace=R.chaseAge*2.24+i*1.53;
+      const join=smoothstep(R.chaseAge,0,5.75);
+      const target=depth+lerp(R.chaseFormation[i]-R.chaseStart,-20.5-i*2.6,join)+join*2.1*Math.sin(pace*.66);
+      const travel=clamp(target-e.d*DZ,0,dt*15.6);
+      e.d+=travel/DZ;
+      e.lx=((i?2.43:-2.43)+.64*Math.sin(pace*.69))/BWW;
+      e.walkPhase+=travel/(CYCLOPS_MOTION.walkStride*e.healthHeight);
+      if(i!==R.thrower || R.chaseAge<R.nextThrow || R.chaseAge>chaseTime-3.0 || depth-e.d*DZ>32) continue;
+      const impactAge=Math.min(chaseTime,R.chaseAge+releaseAt+chaseRockFlight);
+      e.swing={cyclops:true,age:0,lx:lane(T)/BWW,d:(R.chaseStart+chaseDistance(impactAge))/DZ};
+      events.push({refugeChaseRock:'winding',slot:e.refugeSlot,lx:e.swing.lx,d:e.swing.d,t:T.t});
+    }
+    for(const rock of rocks) {
+      rock.age+=dt;
+      if(rock.landed || rock.age<rock.flight) continue;
+      rock.landed=true;
+      const [x,y]=sp(rock.lx,rock.d,.40);
+      burst(x,y,22,'#e3c6a8',247,.55,2.85,'shard');
+      playCombat('stoneCrash',.91,0,'ogreFall',.79);
+      events.push({refugeChaseRock:'landed',slot:rock.slot,t:T.t});
+      if(Math.hypot(lane(T)-WX(rock.lx),depth-rock.d*DZ)<chaseRockImpact && T.crossing.lift<1.10)
+        hurt(T,say('Una roca alcanzó el tronco','A boulder hit the log'));
+    }
+    T.refuge.rocks=rocks.filter(rock=>rock.age<rock.flight+.43);
   }
   function setRootSeals(T) {
     const R=J(T), gap=R.gap;
@@ -522,7 +737,9 @@ const refugeJourney = (() => {
   }
   function cinematics(T,dt) {
     const R=J(T),C=T.crossing,age=T.t-R.phaseAt;
-    if (R.phase==='mount') {
+    if (R.phase==='horseReveal') {
+      if (age>=horseRevealTime) { phase(T,'approach'); checkpoint(T); }
+    } else if (R.phase==='mount') {
       const approach=smoothstep(age,0,mountStart);
       moveTo(T,lerp(R.cut.x,R.cut.side*.91,approach),lerp(R.cut.d,R.horseAt-.13,approach));
       C.yaw=lerp(R.cut.yaw,R.cut.side*.82,approach);
@@ -627,7 +844,7 @@ const refugeJourney = (() => {
     C.zoom=lerp(C.zoom,crossingZoomGoal,1-Math.exp(-dt*8.5));
     R.fallenEagles=R.fallenEagles.filter(e=>T.t-e.deathAt<FOREST_EAGLES.fallTime);
     if (C.death) {
-      if (T.t-C.death.at>=1.04) respawn(T);
+      if (T.t-C.death.at>=(R.phase==='chase'?chaseRespawn:1.04)) respawn(T);
       return;
     }
     if (!controlled(T)) { cinematics(T,dt); return; }
@@ -644,10 +861,13 @@ const refugeJourney = (() => {
       horseLevel.advanceOnFoot(T,dt,action,side,forward,min,max);
       if (R.phase==='rescue') slideAroundCages(T,oldX,d);
       if (R.phase==='rescue' && R.cages.every(c=>c.openedAt!==null) && metres(T)>=33.0) {
-        spawnRiders(T); phase(T,'riders'); checkpoint(T);
+        phase(T,'riders'); checkpoint(T);
       } else if (R.phase==='riders') {
         riders(T,dt);
-        if (R.riders.every(e=>e.dead)) { phase(T,'approach'); checkpoint(T); }
+        if (R.riders.length===riderEntries.length && R.riders.every(e=>e.dead)) {
+          neigh();
+          phase(T,'horseReveal');
+        }
       } else if (R.phase==='approach' && metres(T)>=73.15 && mount) {
         const x=lane(T);
         R.cut={d:metres(T),x,yaw:C.yaw,side:x>.28?1:-1};
@@ -656,7 +876,7 @@ const refugeJourney = (() => {
         phase(T,'mount');
       } else if (R.phase==='gate' && R.gate.openedAt!==null && T.t-R.gate.openedAt>.72) {
         phase(T,'beyond'); checkpoint(T);
-      } else if (R.phase==='beyond' && metres(T)>=R.gate.d+9) startChase(T);
+      } else if (R.phase==='beyond' && metres(T)>=R.gate.d+logTrigger) startChase(T);
       else if (R.phase==='roots') {
         if (R.rootsAt===null && R.seals.every(e=>e.hitAt!==null)) {
           R.rootsAt=T.t;
@@ -711,6 +931,13 @@ const refugeJourney = (() => {
       camera.position.lerp(cutawayEye.set(centre+side*(mounting?5.82:3.65),3.26,-R.horseAt+(mounting?4.43:6.55)),transfer);
       cameraTarget.lerp(cutawayTarget.set(centre,1.24,-R.horseAt-(mounting?.14:2.9)),transfer);
     }
+    const logView=R.phase==='turn' ? smoothstep(age,logRunAt-.58,logRunAt+.20)*(1-smoothstep(age,logLandAt+.06,revealTime)) : 0;
+    if (logView>0) {
+      const side=R.cut.x>0?-1:1;
+      const middle=lerp(d,R.chaseStart,.52);
+      camera.position.lerp(cutawayEye.set(side*4.05,3.15,-middle-7.58*zoom),logView);
+      cameraTarget.lerp(cutawayTarget.set(x*.40,1.04+C.lift*.46,-middle),logView);
+    }
     if (R.phase==='collapse') {
       const sweep=smoothstep(age,.08,1.04)*(1-smoothstep(age,4.00,5.00));
       const middle=lerp(d,R.gap-8.2,.47);
@@ -721,8 +948,27 @@ const refugeJourney = (() => {
       camera.position.x+=reunion*.52;
       camera.position.z+=reunion*1.20;
     }
+    let fov=cinema?50:lerp(lerp(49,59,flipped),50,logView);
+    if (R.phase==='horseReveal') {
+      const focus=smoothstep(age,0,.58)*(1-smoothstep(age,1.96,horseRevealTime));
+      const orbit=lerp(.70,-.64,smoothstep(age,.33,2.14));
+      camera.position.lerp(cutawayEye.set(Math.sin(orbit)*6.85,2.65+focus*.42,-R.horseAt+Math.cos(orbit)*6.85),focus);
+      cameraTarget.lerp(cutawayTarget.set(0,1.25,-R.horseAt),focus);
+      fov=lerp(fov,52,focus);
+    }
+    if(R.phase==='turn'&&R.giants.length) {
+      const [first,second]=R.giants;
+      const middle=WZ((first.d+(second?.d??first.d))*.5);
+      const reach=Math.max(15.7,5.65/(camera.aspect*Math.tan(34*Math.PI/180)));
+      const roarEnd=giantEntries[1]+BOSS_ROAR.finish;
+      const focus=smoothstep(age,1.12,1.65)*(1-smoothstep(age,roarEnd+.06,logRunAt+.22));
+      const sweep=lerp(1.52,-1.08,smoothstep(age,1.57,roarEnd));
+      camera.position.lerp(cutawayEye.set(sweep,9.10,middle-reach),focus);
+      cameraTarget.lerp(cutawayTarget.set(0,5.68,middle),focus);
+      fov=lerp(fov,68,focus);
+    }
     camera.lookAt(cameraTarget);
-    camera.fov=cinema?50:lerp(49,59,flipped);
+    camera.fov=fov;
     camera.zoom=1;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
@@ -774,7 +1020,20 @@ const refugeJourney = (() => {
       return wall;
     });
     const barricades=Array.from({length:9},(_,i)=>host('Barricada '+i));
-    const log=host('Tronco de la huida'), roots=host('Pasarela de raíces'), fracture=host('Dovelas del puente');
+    const log=host('Tronco de la huida'), logPieces=host('Tronco partido');
+    const roots=host('Pasarela de raíces'), fracture=host('Dovelas del puente');
+    const logAura=host('Difuminación púrpura del tronco');
+    const [logMist,logFloor,logRibbons]=[shieldPickupHalo,shieldReflection,supplySwirl].map(source=>{
+      const copy=source.clone();
+      copy.material=source.material.clone();
+      copy.visible=true;
+      logAura.add(copy);
+      return copy;
+    });
+    logMist.position.set(0,.38,0); logMist.scale.set(3.8,1.8,1);
+    logFloor.position.set(0,.032,0); logFloor.rotation.set(0,0,0); logFloor.scale.set(2.8,1,4.6);
+    logRibbons.scale.set(.88,.55,1.45);
+    logRibbons.material.uniforms.violet.value=1;
     const lip=host('Borde opuesto'), nearLip=host('Borde del derrumbe');
     const minerals=Array.from({length:26},()=>{
       const group=host('Sello de cristal');
@@ -804,7 +1063,8 @@ const refugeJourney = (() => {
     const pedestals=Array.from({length:3},(_,i)=>host('Pedestal del prisma '+(i+1)));
     const meeting=host('Mirador de las guardianas');
     meeting.add(glow(0,5.9,-.62,8,0xffd791,.28));
-    return {field,water,tiles,walls,barricades,log,roots,fracture,lip,nearLip,minerals,gate,gateLift,pedestals,meeting,slabs:[],reunion:[]};
+    return {field,water,tiles,walls,barricades,log,logPieces,logAura,logMist,logFloor,logRibbons,roots,fracture,lip,nearLip,
+      minerals,gate,gateLift,pedestals,meeting,slabs:[],reunion:[]};
   }
 
   function spans(T) {
@@ -897,12 +1157,39 @@ const refugeJourney = (() => {
       group.position.set(b.x,0,-b.d);
       group.rotation.y=b.angle;
     }
-    const bringingLog=R.phase==='turn';
-    art.log.visible=R.onLog||bringingLog&&age>1.45;
+    const waiting=R.phase==='beyond'||R.phase==='turn';
+    const broken=R.logBreak;
+    art.log.visible=(waiting||R.onLog)&&!broken;
+    art.logPieces.visible=Boolean(broken&&art.pieces);
+    if(art.logPieces.visible) {
+      const elapsed=T.t-broken.at;
+      art.logPieces.position.set(broken.x,broken.lift,-broken.d);
+      for(const [i,piece] of art.pieces.entries()) {
+        const side=i===0?-1:1;
+        piece.position.set(side*elapsed*.93,Math.max(-broken.lift-.12,.72*elapsed-1.74*elapsed*elapsed),side*elapsed*2.24);
+        piece.rotation.set(side*elapsed*.29,side*elapsed*.72,side*elapsed*.38);
+      }
+    }
     if (art.log.visible) {
-      const ready=bringingLog?smoothstep(age,1.45,3.25):1;
-      art.log.position.set(lane(T)+(1-ready)*4.2,bringingLog?0:C.lift*.90,-d+(1-ready)*2.1);
-      art.log.rotation.set(bringingLog?0:-.052*C.lift,(1-ready)*.89,-C.lean*.20,'YXZ');
+      if (waiting) {
+        art.log.position.set(0,0,-logDepth(R.gate));
+        art.log.rotation.set(0,0,0);
+      } else {
+        art.log.position.set(lane(T),C.lift*.90,-d);
+        art.log.rotation.set(-.052*C.lift,0,-C.lean*.20,'YXZ');
+      }
+    }
+    const glowAmount=R.phase==='beyond' ? smoothstep(d,R.gate.d+1.6,R.gate.d+5)*.58 :
+      R.phase==='turn' ? lerp(.58,1,smoothstep(age,logRunAt-.7,logRunAt+.16))*(1-smoothstep(age,logLandAt-.02,revealTime)) : 0;
+    art.logAura.visible=glowAmount>.005;
+    if (art.logAura.visible) {
+      const pulse=.50+.50*Math.sin(T.t*4.6);
+      art.logAura.position.copy(art.log.position);
+      art.logMist.material.opacity=glowAmount*lerp(.55,.90,pulse);
+      art.logFloor.material.opacity=glowAmount*lerp(.57,.90,pulse);
+      const ribbonAge=(age-logRunAt+.23)/1.85;
+      art.logRibbons.visible=R.phase==='turn'&&ribbonAge>0&&ribbonAge<1;
+      if (art.logRibbons.visible) art.logRibbons.material.uniforms.time.value=ribbonAge;
     }
     const nearBreak=R.breakAt!=null && Math.abs(R.gap-d)<35;
     art.fracture.visible=art.lip.visible=art.nearLip.visible=nearBreak;
@@ -974,7 +1261,7 @@ const refugeJourney = (() => {
   function renderMount(T) {
     if(!mount) return;
     const R=J(T),C=T.crossing,d=metres(T),age=T.t-R.phaseAt, riding=isRide(R);
-    const waiting=['riders','approach','mount'].includes(R.phase);
+    const waiting=['riders','horseReveal','approach','mount'].includes(R.phase);
     const exiting=R.horseExit && T.t-R.horseExit.at<7.6;
     const departing=R.phase==='dismount';
     if(!waiting && !riding && !exiting) {
@@ -1000,17 +1287,20 @@ const refugeJourney = (() => {
     const departure=Math.max(0,release-turnTime)*7.1*smoothstep(release,turnTime,turnTime+.50);
     const turnSide=exiting?(Math.abs(exit.x)>BWW-2.5?-Math.sign(exit.x):-exit.side):0;
     const drift=exiting?Math.sin(exit.yaw)*roll:0;
-    const elapsed=exiting?Math.max(run.elapsed*braking,smoothstep(release,0,.42)):riding?run.elapsed:0;
+    const reveal=R.phase==='horseReveal' ? Math.sin(Math.PI*clamp(age/horseRevealTime,0,1)) : 0;
+    const quiet=waiting && R.phase!=='mount' ? .064+.10*reveal : 0;
+    const elapsed=exiting?Math.max(run.elapsed*braking,smoothstep(release,0,.42)):riding?run.elapsed:quiet;
     pivot.position.set(0,.15,.03);
     pivot.rotation.y=pivot.rotation.z=0;
     pivot.scale.setScalar(1);
     if (mount.stance) horseLevel.restoreArcherStance(mount.stance);
     for (const pose of mount.transferPose??[]) pose.bone.quaternion.copy(pose.seated);
-    horseMount.renderRider({...run, x:riding?lane(T):exiting?exit.x-drift+turnSide*turnRadius*(1-Math.cos(turn)):0,
+    horseMount.renderRider({...run, x:riding?lane(T):exiting?exit.x-drift+turnSide*turnRadius*(1-Math.cos(turn)):.45*reveal,
       distance:riding?d:R.horseAt+roll+turnRadius*Math.sin(turn)-departure,
-      phase:exiting?(run.phase+roll*.17+release*.9)%mount.gallop.getClip().duration:run.phase,
+      phase:waiting&&R.phase!=='mount' ? (T.t*.41)%mount.gallop.getClip().duration :
+        exiting?(run.phase+roll*.17+release*.9)%mount.gallop.getClip().duration:run.phase,
       elapsed,jumpTime,jumpEnd,floor:0,
-      yaw:riding?run.yaw:exiting?exit.yaw*braking-turnSide*turn:0,
+      yaw:riding?run.yaw:exiting?exit.yaw*braking-turnSide*turn:-.21*reveal,
       collapse:deathAge===null?null:deathAge*2.1},mount);
     let direction=null;
     if (seated && crossingAimActive(C.aim)) {
@@ -1124,15 +1414,10 @@ const refugeJourney = (() => {
       const prop={...cage,d:cage.d/DZ};
       const rendered=renderRewardProp(prop,T.t,n,age);
       if (age===undefined || !rendered) continue;
-      const exitAt=CAGE_SWING+.10;
-      if (age<exitAt) { renderCaptives(prop,T.t,n); continue; }
-      const walk=age-exitAt;
-      if (walk>=2.24) continue;
-      const start=cagePrisoner(prop,0), side=Math.sign(cage.x);
-      const door=smoothstep(walk,0,.73), peel=smoothstep(walk,.74,2.20);
-      const z=lerp(start.z,start.doorZ+.30,door)+peel*2.28;
-      const floor=start.y*(1-smoothstep(z,-cage.d+CAGE_DOOR.z*CAGE_SCALE,start.doorZ+.24));
-      put(IM.escaping,n.escaping++,start.doorX-side*peel*2.14,floor,z,-side*.74*smoothstep(walk,.73,1.28),CAPTIVE_SCALE);
+      const start=cagePrisoner(prop,0);
+      const stepOff=WZ(prop.d)+(CAGE_DOOR.z+.14)*CAGE_SCALE;
+      const exit={...start,stepOff,doorZ:start.doorZ-.05};
+      rescuedElves.render(cage.index,exit,-Math.sign(cage.x)*2.2,3.35,age-CAGE_SWING-.42,n);
     }
   }
   function mark(point,radius,progress,color) {
@@ -1146,24 +1431,46 @@ const refugeJourney = (() => {
     const R=J(T),C=T.crossing,d=metres(T),age=T.t-R.phaseAt;
     iconButton(BTN.pause.x,BTN.pause.y,'pause');iconButton(BTN.mute.x,BTN.mute.y,'mute');drawHearts(T);
     const y=hudTextFloor()+28;
-    let title=labels[R.phase] ? say(...labels[R.phase]) : '', detail='';
+    let title=labels[R.phase] ? say(...labels[R.phase]) : '', detail='', hintAge=age;
     if (R.phase==='rescue') detail=say(`${R.cages.filter(c=>c.openedAt!==null).length}/4 arqueras · Cuatro diamantes por jaula`,
       `${R.cages.filter(c=>c.openedAt!==null).length}/4 archers · Four diamonds per cage`);
-    if (R.phase==='riders') detail=say(`Jinetes restantes · ${alive(R.riders).length}/4`,`Riders left · ${alive(R.riders).length}/4`);
-    if (R.phase==='ride') detail=R.bird&&!R.bird.dead?say('¡Dispara al águila negra!','Shoot the black eagle!'):
-      say(`Águilas abatidas · ${R.birds}/2`,`Eagles down · ${R.birds}/2`);
-    if (R.phase==='gate') {
-      if (R.prisms.some(e=>!e.dead)) detail=say('En amarillo te devuelve la flecha','Yellow reflects your arrow');
-      else {title=say('Abre el portón','Open the gate');detail=say(
-        `${R.gate.locks.filter(e=>!intact(e)).length}/6 diamantes`,`${R.gate.locks.filter(e=>!intact(e)).length}/6 diamonds`);}
+    if (R.phase==='riders') {
+      const remaining=riderEntries.length-R.riders.filter(e=>e.dead).length;
+      detail=say(`Jinetes restantes · ${remaining}/4`,`Riders left · ${remaining}/4`);
     }
-    if (R.phase==='turn' && age>.98) title=say('¡Vienen dos cíclopes!','Two cyclopes are coming!');
-    if (R.phase==='chase') detail=say(`Resiste · ${Math.ceil(chaseTime-R.chaseAge)} s`,`Hold on · ${Math.ceil(chaseTime-R.chaseAge)} s`);
-    if (R.phase==='roots' && R.rootsAt!==null) title=say('Cruza el puente de raíces','Cross the root bridge');
-    if (R.phase==='reunion' && age>2.90) title=say('El Refugio Élfico está a salvo','The Elven Refuge is safe');
-    if (C.death) {title=say('Volviendo al último punto seguro','Returning to the latest checkpoint');detail='';}
-    if(title) textO(title,CX,y,20,'#ffe0a4');
-    if(detail) textO(detail,CX,y+25,16,'#fff2d5');
+    if (R.phase==='ride' && R.bird && !R.bird.dead) {
+      title=say('¡Dispara al águila negra!','Shoot the black eagle!');
+      hintAge=T.t-R.bird.spawnedAt;
+    }
+    if (R.phase==='gate') {
+      if (R.prisms.some(e=>!e.dead)) detail=say('Los amarillos te devuelven la flecha','Yellow diamonds reflect your arrow');
+      else {
+        title=say('Abre el portón','Open the gate');detail=say(
+          `${R.gate.locks.filter(e=>!intact(e)).length}/6 diamantes`,`${R.gate.locks.filter(e=>!intact(e)).length}/6 diamonds`);
+        hintAge=T.t-(R.gate.prismsClearedAt??R.phaseAt);
+      }
+    }
+    if (R.phase==='chase') {
+      const seconds=Math.ceil(chaseTime-R.chaseAge);
+      detail=say(`Resiste ${seconds} s más`,`Hold on for ${seconds} more seconds`);
+    }
+    if (R.phase==='roots' && R.rootsAt!==null) {
+      title=say('Cruza el puente de raíces','Cross the root bridge');
+      hintAge=T.t-R.rootsAt;
+    }
+    if (C.death) {
+      title=say('Volviendo al punto seguro','Returning to the checkpoint');
+      const seconds=Math.max(1,Math.ceil((R.phase==='chase'?chaseRespawn:1.04)-(T.t-C.death.at)));
+      detail=say(`Reintento en ${seconds} s`,`Retry in ${seconds} s`);
+    }
+    const persistent=R.phase==='gate'||R.phase==='chase';
+    if (C.death || persistent || hintAge<2.7) {
+      ctx.save();
+      if(!C.death&&!persistent)ctx.globalAlpha=1-smoothstep(hintAge,2.25,2.7);
+      if(title) textO(title,CX,y,20,'#ffe0a4');
+      if(detail) textO(detail,CX,y+25,16,'#fff2d5');
+      ctx.restore();
+    }
     for(const e of alive(R.riders)) {
       const [x0,y0]=sp(e.lx,e.d,2.84);
       if(x0>20&&x0<W-20&&y0>y+46&&y0<H-76) bar(x0,y0,47,e.hp/e.max,'#eb9567');
@@ -1181,6 +1488,11 @@ const refugeJourney = (() => {
     drawCrossingAim(C.aim);
   }
   const board = T => J(T).onLog;
+  const boardLift = T => {
+    const C=T.crossing, broken=J(T).logBreak;
+    return (boardHeight+C.lift*.90)*(broken?1-smoothstep(T.t-broken.at,.05,.56):1);
+  };
+  const logLandingBlend = T => J(T).phase==='turn' ? smoothstep(T.t-J(T).phaseAt,logLandAt,logLandAt+.22) : null;
   const logTransform = () => art?.log;
   const showPlayer = T => {
     const R=J(T);
@@ -1191,6 +1503,6 @@ const refugeJourney = (() => {
   const finaleAim = T => J(T).phase==='reunion' ? smoothstep(T.t-J(T).phaseAt,2.23,3.48)*.91 : 0;
   const riderBite = (e,t) => e.refugeRider && e.attack ? (t-e.attack.at-biteAt+HYENA_BITE.impact)/HYENA_BITE.duration : -1;
   const bowHeight = T => isRide(J(T)) ? 2.72 : CROSSING_AIM.height;
-  return { active, initialize, preload, controlled, shootable, aim, aimHint, update, cameraView, renderScenery,
-    renderPeople, draw, board, logTransform, showPlayer, playerLift, finaleAim, riderBite, bowHeight, boardHeight };
+  return { active, initialize, preload, preloadAudio, updateAudio, prepareRiders, controlled, shootable, aim, aimHint, update, cameraView, renderScenery,
+    renderPeople, draw, board, boardLift, logLandingBlend, logTransform, showPlayer, playerLift, finaleAim, riderBite, bowHeight };
 })();
