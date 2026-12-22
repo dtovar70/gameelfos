@@ -1,0 +1,1196 @@
+const refugeJourney = (() => {
+  const { clamp, lerp, smoothstep, euclideanModulo } = THREE.MathUtils;
+  const active = T => Boolean(T.refuge?.journey);
+  const J = T => T.refuge.journey;
+  const metres = T => T.crossing.d * DZ;
+  const lane = T => WX(T.px);
+  const moveTo = (T, x, d) => { T.px = x / BWW; T.crossing.d = d / DZ; };
+  const say = (es, en) => languageText(es, en);
+  const alive = a => a.filter(e => !e.dead);
+  const isRide = R => R.phase === 'ride';
+  const controlled = T => ['rescue','riders','approach','ride','gate','beyond','chase','roots'].includes(J(T).phase);
+  const shootable = T => controlled(T) && J(T).phase !== 'chase' && J(T).phase !== 'beyond';
+  const ridePace = 8.6, chasePace = 8.1, chaseTime = 40, hurdleStep = 8.6;
+  const boardHeight = .60, chaseLead = 20;
+  const mountStart = .70, mountEnd = 2.62, dismountEnd = 2.68, revealTime = 4.25;
+  const cageClearance = .44;
+  const warningYellow = 0xffcc33, strikeRed = 0xff4a42;
+  const biteAt = 1.24;
+  const labels = {
+    rescue: ['Libera a las cuatro arqueras', 'Free the four archers'],
+    riders: ['Derrota a los jinetes de hiena', 'Defeat the hyena riders'],
+    approach: ['Acércate al caballo', 'Approach the horse'],
+    ride: ['Esquiva las barricadas', 'Dodge the barricades'],
+    gate: ['Dispara a los prismas en rojo', 'Shoot the prisms when red'],
+    beyond: ['Cruza el portón', 'Go through the gate'],
+    chase: ['Esquiva los obstáculos sobre el tronco', 'Dodge obstacles on the log'],
+    roots: ['Activa los tres sellos del puente de raíces', 'Activate the three seals of the root bridge'],
+  };
+  const rayHit = new THREE.Vector3(), probe = new THREE.Sphere();
+  const cameraTarget = new THREE.Vector3(), aimDirection = new THREE.Vector3();
+  const groundHip = new THREE.Vector3(), saddleHip = new THREE.Vector3();
+  const transferRotation = new THREE.Quaternion();
+  const stirrupTarget = new THREE.Vector3(), liftKnee = new THREE.Vector3();
+  const swingFoot = new THREE.Vector3();
+  let art, artLoading, mount, mountLoading;
+
+  function gems(parent, offsets, size, front) {
+    return crossingDiamonds(parent.d / DZ, parent.x / BWW, offsets, size, front)
+      .map(gem => ({ ...gem, d: gem.d * DZ, x: WX(gem.lx), kind:'gem', parent, radius: size * 1.13 }));
+  }
+  function initialize(T) {
+    moveTo(T, 0, 2);
+    const cages = [[-3.18,12],[3.18,17],[-3.18,25],[3.18,30]].map(([x,d], index) => {
+      const cage = { x, d, index, type:'cage', reward:'elves', prisoners:1, lx:x/BWW, openedAt:null, flash:0 };
+      cage.locks = gems(cage, [[-.85,1.99],[.85,1.99],[-.85,.66],[.85,.66]], .26, 1.82);
+      cage.diamonds = cage.locks;
+      return cage;
+    });
+    T.refuge.journey = {
+      phase:'rescue', phaseAt:0, cages, riders:[], fallenEagles:[], bird:null, birds:0, birdAt:118,
+      horseAt:76, horseRun:{ x:0, distance:76, yaw:0, elapsed:0, phase:0, fromPhase:0, jumpTime:null, jumpQueuedUntil:-Infinity },
+      rideStart:77, barriers:[], fieldIndex:0, bounce:[], grace:0, gate:null, prisms:[],
+      seals:[], rootsAt:null, gap:null, rootStart:null, onLog:false, chaseAge:0,
+    };
+    checkpoint(T, 0, 2);
+    prepareRefugeBosses();
+    preload();
+  }
+  function preload() {
+    if (!renderer) return;
+    mountLoading ??= horseMount.getModels().then(asset=>{mount=asset;}).catch(error=>{
+      mountLoading=null;
+      console.warn('Refuge horse', error);
+    });
+    if (!art) art = makeArt();
+    artLoading ??= new THREE.GLTFLoader().parseAsync(glbBuffer(window.REFUGE_JOURNEY_GLB),'').then(({scene})=>{
+      const source = name => {
+        const node = scene.getObjectByName(name);
+        if (!node) throw Error('Missing Blender asset '+name);
+        return node;
+      };
+      for (const group of art.barricades) group.add(source('Barricada').clone());
+      art.log.add(source('Tronco').clone());
+      art.roots.add(source('Raices').clone());
+      art.fracture.add(source('Derrumbe').clone());
+      art.lip.add(source('Borde').clone());
+      art.nearLip.add(source('Borde').clone());
+      for (const pedestal of art.pedestals) pedestal.add(source('Pedestal_del_prisma').clone());
+      art.meeting.add(source('Arco_de_las_guardianas').clone());
+      for (const beam of art.fracture.children[0].children) {
+        if (!beam.name.startsWith('Dovela_')) continue;
+        art.slabs.push({ beam, position:beam.position.clone() });
+      }
+      for (const group of [...art.barricades, ...art.pedestals, art.log, art.roots, art.fracture, art.lip, art.nearLip, art.meeting])
+        group.traverse(o=>{if(o.isMesh) o.receiveShadow=true;});
+    }).catch(error=>{artLoading=null; console.warn('Refuge route art',error);});
+  }
+  function phase(T, name) {
+    const R = J(T);
+    R.phase=name;
+    R.phaseAt=T.t;
+    T.arrows.length=0;
+    R.bounce.length=0;
+    events.push({ refugeJourney:name, d:metres(T), t:T.t });
+  }
+  function checkpoint(T, x=lane(T), d=metres(T)) {
+    J(T).safe={ x,d,chaseAge:J(T).chaseAge };
+  }
+  function hurt(T, message) {
+    if (T.t < J(T).grace || T.crossing.death || T.end) return;
+    loseCrossingLife(T, message);
+  }
+  function respawn(T) {
+    const C=T.crossing, R=J(T), { x,d,chaseAge }=R.safe;
+    const exhausted = T.lives === 0;
+    if (exhausted) T.lives=LEVEL_LIVES;
+    refugeChapter.spend(T);
+    C.safeD=d/DZ;
+    C.safeLx=x/BWW;
+    respawnCrossing(T);
+    R.chaseAge=chaseAge;
+    if (R.phase==='chase') C.yaw=0;
+    R.grace=T.t+1.55;
+    R.horseRun.jumpTime=null;
+    R.horseRun.jumpQueuedUntil=-Infinity;
+    if (R.phase==='ride' || R.phase==='chase') {
+      const first=R.phase==='ride'?R.rideStart+13:R.chaseStart+chaseLead;
+      R.fieldIndex=Math.max(0,Math.ceil((d-first)/hurdleStep));
+      R.barriers.length=0;
+    }
+    R.bounce.length=0;
+    for (const e of R.riders) { e.attack=null; e.next=T.t+1.9+e.index*.67; }
+    if (R.bird) { R.bird.dive=null; R.bird.next=T.t+2.1; }
+    events.push({ refugeCheckpoint:R.phase, lives:T.lives, exhausted, t:T.t });
+  }
+  const targetDepth = e => e.zDepth ?? e.d;
+  function intact(e) { return e.hitAt === null; }
+  function targets(T) {
+    const R=J(T);
+    switch (R.phase) {
+      case 'rescue': return R.cages.flatMap(e=>e.locks.filter(intact));
+      case 'riders': return alive(R.riders);
+      case 'ride': return R.bird && !R.bird.dead ? [R.bird] : [];
+      case 'gate': return R.prisms.every(e=>e.dead) ? R.gate.locks.filter(intact) : alive(R.prisms);
+      case 'roots': return R.seals.filter(intact);
+      default: return [];
+    }
+  }
+  function aim(T, ray) {
+    let closest=57, target=null;
+    for (const e of targets(T)) {
+      probe.center.set(e.x, e.h, -targetDepth(e));
+      probe.radius=e.radius+.11;
+      if (!ray.intersectSphere(probe,rayHit)) continue;
+      const distance=ray.origin.distanceTo(rayHit);
+      if (distance>=closest) continue;
+      closest=distance; target=e;
+    }
+    if (target) return {lx:target.x/BWW,d:targetDepth(target)/DZ,h:target.h,refugeTarget:target};
+    ray.at(closest,rayHit);
+    return {lx:rayHit.x/BWW,d:-rayHit.z/DZ,h:rayHit.y};
+  }
+  function aimHint(T) {
+    const depth=metres(T), x=lane(T);
+    let best=null, score=Infinity;
+    for (const e of targets(T)) {
+      const distance=targetDepth(e)-depth;
+      if (distance<-.2 || distance>31) continue;
+      const value=distance+.63*Math.abs(e.x-x);
+      if (value>=score) continue;
+      score=value; best=e;
+    }
+    return best;
+  }
+  function shoot(T, requested) {
+    const C=T.crossing, depth=metres(T);
+    if (!requested || !shootable(T) || C.aim || T.t-C.shotAt<.30 || T.arrows.length>=18) return;
+    const hint=requested===true ? aimHint(T) : null;
+    if (hint) requested={lx:hint.x/BWW,d:targetDepth(hint)/DZ,h:hint.h,refugeTarget:hint};
+    if (requested!==true && requested.d*DZ<depth-.3) return;
+    fireCrossingArrow(T,requested);
+    const arrow=T.arrows.at(-1);
+    arrow.expiresAt=T.t+clamp(arrow.remaining+.12,1.25,2.7);
+  }
+  function hit(T,e,arrow) {
+    const R=J(T), { x,h }=e, d=targetDepth(e), [sx,sy]=sp(x/BWW,d/DZ,h);
+    if (e.kind==='prism' && isYellow(e,T.t)) {
+      const x0=lane(T), d0=metres(T);
+      const distance=Math.hypot(x0-x,d0-d);
+      const duration=clamp(distance/20,.77,1.60);
+      const reflected={ x,d,h,x0,d0,at:T.t,until:T.t+duration,duration,arrow };
+      R.bounce.push(reflected);
+      arrow.reflected=true;
+      arrow.target=null;
+      sfx('runeBad');
+      events.push({ refugePrism:'reflected', index:e.index, t:T.t });
+      return;
+    }
+    burst(sx,sy, e.kind==='gem'?12:8, e.kind==='prism'?'#ff9474':'#ffcf89',178,.38,2.65,'shard');
+    if (e.refugeRider || e.kind==='forestEagle') {
+      e.hp--;
+      e.flash=.125;
+      playCombat('wood',.43,0,'splinter',.95);
+      if (e.hp>0) return;
+      if (e.refugeRider) {
+        killEnt(e,false);
+        events.push({refugeRiderDefeated:e.index+1,t:T.t});
+      } else {
+        e.dead=true; e.deathAt=T.t;
+        R.fallenEagles.push(e);
+        R.birds++;
+        if (R.birds===1) {
+          R.birdAt=Math.max(163,metres(T)+52);
+          checkpoint(T,0,metres(T)+2);
+        }
+        events.push({refugeEagleDefeated:R.birds,t:T.t});
+      }
+      return;
+    }
+    if (e.kind==='prism') {
+      e.dead=true;
+      sfx('fortressGem');
+      events.push({ refugePrism:'broken', index:e.index, t:T.t });
+      return;
+    }
+    e.hitAt=T.t;
+    sfx('fortressGem');
+    const parent=e.parent;
+    if (!parent || parent.locks.some(intact)) return;
+    parent.openedAt=T.t;
+    if (parent.type==='cage') {
+      sfx('archersJoin');
+      events.push({refugeArcherFreed:parent.index+1,t:T.t});
+    } else {
+      sfx('fortressPortcullis');
+      shake(3,.36);
+      events.push({refugeGateOpened:6,t:T.t});
+    }
+  }
+  function arrows(T,dt) {
+    const R=J(T), candidates=targets(T);
+    for (const a of T.arrows) {
+      if (a.reflected || a.dead) continue;
+      const px=WX(a.lx), y=a.h, pz=a.d*DZ;
+      a.lx+=a.vlx*dt; a.h+=a.vh*dt; a.d+=a.vd*dt;
+      const dx=WX(a.lx)-px, dy=a.h-y, dz=a.d*DZ-pz, length=dx*dx+dy*dy+dz*dz;
+      let first=null, before=Infinity;
+      for (const e of candidates) {
+        if (e.dead || e.hitAt!=null) continue;
+        const { x,h }=e, d=targetDepth(e);
+        const u=clamp(((x-px)*dx+(h-y)*dy+(d-pz)*dz)/Math.max(.00001,length),0,1);
+        if (u>=before || Math.hypot(x-px-dx*u,h-y-dy*u,d-pz-dz*u)>e.radius) continue;
+        before=u; first=e;
+      }
+      if (first) {
+        hit(T,first,a);
+        if (!a.reflected) a.dead=true;
+      } else if (T.t>=a.expiresAt || a.h<-.30) a.dead=true;
+    }
+    R.bounce=R.bounce.filter(reflected=>{
+      const {x,d,h,x0,d0,at,until,duration,arrow}=reflected, p=clamp((T.t-at)/duration,0,1);
+      arrow.lx=lerp(x,x0,p)/BWW; arrow.d=lerp(d,d0,p)/DZ;
+      arrow.h=lerp(h,.10,p)+2.12*4*p*(1-p);
+      arrow.vlx=(x0-x)/(BWW*duration); arrow.vd=(d0-d)/(DZ*duration);
+      arrow.vh=(.10-h+8.48*(1-2*p))/duration;
+      if (T.t<until) return true;
+      arrow.dead=true;
+      const [sx,sy]=sp(x0/BWW,d0/DZ,.18);
+      burst(sx,sy,10,'#ffe17d',160,.29,2.15,'shard');
+      if (Math.hypot(x0-lane(T),d0-metres(T))<1.05 && T.crossing.lift<.64)
+        hurt(T,say('Te alcanzó tu flecha reflejada','Your reflected arrow hit you'));
+      events.push({refugeReflectedArrowLanded:true,t:T.t});
+      return false;
+    });
+    T.arrows=T.arrows.filter(a=>!a.dead);
+  }
+
+  function spawnRiders(T) {
+    const R=J(T);
+    R.riders=[[-3.8,57],[3.7,62],[-1.52,68],[1.73,72]].map(([x,d],index)=>{
+      const e=spawnOrc('wolf',x/BWW);
+      return Object.assign(e,{ lx:x/BWW,x, d:d/DZ,zDepth:d,h:1.73,radius:1.18,kind:'wolf',refugeRider:true,
+        hp:3,max:3,lane:x,index,runMoving:true,next:T.t+1.8+index*1.35,attack:null,yaw:0 });
+    });
+  }
+  function riders(T,dt) {
+    const R=J(T), depth=metres(T);
+    for (const e of alive(R.riders)) {
+      e.flash=Math.max(0,e.flash-dt);
+      const retreat=e.zDepth>depth+12;
+      if (!e.attack && T.t>=e.next && e.zDepth-depth<21 && !R.riders.some(r=>r.attack))
+        e.attack={ at:T.t,x:lane(T),d:depth,fromX:e.x,fromD:e.zDepth,struck:false };
+      const attack=e.attack;
+      let x,d;
+      if (attack) {
+        const age=T.t-attack.at, sprint=smoothstep(age,.61,1.25), loop=smoothstep(age,1.32,2.65);
+        x=lerp(lerp(attack.fromX,attack.x,sprint),e.lane,loop);
+        d=lerp(lerp(attack.fromD,attack.d+.10,sprint),depth+14.5,loop);
+        if (!attack.growled && age>=.90) {
+          attack.growled=true;
+          if (audio?.clips.hyenaSnarl && soundAllowed('refugeHyenaWindup',.15))
+            playSample(audio.clips.hyenaSnarl,.38,0,.79+e.index*.024,.34);
+        }
+        if (!attack.struck && age>=biteAt) {
+          attack.struck=true;
+          if (soundAllowed('refugeHyenaBite',.15)) {
+            if (audio?.clips.hyenaSnarl) playSample(audio.clips.hyenaSnarl,.58,0,1.15,.22);
+            playCombat('body',.34,0,'body',1.39);
+            playCombat('splinter',.23,.016,'splinter',1.45);
+          }
+          events.push({refugeHyenaBite:e.index,t:T.t});
+          if (Math.hypot(lane(T)-attack.x,depth-attack.d)<1.37 && T.crossing.lift<.81)
+            hurt(T,say('Un jinete alcanzó a la arquera','A rider hit the archer'));
+        }
+        if (age>=2.65) { e.attack=null; e.next=T.t+2.1+e.index*.47; }
+      } else {
+        x=lerp(e.x,e.lane+.45*Math.sin(T.t*1.48+e.index),Math.min(dt*2,1));
+        d=retreat ? Math.max(depth+12,e.zDepth-3.74*dt) : lerp(e.zDepth,depth+12,Math.min(dt*1.4,1));
+      }
+      const travelled=Math.hypot(x-e.x,d-e.zDepth);
+      const yaw=clamp(Math.atan2(lane(T)-x,Math.max(2.7,d-depth)),-.93,.93);
+      e.yaw=lerp(e.yaw,yaw,1-Math.exp(-dt*9));
+      e.runDistance+=travelled;
+      e.ph+=dt*1.16;
+      Object.assign(e,{x,zDepth:d,lx:x/BWW,d:d/DZ});
+    }
+  }
+  function spawnBird(T) {
+    const R=J(T), d=metres(T)+14;
+    const e={kind:'forestEagle',type:'eagle',index:R.birds,x:R.birds?2.2:-2.2,lx:0,d:d/DZ,zDepth:d,h:3.25,
+      hp:3,max:3,flash:0,radius:1.06,next:T.t+2.55,dive:null,bank:0,pitch:0,yaw:0};
+    T.ents.push(e);
+    R.bird=e;
+    events.push({refugeBlackEagle:R.birds+1,t:T.t});
+  }
+  function eagle(T,dt) {
+    const R=J(T), e=R.bird, depth=metres(T);
+    if (!e || e.dead) return;
+    e.flash=Math.max(0,e.flash-dt);
+    if (!e.dive && T.t>=Math.max(e.next,R.grace)) {
+      e.dive={ at:T.t,x:lane(T),d:depth+ridePace*1.26,fx:e.x,fd:e.zDepth,fh:e.h,hit:false };
+      sfx('eagleCry');
+    }
+    const a=e.dive;
+    if (a) {
+      const age=T.t-a.at, dive=smoothstep(age,.43,1.26), climb=smoothstep(age,1.28,2.12);
+      e.x=lerp(a.fx,a.x,dive)+climb*(e.index?2:-2);
+      e.zDepth=lerp(a.fd,a.d,dive)+climb*20;
+      e.h=lerp(a.fh,2.15,dive)+climb*2.12;
+      e.pitch=.57*(smoothstep(age,.35,.73)-smoothstep(age,1.23,1.37))-.57*(smoothstep(age,1.33,1.47)-climb);
+      if (!a.hit && age>=1.26) {
+        a.hit=true;
+        if (Math.hypot(lane(T)-a.x,depth-a.d)<1.50)
+          hurt(T,say('El águila alcanzó al caballo','The eagle hit the horse'));
+      }
+      if (age>=2.12) {e.dive=null;e.next=T.t+3.1;}
+    } else {
+      const p=Math.min(1,dt*3.9), wave=T.t*1.45+e.index*2.05;
+      e.x=lerp(e.x,Math.sin(wave)*2.61,p);
+      e.zDepth=lerp(e.zDepth,depth+13+2*Math.cos(wave),p);
+      e.h=lerp(e.h,3.68+.49*Math.sin(wave),p);
+      e.pitch=lerp(e.pitch,0,p);
+    }
+    e.lx=e.x/BWW; e.d=e.zDepth/DZ; e.bank=Math.cos(T.t*2.2)*.25;
+  }
+  function nextBarricades(T,d,start,finish) {
+    const R=J(T);
+    const pattern=[-1,1,-1,0,1,-1,1,0,1,-1,1,-1];
+    let next=start+R.fieldIndex*hurdleStep;
+    while (next<Math.min(d+46,finish)) {
+      const i=R.fieldIndex++, side=pattern[i%pattern.length];
+      const byRail=R.phase==='ride';
+      const x=side ? side*(byRail ? BWW-1.96+(i%3)*.10 : 2.5+(i%3)*.31) : .23*Math.sin(i);
+      R.barriers.push({x,d:next,angle:side*.14+Math.sin(i)*.11,hit:false});
+      next=start+R.fieldIndex*hurdleStep;
+    }
+    R.barriers=R.barriers.filter(b=>b.d>d-34);
+  }
+  function checkBarricades(T,prior,d,jump) {
+    for (const hurdle of J(T).barriers) {
+      if (prior>hurdle.d || d<hurdle.d || hurdle.hit) continue;
+      hurdle.hit=true;
+      if (Math.abs(lane(T)-hurdle.x)>2.03) continue;
+      if (jump) { events.push({ refugeBarricadeJump:true,t:T.t }); continue; }
+      if (T.t<J(T).grace) continue;
+      hurt(T,say('Chocaste contra una barricada','You hit a barricade'));
+      return;
+    }
+  }
+  function gallop(T,dt,action,side,forward) {
+    const C=T.crossing,R=J(T), run=R.horseRun, d=metres(T), x=lane(T);
+    const n=d+dt*(ridePace+Math.max(forward,0)*.85);
+    const steer=clamp(x+side*dt*5.75,-BWW+.65,BWW-.65);
+    moveTo(T,steer,n);
+    const { duration, landingPhase, buffer }=horseLevel.mountedJump;
+    if (R.exitRide && n>=R.exitRide) run.jumpQueuedUntil=-Infinity;
+    else if (action) run.jumpQueuedUntil=T.t+buffer;
+    if (run.jumpTime!==null) {
+      run.jumpTime+=dt;
+      if (run.jumpTime>=duration) {
+        run.jumpTime=null;
+        run.phase=(mount?.gallop.getClip().duration??1)*.36;
+      }
+    }
+    if (run.jumpTime===null && T.t<=run.jumpQueuedUntil) {
+      run.jumpTime=0;
+      run.fromPhase=run.phase;
+      run.jumpQueuedUntil=-Infinity;
+    }
+    const p=run.jumpTime===null?0:run.jumpTime/duration*landingPhase;
+    C.lift=.78*smoothstep(p,.14,.51)*(1-smoothstep(p,.54,landingPhase));
+    run.phase=(run.phase+(n-d)/4.45)%(mount?.gallop.getClip().duration??1);
+    run.elapsed=Math.min(.65,run.elapsed+dt);
+    run.yaw=lerp(run.yaw,clamp(-Math.atan2(steer-x,n-d),-.70,.70),Math.min(1,dt*7));
+    C.yaw=run.yaw;
+    nextBarricades(T,n,R.rideStart+13,Infinity);
+    checkBarricades(T,d,n,p>.22&&p<.75);
+    if (C.death) return;
+    if ((!R.bird || R.bird.dead) && R.birds<2 && n>=R.birdAt) spawnBird(T);
+    if (R.bird) eagle(T,dt);
+    if (C.death) return;
+    if (R.birds===2 && !R.exitRide) {
+      R.exitRide=Math.max(n+19,190);
+      planGate(T,R.exitRide);
+      checkpoint(T,0,n+2);
+    }
+    if (R.exitRide && n>=R.exitRide && run.jumpTime===null) {
+      const stepSide=steer < .25 ? 1 : -1;
+      R.cut={d:n,x:steer,yaw:run.yaw,side:stepSide};
+      R.horseExit={...R.cut,at:T.t};
+      R.horseAt=n;
+      moveTo(T,steer,n);
+      phase(T,'dismount');
+    }
+  }
+  function isYellow(e,t) { return euclideanModulo(t-e.started+e.index*.61,3.1)<1.62; }
+  function planGate(T,d) {
+    const R=J(T);
+    R.prisms=[[-3.06,23],[2.96,30],[0,37]].map(([x,along],index)=>({
+      kind:'prism',x,d:d+along,h:1.96,radius:.50,index,started:T.t,dead:false,
+    }));
+    const gate={type:'gate',x:0,d:d+45,openedAt:null};
+    const sockets=[[-3.00,1.17],[-3.00,2.57],[3.00,1.17],[3.00,2.57],[0,.60],[0,3.27]];
+    gate.locks=gems(gate,sockets,.32,.72);
+    R.gate=gate;
+  }
+  function startChase(T) {
+    const R=J(T), d=metres(T);
+    R.chaseStart=d;
+    R.gap=d+chasePace*chaseTime+3.1;
+    R.rootStart=R.gap+26;
+    R.chaseAge=0;
+    R.fieldIndex=0;
+    R.barriers.length=0;
+    R.giants=[];
+    R.cut={x:lane(T),d,yaw:T.crossing.yaw};
+    T.crossing.walkBlend=0;
+    T.crossing.lift=0;
+    phase(T,'turn');
+    checkpoint(T,0,d);
+  }
+  function callGiants(T, index, distant) {
+    playCyclopsRoar(distant ? .59 : .87);
+    events.push({refugeGiantCall:index+1,distant,t:T.t});
+  }
+  function revealGiants(T,dt,age) {
+    const R=J(T),C=T.crossing;
+    for (const [i,entry] of [1.12,1.55].entries()) {
+      if (age<entry) continue;
+      if (!R.giants[i]) {
+        const stride=i*1.53;
+        const e={type:'boss',kind:'cyclops',refugeBoss:true,refugeSlot:i+1,
+          lx:((i?2.43:-2.43)+.64*Math.sin(stride*.69))/BWW,
+          d:(R.chaseStart-20.5-i*2.6+2.1*Math.sin(stride*.66))/DZ,
+          yaw:Math.PI,walkPhase:i*.27,healthHeight:CYCLOPS_HEIGHTS[i+1],hp:1,max:1,hw:.29,dep:8,flash:0,roar:{age:0}};
+        T.ents.push(e);
+        R.giants.push(e);
+        events.push({refugeGiantAppeared:i+1,t:T.t});
+      }
+      const e=R.giants[i];
+      if (!e.roar) continue;
+      if (e.roar.age<BOSS_ROAR.sound && e.roar.age+dt>=BOSS_ROAR.sound) callGiants(T,i,false);
+      e.roar.age+=dt;
+      if (e.roar.age>=BOSS_ROAR.finish) e.roar=null;
+    }
+    const board=smoothstep(age,2.38,3.75);
+    moveTo(T,lerp(R.cut.x,0,board),R.cut.d);
+    C.yaw=lerp(R.cut.yaw,0,board);
+    C.lift=boardHeight*board;
+    C.walkBlend=smoothstep(age,2.38,2.61)*(1-smoothstep(age,3.45,3.75));
+    C.stride+=dt*C.walkBlend*1.5;
+    if (age>=revealTime) {
+      R.onLog=true; C.lift=0; C.walkBlend=0;
+      phase(T,'chase');
+    }
+  }
+  function chase(T,dt,action,side) {
+    const C=T.crossing,R=J(T),d=metres(T),x=lane(T);
+    R.chaseAge=Math.min(chaseTime,R.chaseAge+dt);
+    const n=R.chaseStart+chasePace*R.chaseAge;
+    moveTo(T,clamp(x-side*dt*6.0,-BWW+.61,BWW-.61),n);
+    C.lean=lerp(C.lean,side,Math.min(dt*10,1));
+    const jump=advanceCrossingJump(T,dt,action,false);
+    C.lift=jump.lift;
+    nextBarricades(T,n,R.chaseStart+chaseLead,R.gap-6);
+    checkBarricades(T,d,n,C.lift>.72);
+    if (C.death) return;
+    for (const [i,e] of R.giants.entries()) {
+      const pace=R.chaseAge*2.24+i*1.53;
+      e.d=(n-20.5-i*2.6+2.1*Math.sin(pace*.66))/DZ;
+      e.lx=((i?2.43:-2.43)+.64*Math.sin(pace*.69))/BWW;
+      e.walkPhase+=dt*lerp(1.29,2.07,smoothstep(R.chaseAge,0,.77));
+    }
+    if (Math.floor((R.chaseAge+.001)/10)>Math.floor((R.safe.chaseAge+.001)/10))
+      checkpoint(T,0,n);
+    if (R.chaseAge>=chaseTime-1e-6) {
+      R.chaseAge=chaseTime;
+      R.cut={d:n,x:lane(T)};
+      C.jumpAge=null;
+      phase(T,'collapse');
+    }
+  }
+  function setRootSeals(T) {
+    const R=J(T), gap=R.gap;
+    R.seals=[[-2.05,R.rootStart-1.1,1.36],[2.05,R.rootStart-1.1,1.36],[0,R.rootStart+7.5,2.50]]
+      .map(([x,d,h])=>({x,d,h,kind:'gem',hitAt:null,radius:.43,parent:null}));
+    moveTo(T,0,gap+10);
+    T.crossing.lift=0; T.crossing.lean=0; T.crossing.jumpBlend=0;
+    R.onLog=false;
+    checkpoint(T);
+    phase(T,'roots');
+  }
+  function cinematics(T,dt) {
+    const R=J(T),C=T.crossing,age=T.t-R.phaseAt;
+    if (R.phase==='mount') {
+      const approach=smoothstep(age,0,mountStart);
+      moveTo(T,lerp(R.cut.x,R.cut.side*.91,approach),lerp(R.cut.d,R.horseAt-.13,approach));
+      C.yaw=lerp(R.cut.yaw,R.cut.side*.82,approach);
+      C.walkBlend=smoothstep(age,0,.13)*(1-smoothstep(age,.48,mountStart));
+      C.stride+=dt*C.walkBlend*1.6;
+      if (age>=mountEnd) {
+        moveTo(T,0,R.horseAt); C.yaw=0; C.walkBlend=0;
+        phase(T,'ride'); checkpoint(T,0,77);
+      }
+    } else if (R.phase==='dismount') {
+      const foot=R.cut.x+R.cut.side*1.04;
+      const forward=smoothstep(age,1.47,dismountEnd);
+      moveTo(T,lerp(foot,foot-R.cut.side*.19,forward),R.cut.d+.12+1.60*forward);
+      C.yaw=R.cut.side*-.60*(1-forward);
+      if (age>=1.60 && !R.cut.landed) {
+        R.cut.landed=true;
+        if (soundAllowed('refugeDismount',0)) playCombat('footfall',.37,0,'footfall',1.02);
+      }
+      if (age>=1.94 && !R.cut.departed) {R.cut.departed=true;neigh();}
+      if (age>=dismountEnd) {
+        C.walkBlend=0;
+        R.barriers.length=0;
+        checkpoint(T);
+        phase(T,'gate');
+      }
+    } else if (R.phase==='turn') {
+      revealGiants(T,dt,age);
+    } else if (R.phase==='collapse') {
+      const {gap}=R;
+      const approach=smoothstep(age,0,.82), leap=smoothstep(age,.82,2.38);
+      moveTo(T,lerp(R.cut.x,0,approach),lerp(R.cut.d,gap-.75,approach)+leap*8.6);
+      C.lift=3.12*4*leap*(1-leap);
+      for (const e of R.giants) {
+        const target=(gap-5.5-e.refugeSlot*.95)/DZ;
+        if (e.d>=target) continue;
+        e.d=Math.min(target,e.d+dt*8.0/DZ);
+        e.walkPhase+=dt*1.28;
+      }
+      if (!R.breakAt && age>=.57) {
+        R.breakAt=T.t;
+        playCombat('stoneCrash',1.15,0,'ogreFall',.61);
+        playCombat('splinter',.83,.15,'splinter',.72);
+        shake(8.7,.68);
+        kickDust(0,gap/DZ,3.1);
+        events.push({refugeBridgeCollapse:true,t:T.t});
+      }
+      if (!R.roared && age>=2.5) {
+        R.roared=true;
+        R.giants.forEach((e,i)=>{e.roar={age:0}; e.roarDelay=i*.35;});
+        events.push({refugeCyclopsRoars:2,t:T.t});
+      }
+      for (const e of R.giants) if (e.roar) {
+        e.roarDelay-=dt;
+        if (e.roarDelay>0) continue;
+        if (e.roar.age<BOSS_ROAR.sound && e.roar.age+dt>=BOSS_ROAR.sound) callGiants(T,e.refugeSlot-1,false);
+        e.roar.age+=dt;
+        if (e.roar.age>=BOSS_ROAR.finish) e.roar=null;
+      }
+      if (age>=5.05) setRootSeals(T);
+    } else if (R.phase==='reunion') {
+      const pace=smoothstep(age,.26,2.40);
+      moveTo(T,lerp(R.cut.x,0,pace),lerp(R.cut.d,R.cut.d+4.96,pace));
+      C.yaw=R.cut.yaw*(1-smoothstep(age,0,1.08));
+      C.bowPitch=.065;
+      C.walkBlend=smoothstep(age,0,.30)*(1-smoothstep(age,1.73,2.37));
+      C.stride+=dt*1.0;
+      if (age>=7.4 && !T.end) win();
+    }
+  }
+  function neigh() {
+    if (audio?.clips.horseNeigh) playCombat('horseNeigh',.93,0,'horseNeigh',1.01);
+  }
+  function slideAroundCages(T,oldX,oldD) {
+    let x=lane(T),d=metres(T);
+    const geometry=(IM.fortressCage?.geometry.attributes.position?.count?IM.fortressCage:IM.cage).geometry;
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    const {min,max}=geometry.boundingBox;
+    function outside(before,after,low,high) {
+      if (before<=low && after>low) return low;
+      if (before>=high && after<high) return high;
+      return after;
+    }
+    function slide(left,right,front,back) {
+      if (oldD>front && oldD<back) x=outside(oldX,x,left,right);
+      if (x>left && x<right) d=outside(oldD,d,front,back);
+    }
+    for (const cage of J(T).cages) {
+      slide(cage.x+min.x*CAGE_SCALE-cageClearance,cage.x+max.x*CAGE_SCALE+cageClearance,
+        cage.d-max.z*CAGE_SCALE-cageClearance,cage.d-min.z*CAGE_SCALE+cageClearance);
+      if (cage.openedAt===null) continue;
+      const age=T.t-cage.openedAt;
+      const angle=1.85*(1-(1-clamp(age/CAGE_SWING,0,1))**3);
+      const hinge=cage.x+CAGE_DOOR.x*CAGE_SCALE, front=cage.d-CAGE_DOOR.z*CAGE_SCALE;
+      const tip=hinge+CAGE_DOOR.width*CAGE_SCALE*Math.cos(angle);
+      slide(Math.min(hinge,tip)-cageClearance,Math.max(hinge,tip)+cageClearance,
+        front-CAGE_DOOR.width*CAGE_SCALE*Math.sin(angle)-cageClearance,front+cageClearance);
+    }
+    moveTo(T,x,d);
+  }
+  function update(T,dt,action,requested) {
+    const R=J(T), C=T.crossing, d=metres(T);
+    C.zoom=lerp(C.zoom,crossingZoomGoal,1-Math.exp(-dt*8.5));
+    R.fallenEagles=R.fallenEagles.filter(e=>T.t-e.deathAt<FOREST_EAGLES.fallTime);
+    if (C.death) {
+      if (T.t-C.death.at>=1.04) respawn(T);
+      return;
+    }
+    if (!controlled(T)) { cinematics(T,dt); return; }
+    const {side,forward}=horseLevel.controls();
+    if (isRide(R)) gallop(T,dt,action,side,forward);
+    else if (R.phase==='chase') chase(T,dt,action,side);
+    else {
+      const nextPrism=R.prisms.find(e=>!e.dead);
+      const max=R.phase==='rescue'?35 : R.phase==='riders'?61 : R.phase==='approach'?75 :
+        R.phase==='gate'?Math.min(R.gate.d-1.38,(nextPrism?.d??Infinity)-2.55) : R.phase==='beyond'?R.gate.d+11 :
+        R.rootsAt===null?R.rootStart-1.22:R.rootStart+16;
+      const min=R.phase==='gate'||R.phase==='beyond'?R.safe.d-2 : R.phase==='roots'?R.gap+8:1;
+      const oldX=lane(T);
+      horseLevel.advanceOnFoot(T,dt,action,side,forward,min,max);
+      if (R.phase==='rescue') slideAroundCages(T,oldX,d);
+      if (R.phase==='rescue' && R.cages.every(c=>c.openedAt!==null) && metres(T)>=33.0) {
+        spawnRiders(T); phase(T,'riders'); checkpoint(T);
+      } else if (R.phase==='riders') {
+        riders(T,dt);
+        if (R.riders.every(e=>e.dead)) { phase(T,'approach'); checkpoint(T); }
+      } else if (R.phase==='approach' && metres(T)>=73.15 && mount) {
+        const x=lane(T);
+        R.cut={d:metres(T),x,yaw:C.yaw,side:x>.28?1:-1};
+        Object.assign(C,{jumpAge:null,jumpBlend:0,jumpFrame:0,lift:0,runBlend:0,strafeBlend:0,backBlend:0,diagonalBlend:0});
+        neigh();
+        phase(T,'mount');
+      } else if (R.phase==='gate' && R.gate.openedAt!==null && T.t-R.gate.openedAt>.72) {
+        phase(T,'beyond'); checkpoint(T);
+      } else if (R.phase==='beyond' && metres(T)>=R.gate.d+9) startChase(T);
+      else if (R.phase==='roots') {
+        if (R.rootsAt===null && R.seals.every(e=>e.hitAt!==null)) {
+          R.rootsAt=T.t;
+          sfx('runeGood');
+          playCombat('woodCreak',.65,0,'splinter',.71);
+          events.push({refugeRootsBridge:true,t:T.t});
+        }
+        if (R.rootsAt!==null && metres(T)>R.rootStart-.8 && metres(T)<R.rootStart+7.75) {
+          const oldX=lane(T), end=R.rootStart+7.75, start=R.rootStart-.8;
+          if (T.t-R.rootsAt<1.62) moveTo(T,oldX,start);
+          else if (d<=start && Math.abs(oldX)>1.40) moveTo(T,oldX,start);
+          else moveTo(T,clamp(oldX,-1.34,1.34),Math.min(metres(T),end));
+        }
+        if (R.rootsAt!==null && metres(T)>=R.rootStart+13) {
+          R.cut={d:metres(T),x:lane(T),yaw:C.yaw};
+          phase(T,'reunion');
+          R.victoryMusicOffset=0;
+          events.push({refugeReunion:R.cages.filter(c=>c.openedAt!==null).length,t:T.t});
+        }
+      }
+    }
+    if (!C.death) { shoot(T,requested); arrows(T,dt); }
+  }
+
+  function cameraView(T) {
+    const R=J(T), C=T.crossing, d=metres(T), x=lane(T), age=T.t-R.phaseAt;
+    const tilt=R.phase==='turn'?Math.PI*smoothstep(age,.17,1.63):R.phase==='chase'?Math.PI:
+      R.phase==='collapse' ? Math.PI*(1-smoothstep(age,0,1.04)):0;
+    const mountView=R.phase==='mount'?smoothstep(age,0,mountEnd):R.phase==='dismount'?1-smoothstep(age,.14,dismountEnd):Number(isRide(R));
+    const transfer=R.phase==='mount'?smoothstep(age,.05,.64)*(1-smoothstep(age,2.02,mountEnd)):
+      R.phase==='dismount'?smoothstep(age,0,.40)*(1-smoothstep(age,1.67,dismountEnd)):0;
+    const cinema=R.phase==='collapse' || R.phase==='reunion';
+    const zoom=1+C.zoom*.40;
+    const flipped=smoothstep(tilt,0,Math.PI);
+    const reach=cinema ? 10.4 : 7.3+flipped*12.0+mountView*1.1;
+    const behind=reach*Math.cos(tilt);
+    const orbit=reach*Math.sin(tilt)+(R.phase==='collapse'?2.3*smoothstep(age,1.1,2.0):0);
+    const reunion=R.phase==='reunion'?smoothstep(age,2.05,4.2):0;
+    const riverShot=R.phase==='collapse'?smoothstep(age,.38,1.48)*(1-smoothstep(age,3.15,4.75)):0;
+    const shakeX=T.shakeM*(fxr()-.5)*.036, shakeY=T.shakeM*(fxr()-.5)*.033;
+    const viewX=lerp(R.phase==='dismount'?lerp(x,R.cut.x,mountView):x,0,flipped*.54);
+    const viewD=R.phase==='mount'||R.phase==='dismount'?lerp(d,R.horseAt,mountView):d;
+    camera.position.set(viewX+orbit*zoom+shakeX*(1-riverShot),
+      (cinema?4.51:3.76+mountView*.42+flipped*5.14)+reunion*.70+riverShot*.65+shakeY,
+      -viewD+behind*zoom+reunion*1.6);
+    cameraTarget.set(lerp(viewX,0,riverShot*.36+reunion*.60), 1.32+C.lift*.32+mountView*.68+riverShot*.30+flipped*.63,
+      -viewD-(2.9-flipped*2.15)*Math.cos(tilt)-reunion*3.6);
+    if (transfer>0) {
+      const {side,x}=R.cut, horseX=R.phase==='mount'?0:x;
+      const centre=lerp(horseX,lane(T),.44);
+      const mounting=R.phase==='mount';
+      camera.position.lerp(cutawayEye.set(centre+side*(mounting?5.82:3.65),3.26,-R.horseAt+(mounting?4.43:6.55)),transfer);
+      cameraTarget.lerp(cutawayTarget.set(centre,1.24,-R.horseAt-(mounting?.14:2.9)),transfer);
+    }
+    if (R.phase==='collapse') {
+      const sweep=smoothstep(age,.08,1.04)*(1-smoothstep(age,4.00,5.00));
+      const middle=lerp(d,R.gap-8.2,.47);
+      camera.position.lerp(cutawayEye.set(4.35,8.64,-middle-17.80),sweep);
+      cameraTarget.lerp(cutawayTarget.set(.20,2.75,-middle),sweep);
+    }
+    if (R.phase==='reunion') {
+      camera.position.x+=reunion*.52;
+      camera.position.z+=reunion*1.20;
+    }
+    camera.lookAt(cameraTarget);
+    camera.fov=cinema?50:lerp(49,59,flipped);
+    camera.zoom=1;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+  }
+
+  function makeArt() {
+    const field=new THREE.Group();
+    field.name='Camino del Refugio';
+    field.visible=false;
+    world.add(field);
+    function host(name) {
+      const group=new THREE.Group(); group.name=name; group.visible=false; field.add(group); return group;
+    }
+    const stoneMap=dawnPavingTex.clone();
+    stoneMap.wrapS=stoneMap.wrapT=THREE.RepeatWrapping;
+    stoneMap.needsUpdate=true;
+    const stone=new THREE.MeshStandardMaterial({map:stoneMap,color:0xa9abb5,roughness:.62});
+    stone.onBeforeCompile=shader=>{
+      shader.vertexShader='varying vec2 refugePaving;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        vec3 refugePoint=(modelMatrix*vec4(transformed,1.0)).xyz;
+        refugePaving=vec2(refugePoint.x/${BR_WIDTH.toFixed(4)}+0.5,refugePoint.z/${BR_LEN.toFixed(4)}+0.17);
+      `);
+      shader.fragmentShader='varying vec2 refugePaving;\n'+shader.fragmentShader.replace('#include <map_fragment>',
+        'diffuseColor *= texture2D(map, refugePaving);');
+    };
+    const water=new THREE.Mesh(new THREE.PlaneGeometry(184,175),riverMaterial);
+    water.rotation.x=-Math.PI/2; water.position.y=RIVER_Y; field.add(water);
+    const railMaterial=new THREE.MeshStandardMaterial({color:0x85818a,roughness:.88});
+    const floor=new THREE.BoxGeometry(1,1,1);
+    const railing=new THREE.Group();
+    if (dawnBridgeEdge) dawnBridgeEdge.addSpans(railing,dawnEdgeSpans(BR_WIDTH/2-.20,[[0,24]]));
+    else {
+      const parts=M();
+      for(const side of [-1,1]) add(parts,G.box,'#66636f',0,side*(BR_WIDTH/2-.19),.38,12,.59,.77,24);
+      railing.add(new THREE.Mesh(build(parts),MAT));
+    }
+    const tiles=Array.from({length:9},(_,i)=>{
+      const bed=new THREE.Mesh(floor,stone);
+      const border=railing.clone();
+      bed.name='Pavimento '+i;bed.receiveShadow=true;
+      field.add(bed,border);
+      return {bed,border};
+    });
+    const walls=Array.from({length:4},(_,i)=>{
+      const wall=new THREE.Mesh(floor,railMaterial);
+      wall.name='Contrafuerte '+i;
+      field.add(wall);
+      return wall;
+    });
+    const barricades=Array.from({length:9},(_,i)=>host('Barricada '+i));
+    const log=host('Tronco de la huida'), roots=host('Pasarela de raíces'), fracture=host('Dovelas del puente');
+    const lip=host('Borde opuesto'), nearLip=host('Borde del derrumbe');
+    const minerals=Array.from({length:26},()=>{
+      const group=host('Sello de cristal');
+      const shape=new THREE.OctahedronGeometry(1);
+      const gem=new THREE.Mesh(shape,new THREE.MeshStandardMaterial({color:0xfa525b,emissive:0xbb193f,
+        emissiveIntensity:.68,roughness:.24,metalness:.16}));
+      const bands=new THREE.Mesh(new THREE.TorusGeometry(.89,.044,4,8),new THREE.MeshStandardMaterial({
+        color:0xb58c67,metalness:.64,roughness:.45}));
+      group.add(bands,gem);
+      return {group,gem,bands};
+    });
+    const gates=M(), bars=M();
+    for(const side of [-1,1]) {
+      const x=side*(BWW-.35);
+      add(gates,G.box,'#817b88',0,x,1.90,0,.84,3.8,.90);
+      add(gates,G.box,'#a0989f',0,x,3.54,.11,1.05,.34,1.04);
+      add(gates,G.box,'#78717d',0,x,.22,.11,1.12,.40,1.04);
+    }
+    add(gates,G.box,'#827888',0,0,3.83,0,BR_WIDTH-.45,.48,.95);
+    for(let x=-BWW+.55;x<=BWW-.53;x+=.55) {
+      add(bars,G.box,'#3e404a',1,x,1.73,0,.10,3.50,.12);
+      add(bars,G.cone,'#b2865e',1,x,.08,.05,.12,.26,.12,0,0,Math.PI);
+    }
+    for(const y of [.54,1.89,3.44]) add(bars,G.box,'#534d62',1,0,y,0,BR_WIDTH-1.1,.15,.14);
+    const gate=host('Portón de los seis diamantes'), gateLift=new THREE.Mesh(build(bars),MAT);
+    gate.add(new THREE.Mesh(build(gates),MAT),gateLift);
+    const pedestals=Array.from({length:3},(_,i)=>host('Pedestal del prisma '+(i+1)));
+    const meeting=host('Mirador de las guardianas');
+    meeting.add(glow(0,5.9,-.62,8,0xffd791,.28));
+    return {field,water,tiles,walls,barricades,log,roots,fracture,lip,nearLip,minerals,gate,gateLift,pedestals,meeting,slabs:[],reunion:[]};
+  }
+
+  function spans(T) {
+    const R=J(T),d=metres(T);
+    const split=R.breakAt==null?[]:[[R.gap-1.46,R.gap+5.55]];
+    if (R.rootStart!==null) split.push([R.rootStart,R.rootStart+7.72]);
+    const start=Math.floor(d/24)*24-26;
+    let used=0;
+    for(let row=0;row<6;row++) {
+      const a=start+row*24,b=a+24;
+      let pieces=[[a,b]];
+      for(const [g0,g1] of split) pieces=pieces.flatMap(([u,v])=>
+        v<=g0||u>=g1?[[u,v]]:[[u,Math.min(v,g0)],[Math.max(u,g1),v]].filter(([x,z])=>z-x>.015));
+      for (const [u,v] of pieces) {
+        const {bed,border}=art.tiles[used++];
+        bed.visible=true;
+        bed.scale.set(BR_WIDTH,1.17,v-u);
+        bed.position.set(0,-.585,-(u+v)*.5);
+        border.visible=pieces.length===1 && v-u>23.99;
+        border.position.z=-v;
+      }
+    }
+    for(const {bed,border} of art.tiles.slice(used)) bed.visible=border.visible=false;
+    art.water.position.z=-d-24;
+    const column=Math.floor(d/37)*37;
+    for(let i=0;i<art.walls.length;i++) {
+      const support=art.walls[i], depth=column+(i-1)*37;
+      support.visible=split.every(([a,b])=>depth+2.0<a||depth-2.0>b);
+      support.position.set(0,(RIVER_Y-1.10)/2,-depth);
+      support.scale.set(BR_WIDTH*.72,-RIVER_Y-.86,3.85);
+    }
+  }
+  function drawGem(prop,e,t,shade,scale, pulse=true) {
+    prop.group.visible=true;
+    prop.group.position.set(e.x,e.h,-e.d);
+    prop.group.scale.setScalar(scale);
+    prop.group.rotation.y=Math.sin(t*2.9+e.d)*.24;
+    prop.gem.material.color.setHex(shade);
+    prop.gem.material.emissive.setHex(shade);
+    prop.gem.material.emissiveIntensity=pulse?.58+.20*Math.sin(t*5.2+e.x):.19;
+  }
+  function renderScenery(T) {
+    if (!art) return;
+    art.field.visible=active(T);
+    if (!active(T)) return;
+    const R=J(T), C=T.crossing, d=metres(T), age=T.t-R.phaseAt;
+    spans(T);
+    const morning=R.phase==='reunion'?smoothstep(age,1.4,3.9):0;
+    SUN.color.setHex(morning>.45?0xffd19e:0xb6cbfa);
+    SUN.intensity=lerp(.91,1.79,morning);
+    RIM.color.setHex(morning>.45?0xffb67f:0x9cb4fa);
+    RIM.intensity=lerp(.87,1.25,morning);
+    bridgeLight.color.setHex(morning>.45?0xf5dab8:0xb4c9eb);
+    bridgeLight.intensity=lerp(.83,1.09,morning);
+    world.fog.color.setHex(morning>.45?0x85727b:0x3a4969);
+    world.fog.near=42;world.fog.far=138;
+    world.background=morning>.45?dawnSky:fortressSky;
+    sunGlow.material.opacity=0;
+    renderRain(T,rainStreaks,rainRings,.70*(1-morning));
+    for (const m of art.minerals){m.group.visible=false;m.bands.visible=true;}
+    let used=0;
+    for(const cage of R.cages) if (Math.abs(cage.d-d)<38) for(const e of cage.locks) if (intact(e))
+      drawGem(art.minerals[used++],e,T.t,0xf74f66,e.size);
+    const gate=R.gate;
+    const gateNear=gate && Math.abs(gate.d-d)<79;
+    const ready=R.prisms.every(e=>e.dead);
+    art.gate.visible=Boolean(gateNear);
+    if(gateNear) {
+      art.gate.position.z=-gate.d;
+      const rise=gate.openedAt===null?0:smoothstep(T.t-gate.openedAt,.05,1.03);
+      art.gateLift.position.y=4.07*rise;
+      for (const e of gate.locks) if(intact(e))
+        drawGem(art.minerals[used++],e,T.t,ready?0xff7664:0x657081,e.size,ready);
+    }
+    for(const [i,e] of R.prisms.entries()) {
+      const near=Math.abs(e.d-d)<70;
+      art.pedestals[i].visible=near;
+      if (near) art.pedestals[i].position.set(e.x,0,-e.d);
+      if (!near || e.dead) continue;
+      const p=art.minerals[used++];
+      p.bands.visible=false;
+      drawGem(p,e,T.t,isYellow(e,T.t)?warningYellow:strikeRed,.46);
+    }
+    for(const e of R.seals) if(intact(e))
+      drawGem(art.minerals[used++],e,T.t,0xfed285,.40);
+    const nearby=R.barriers.filter(b=>b.d>d-12&&b.d<d+45);
+    for(const [i,group] of art.barricades.entries()) {
+      const b=nearby[i]; group.visible=!!b;
+      if (!b) continue;
+      group.position.set(b.x,0,-b.d);
+      group.rotation.y=b.angle;
+    }
+    const bringingLog=R.phase==='turn';
+    art.log.visible=R.onLog||bringingLog&&age>1.45;
+    if (art.log.visible) {
+      const ready=bringingLog?smoothstep(age,1.45,3.25):1;
+      art.log.position.set(lane(T)+(1-ready)*4.2,bringingLog?0:C.lift*.90,-d+(1-ready)*2.1);
+      art.log.rotation.set(bringingLog?0:-.052*C.lift,(1-ready)*.89,-C.lean*.20,'YXZ');
+    }
+    const nearBreak=R.breakAt!=null && Math.abs(R.gap-d)<35;
+    art.fracture.visible=art.lip.visible=art.nearLip.visible=nearBreak;
+    if(nearBreak) {
+      art.fracture.position.z=-R.gap+.035;
+      art.fracture.scale.x=BR_WIDTH/11.12;
+      art.lip.position.z=-(R.gap+4.39);
+      art.lip.scale.x=BR_WIDTH/11.12;
+      art.nearLip.position.z=-(R.gap-.25);
+      art.nearLip.rotation.y=Math.PI;
+      art.nearLip.scale.x=BR_WIDTH/11.12;
+      for(const [i,{beam,position}] of art.slabs.entries()){
+        const drop=Math.max(0,T.t-R.breakAt-(i%4)*.16);
+        beam.visible=drop<2.42;
+        beam.position.set(position.x+(i-3.5)*.095*drop,position.y-5.3*drop*drop,position.z+drop*(.62+i*.19));
+        beam.rotation.set(drop*(.66+i*.11),drop*.24,drop*(i-3.5)*.23);
+      }
+    }
+    art.roots.visible=R.rootsAt!==null;
+    if (art.roots.visible) {
+      const rise=smoothstep(T.t-R.rootsAt,0,1.62);
+      art.roots.position.set(0,-(1-rise)*3.35,-(R.rootStart+3.86));
+      art.roots.scale.set(.83+.17*rise,1,1.02);
+    }
+    const archDepth=R.rootStart===null?Infinity:R.rootStart+19.6;
+    art.meeting.visible=Number.isFinite(archDepth);
+    if(art.meeting.visible) art.meeting.position.z=-archDepth;
+    renderReunion(T);
+    renderMount(T);
+  }
+  function renderReunion(T) {
+    const R=J(T), visible=R.phase==='reunion' && R.cages.every(c=>c.openedAt!==null);
+    if (visible && !art.reunion.length) {
+      const rig=RIGS.find(r=>r.spec.crossingActor);
+      if (rig) for (let i=0;i<4;i++) {
+        const group=new THREE.Group();
+        group.name='Arquera rescatada '+(i+1);
+        group.scale.setScalar(MS);
+        art.field.add(group);
+        const {actor,bones}=cloneVolcanicMount(rig,group);
+        const mixer=new THREE.AnimationMixer(actor);
+        const idle=mixer.clipAction(rig.act.crossingIdle.getClip()).play();
+        const walk=mixer.clipAction(rig.act.crossingWalk.getClip()).play();
+        art.reunion.push({group,bones,mixer,idle,walk});
+      }
+    }
+    for (const [i,{ group,bones,mixer,idle,walk }] of art.reunion.entries()) {
+      group.visible=visible;
+      if (!visible) continue;
+      const t=T.t-R.phaseAt-[.16,.40,.02,.55][i];
+      const arrive=smoothstep(t,.33,2.81), forward=smoothstep(t,.44,3.08);
+      const walking=smoothstep(t,.31,.68)*(1-smoothstep(t,2.63,3.08));
+      const turn=smoothstep(t,.78,2.96);
+      const x=[-2.26,-1.13,1.13,2.26][i];
+      const side=Math.sign(x);
+      group.position.set(x+side*(i===0||i===3?1.35:1.82)*(1-arrive),0,-R.cut.d-lerp(1.50,4.96,forward));
+      group.rotation.y=-side*lerp(2.19,Math.PI,turn);
+      idle.setEffectiveWeight(1-walking);
+      walk.setEffectiveWeight(walking);
+      idle.time=euclideanModulo(t+i*.67,idle.getClip().duration);
+      walk.time=euclideanModulo((t+.08*i)*(1.12+i*.045),walk.getClip().duration);
+      mixer.update(0);
+      if (bones.Head) {
+        bones.Head.rotateY(side*.22*smoothstep(t,.49,.96)*(1-smoothstep(t,1.58,2.86)));
+        bones.Head.rotateX(-.084*turn+.025*Math.sin(t*2.4+i)*(1-walking));
+      }
+    }
+  }
+  function renderMount(T) {
+    if(!mount) return;
+    const R=J(T),C=T.crossing,d=metres(T),age=T.t-R.phaseAt, riding=isRide(R);
+    const waiting=['riders','approach','mount'].includes(R.phase);
+    const exiting=R.horseExit && T.t-R.horseExit.at<7.6;
+    const departing=R.phase==='dismount';
+    if(!waiting && !riding && !exiting) {
+      if(mount.actor.parent===art.field) mount.actor.visible=false;
+      return;
+    }
+    if(mount.actor.parent!==art.field) art.field.add(mount.actor);
+    mount.actor.visible=true;
+    const run=R.horseRun, profile=horseLevel.mountedJump;
+    const deathAge=C.death?T.t-C.death.at:null;
+    const boarding=R.phase==='mount'&&age>=mountStart;
+    const seated=riding && (deathAge===null||deathAge<.12);
+    const pivot=mount.riderPivot;
+    pivot.visible=seated||boarding||departing;
+    const jumpEnd=mount.jump.getClip().duration*profile.landingPhase;
+    const jumpTime=!riding||run.jumpTime===null?null:run.jumpTime/profile.duration*jumpEnd;
+    const exit=R.horseExit, exitAge=exiting?T.t-exit.at:0;
+    const braking=exiting?1-smoothstep(exitAge,0,.53):0;
+    const release=exiting?Math.max(0,exitAge-1.86):0;
+    const roll=exiting?.87*smoothstep(exitAge,0,.53):0;
+    const turnTime=1.29, turnRadius=1.02;
+    const turn=Math.PI*smoothstep(release,0,turnTime);
+    const departure=Math.max(0,release-turnTime)*7.1*smoothstep(release,turnTime,turnTime+.50);
+    const turnSide=exiting?(Math.abs(exit.x)>BWW-2.5?-Math.sign(exit.x):-exit.side):0;
+    const drift=exiting?Math.sin(exit.yaw)*roll:0;
+    const elapsed=exiting?Math.max(run.elapsed*braking,smoothstep(release,0,.42)):riding?run.elapsed:0;
+    pivot.position.set(0,.15,.03);
+    pivot.rotation.y=pivot.rotation.z=0;
+    pivot.scale.setScalar(1);
+    if (mount.stance) horseLevel.restoreArcherStance(mount.stance);
+    for (const pose of mount.transferPose??[]) pose.bone.quaternion.copy(pose.seated);
+    horseMount.renderRider({...run, x:riding?lane(T):exiting?exit.x-drift+turnSide*turnRadius*(1-Math.cos(turn)):0,
+      distance:riding?d:R.horseAt+roll+turnRadius*Math.sin(turn)-departure,
+      phase:exiting?(run.phase+roll*.17+release*.9)%mount.gallop.getClip().duration:run.phase,
+      elapsed,jumpTime,jumpEnd,floor:0,
+      yaw:riding?run.yaw:exiting?exit.yaw*braking-turnSide*turn:0,
+      collapse:deathAge===null?null:deathAge*2.1},mount);
+    let direction=null;
+    if (seated && crossingAimActive(C.aim)) {
+      const target=crossingAimPoint(T,C.aim);
+      direction=aimDirection.set(WX(target.lx)-lane(T),target.h-crossingBowHeight(C),d-target.d*DZ).normalize();
+    } else if (seated && T.t-C.shotAt<.30) {
+      direction=aimDirection.set(-Math.sin(C.shotYaw)*Math.cos(C.bowPitch),Math.sin(C.bowPitch),
+        -Math.cos(C.shotYaw)*Math.cos(C.bowPitch));
+    }
+    horseLevel.poseRefugeBow(T,mount,seated,direction);
+    if (boarding||departing) poseSaddleTransfer(T,R,age,boarding);
+  }
+  function poseSaddleTransfer(T,R,age,boarding) {
+    const rig=RIGS.find(r=>r.spec.crossingActor);
+    if (!rig) return;
+    const {riderPivot:pivot,riderBones:bones,actor}=mount;
+    const idle=rig.act.crossingIdle.getClip(), walk=rig.act.crossingWalk.getClip();
+    mount.transferPose??=Object.entries(bones).map(([name,bone])=>{
+      const track=clip=>clip.tracks.find(t=>t.name===rig.bones[name]?.name+'.quaternion')?.createInterpolant();
+      return {name,bone,seated:bone.quaternion.clone(),idle:track(idle),walk:track(walk)};
+    });
+    const side=R.cut.side;
+    const lift=boarding?smoothstep(age,1.00,1.74):1-smoothstep(age,.59,1.57);
+    const across=boarding?smoothstep(age,1.43,2.26):1-smoothstep(age,.65,1.41);
+    const turn=boarding?smoothstep(age,1.38,2.37):1-smoothstep(age,.48,1.28);
+    const saddle=boarding?smoothstep(age,1.32,mountEnd-.10):1-smoothstep(age,.37,1.50);
+    const brace=boarding?smoothstep(age,.72,.98)*(1-smoothstep(age,1.92,2.41)):
+      smoothstep(age,.43,.79)*(1-smoothstep(age,1.17,1.61));
+    const walking=boarding?0:smoothstep(age,1.51,1.80)*(1-smoothstep(age,2.43,dismountEnd));
+    const wave=boarding?smoothstep(age,1.34,1.70)*(1-smoothstep(age,1.92,2.38)):
+      smoothstep(age,.40,.68)*(1-smoothstep(age,.97,1.34));
+    const nearLeg=side>0?'Right':'Left';
+    const farLeg=side>0?'Left':'Right';
+    const stirrup=mount.reins.find(gear=>gear.foot===bones[nearLeg+'Foot'])?.stirrup;
+    if (stirrup) stirrup.getWorldPosition(stirrupTarget).y+=.073;
+    if (boarding && bones[farLeg+'Foot']) bones[farLeg+'Foot'].getWorldPosition(swingFoot);
+    for (const pose of mount.transferPose) {
+      const {name,bone,idle:idleTrack,walk:walkTrack,seated}=pose;
+      if (idleTrack) bone.quaternion.fromArray(idleTrack.evaluate(idle.duration*.31));
+      if (walkTrack && walking>0) bone.quaternion.slerp(transferRotation.fromArray(walkTrack.evaluate(euclideanModulo((age-1.52)*1.45,walk.duration))),walking);
+      bone.quaternion.slerp(seated,saddle);
+      if (name!==nearLeg+'UpLeg' && /UpLeg$/.test(name)) {bone.rotateX(-.28*wave);bone.rotateZ(-side*.26*wave);}
+      if (name==='Spine') bone.rotateX(.26*brace);
+      if (name==='Head') bone.rotateX(-.12*brace);
+    }
+    pivot.getWorldPosition(saddleHip);
+    const seatHeight=saddleHip.y;
+    const footX=boarding?side*.91:lane(T), footD=boarding?R.horseAt-.13:metres(T);
+    const standingScale=1+(1-saddle)*(rig.spec.height*MS/mount.riderHeight-1);
+    groundHip.set(footX,.94-.07*brace,-footD).lerp(saddleHip,across);
+    groundHip.y=lerp(.94-.09*brace,seatHeight,lift)+.23*wave;
+    groundHip.z+=.11*wave;
+    pivot.position.copy(pivot.parent.worldToLocal(groundHip));
+    pivot.scale.setScalar(standingScale);
+    pivot.rotation.x*=saddle;
+    pivot.rotation.y=side*(boarding?.82:-.60)*(1-turn);
+    pivot.rotation.z=-side*(boarding?.22:.15)*brace;
+    pivot.updateMatrixWorld(true);
+    const grounded=boarding?1-smoothstep(age,.94,1.13):smoothstep(age,1.43,1.63);
+    if (grounded>0 && bones.LeftToeBase && bones.RightToeBase) {
+      const toe=Math.min(bones.LeftToeBase.getWorldPosition(groundHip).y,bones.RightToeBase.getWorldPosition(saddleHip).y);
+      const correction=grounded*clamp(.052-toe,-.17,.22);
+      pivot.getWorldPosition(groundHip).y+=correction;
+      pivot.position.copy(pivot.parent.worldToLocal(groundHip));
+      pivot.updateMatrixWorld(true);
+    }
+    const hand=bones[nearLeg+'Hand'], arm=bones[nearLeg+'Arm'], forearm=bones[nearLeg+'ForeArm'];
+    if (hand && brace>.01) {
+      const grip=actor.localToWorld(groundHip.set(side*.27,seatHeight-.12,-.05));
+      const upper=arm.quaternion.clone(), lower=forearm.quaternion.clone();
+      aimVolcanicRiderArm(bones,nearLeg,side,grip);
+      arm.quaternion.slerp(upper,1-brace*.86);
+      forearm.quaternion.slerp(lower,1-brace*.86);
+    }
+    const plant=boarding?smoothstep(age,.77,1.02)*(1-smoothstep(age,1.67,2.14)):
+      smoothstep(age,.30,.62)*(1-smoothstep(age,.91,1.32));
+    if (stirrup && plant>.01) reachStirrup(bones,nearLeg,stirrupTarget,side,plant);
+    if (boarding && age>1.14&&age<2.48&&bones[farLeg+'Foot']) {
+      const over=smoothstep(age,1.39,2.34);
+      const arc=smoothstep(over,.10,.44)*(1-smoothstep(over,.68,1));
+      swingFoot.set(lerp(footX+side*.16,swingFoot.x,over),lerp(lerp(.18,swingFoot.y,over),seatHeight+.10,arc),
+        lerp(-footD+.15,swingFoot.z,over)+.29*arc);
+      const weight=smoothstep(age,1.14,1.43)*(1-smoothstep(age,2.20,2.48));
+      reachStirrup(bones,farLeg,swingFoot,-side,weight);
+    }
+    pivot.updateMatrixWorld(true);
+  }
+  function reachStirrup(bones,leg,target,side,weight) {
+    const thigh=bones[leg+'UpLeg'], shin=bones[leg+'Leg'], foot=bones[leg+'Foot'];
+    if (!thigh||!shin||!foot) return;
+    const upper=thigh.quaternion.clone(), lower=shin.quaternion.clone();
+    const a=thigh.getWorldPosition(groundHip).distanceTo(shin.getWorldPosition(liftKnee));
+    const b=liftKnee.distanceTo(foot.getWorldPosition(saddleHip));
+    const axis=aimDirection.subVectors(target,groundHip);
+    const distance=clamp(axis.length(),Math.abs(a-b)+.001,a+b-.001);
+    axis.normalize();
+    liftKnee.set(side*.36,.08,-1).addScaledVector(axis,-liftKnee.dot(axis)).normalize();
+    const along=(distance*distance+a*a-b*b)/(2*distance);
+    liftKnee.multiplyScalar(Math.sqrt(Math.max(0,a*a-along*along))).addScaledVector(axis,along);
+    aimBone(thigh,shin,liftKnee.x,liftKnee.y,liftKnee.z);
+    axis.multiplyScalar(distance).sub(liftKnee);
+    aimBone(shin,foot,axis.x,axis.y,axis.z);
+    thigh.quaternion.slerp(upper,1-weight);
+    shin.quaternion.slerp(lower,1-weight);
+  }
+  function renderPeople(T,n) {
+    const R=J(T),d=metres(T);
+    for (const cage of R.cages) {
+      if(Math.abs(cage.d-d)>37) continue;
+      const age=cage.openedAt===null?undefined:T.t-cage.openedAt;
+      const prop={...cage,d:cage.d/DZ};
+      const rendered=renderRewardProp(prop,T.t,n,age);
+      if (age===undefined || !rendered) continue;
+      const exitAt=CAGE_SWING+.10;
+      if (age<exitAt) { renderCaptives(prop,T.t,n); continue; }
+      const walk=age-exitAt;
+      if (walk>=2.24) continue;
+      const start=cagePrisoner(prop,0), side=Math.sign(cage.x);
+      const door=smoothstep(walk,0,.73), peel=smoothstep(walk,.74,2.20);
+      const z=lerp(start.z,start.doorZ+.30,door)+peel*2.28;
+      const floor=start.y*(1-smoothstep(z,-cage.d+CAGE_DOOR.z*CAGE_SCALE,start.doorZ+.24));
+      put(IM.escaping,n.escaping++,start.doorX-side*peel*2.14,floor,z,-side*.74*smoothstep(walk,.73,1.28),CAPTIVE_SCALE);
+    }
+  }
+  function mark(point,radius,progress,color) {
+    traceArrowShockwave(point.x/BWW,point.d/DZ,radius,.045);
+    ctx.fillStyle=color+'29';ctx.fill();
+    ctx.lineWidth=2;ctx.strokeStyle=color+'c8';ctx.stroke();
+    traceArrowShockwave(point.x/BWW,point.d/DZ,radius*clamp(progress,.05,1),.056);
+    ctx.lineWidth=1.7;ctx.strokeStyle=color;ctx.stroke();
+  }
+  function draw(T) {
+    const R=J(T),C=T.crossing,d=metres(T),age=T.t-R.phaseAt;
+    iconButton(BTN.pause.x,BTN.pause.y,'pause');iconButton(BTN.mute.x,BTN.mute.y,'mute');drawHearts(T);
+    const y=hudTextFloor()+28;
+    let title=labels[R.phase] ? say(...labels[R.phase]) : '', detail='';
+    if (R.phase==='rescue') detail=say(`${R.cages.filter(c=>c.openedAt!==null).length}/4 arqueras · Cuatro diamantes por jaula`,
+      `${R.cages.filter(c=>c.openedAt!==null).length}/4 archers · Four diamonds per cage`);
+    if (R.phase==='riders') detail=say(`Jinetes restantes · ${alive(R.riders).length}/4`,`Riders left · ${alive(R.riders).length}/4`);
+    if (R.phase==='ride') detail=R.bird&&!R.bird.dead?say('¡Dispara al águila negra!','Shoot the black eagle!'):
+      say(`Águilas abatidas · ${R.birds}/2`,`Eagles down · ${R.birds}/2`);
+    if (R.phase==='gate') {
+      if (R.prisms.some(e=>!e.dead)) detail=say('En amarillo te devuelve la flecha','Yellow reflects your arrow');
+      else {title=say('Abre el portón','Open the gate');detail=say(
+        `${R.gate.locks.filter(e=>!intact(e)).length}/6 diamantes`,`${R.gate.locks.filter(e=>!intact(e)).length}/6 diamonds`);}
+    }
+    if (R.phase==='turn' && age>.98) title=say('¡Vienen dos cíclopes!','Two cyclopes are coming!');
+    if (R.phase==='chase') detail=say(`Resiste · ${Math.ceil(chaseTime-R.chaseAge)} s`,`Hold on · ${Math.ceil(chaseTime-R.chaseAge)} s`);
+    if (R.phase==='roots' && R.rootsAt!==null) title=say('Cruza el puente de raíces','Cross the root bridge');
+    if (R.phase==='reunion' && age>2.90) title=say('El Refugio Élfico está a salvo','The Elven Refuge is safe');
+    if (C.death) {title=say('Volviendo al último punto seguro','Returning to the latest checkpoint');detail='';}
+    if(title) textO(title,CX,y,20,'#ffe0a4');
+    if(detail) textO(detail,CX,y+25,16,'#fff2d5');
+    for(const e of alive(R.riders)) {
+      const [x0,y0]=sp(e.lx,e.d,2.84);
+      if(x0>20&&x0<W-20&&y0>y+46&&y0<H-76) bar(x0,y0,47,e.hp/e.max,'#eb9567');
+      if(e.attack && !e.attack.struck && T.t-e.attack.at>.20)
+        mark(e.attack,1.27,(T.t-e.attack.at)/1.25,'#ff9b61');
+    }
+    if(R.bird&&!R.bird.dead){
+      const e=R.bird;
+      drawBlackEagleHealth(e.lx,e.d,e.h,e.hp,e.max);
+      const a=e.dive;
+      if(a&&!a.hit) mark(a,1.38,(T.t-a.at)/1.26,'#ffd469');
+    }
+    for(const p of R.bounce) mark({x:p.x0,d:p.d0},1.05,(T.t-p.at)/p.duration,'#f0a263');
+    drawFx();
+    drawCrossingAim(C.aim);
+  }
+  const board = T => J(T).onLog;
+  const logTransform = () => art?.log;
+  const showPlayer = T => {
+    const R=J(T);
+    if (R.phase==='dismount' || R.phase==='mount' && T.t-R.phaseAt>=mountStart) return false;
+    return !isRide(R) || Boolean(T.crossing.death && T.t-T.crossing.death.at>=.12);
+  };
+  const playerLift = T => J(T).phase==='turn' ? T.crossing.lift : 0;
+  const finaleAim = T => J(T).phase==='reunion' ? smoothstep(T.t-J(T).phaseAt,2.23,3.48)*.91 : 0;
+  const riderBite = (e,t) => e.refugeRider && e.attack ? (t-e.attack.at-biteAt+HYENA_BITE.impact)/HYENA_BITE.duration : -1;
+  const bowHeight = T => isRide(J(T)) ? 2.72 : CROSSING_AIM.height;
+  return { active, initialize, preload, controlled, shootable, aim, aimHint, update, cameraView, renderScenery,
+    renderPeople, draw, board, logTransform, showPlayer, playerLift, finaleAim, riderBite, bowHeight, boardHeight };
+})();

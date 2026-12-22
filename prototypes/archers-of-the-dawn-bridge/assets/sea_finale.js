@@ -54,28 +54,30 @@ function stopSeaMusic() {
 function updateSeaMusic(T) {
   const S = T.sea;
   const inBattle = scene === 'crossing' && S?.boardedAt != null && !T.end;
-  const won = S?.wonAt != null && (scene === 'crossing' || scene === 'results');
-  const name = won ? 'seaVictory' : inBattle ? 'seaBattle' : null;
+  const reunion = T.refuge?.journey;
+  const finish = scene === 'crossing' || scene === 'results';
+  const victory = finish ? S?.wonAt != null ? S : reunion?.phase === 'reunion' ? reunion : null : null;
+  const name = victory ? 'seaVictory' : inBattle ? 'seaBattle' : null;
   if (!name || document.hidden || muted) { stopSeaMusic(); return; }
-  if (seaMusic?.name === name) return;
+  if (seaMusic?.name === name && seaMusic.victory === victory) return;
   stopSeaMusic();
   const clip = audio?.clips[name];
-  if (!clip || !audio.out || audio.ac.state !== 'running' || (won && S.victoryMusicOffset >= clip.duration)) return;
+  if (!clip || !audio.out || audio.ac.state !== 'running' || (victory && victory.victoryMusicOffset >= clip.duration)) return;
   const { ac } = audio, source = ac.createBufferSource(), gain = ac.createGain(), now = ac.currentTime;
-  const offset = won ? S.victoryMusicOffset : (T.t - S.boardedAt) % clip.duration;
-  source.buffer = clip; source.loop = !won;
+  const offset = victory ? victory.victoryMusicOffset : (T.t - S.boardedAt) % clip.duration;
+  source.buffer = clip; source.loop = !victory;
   source.connect(gain).connect(audio.out);
   gain.gain.setValueAtTime(0, now);
-  gain.gain.linearRampToValueAtTime(won ? 0.88 : 0.48, now + (won ? 0.16 : 0.60));
+  gain.gain.linearRampToValueAtTime(victory ? 0.88 : 0.48, now + (reunion === victory ? .78 : victory ? .16 : .60));
   source.onended = () => {
     if (seaMusic?.source === source) {
       seaMusic = null;
-      if (won) S.victoryMusicOffset = clip.duration;
+      if (victory) victory.victoryMusicOffset = clip.duration;
     }
     source.disconnect(); gain.disconnect();
   };
   source.start(now, offset);
-  seaMusic = { name, source, gain, victory: won ? S : null, started: now, offset };
+  seaMusic = { name, source, gain, victory, started: now, offset };
 }
 function seaSound(name, volume, rate = 1) {
   const clip = audio?.clips[name];
@@ -666,18 +668,29 @@ function aimSeaCamera(T, sx, sy) {
     anchorZ - lerp(8.8, 4.2, framing) + behind * 2.8);
   let fov = 49 + nearBoat * 5 + framing * 5 + spread * 10;
   const squidMove = S.squid.move;
+  let deckFraming = 0;
   if (squidMove && !S.cinematic && !T.end) {
     const age = T.t - squidMove.at, end = squidMove.kind === 'squidWave' ? SEA_SQUID_WAVE.finish : SEA_SQUID_SLAM.length;
     const recovery = C.death ? 1 - smoothstep(T.t - C.death.at, 0, 0.24) : 1;
     const pull = smoothstep(age, 0, 0.68) * (1 - smoothstep(age, end - 0.66, end)) * recovery;
-    camera.position.x -= 1.25 * pull;
-    camera.position.z += 3.3 * pull;
-    camera.position.y += 0.60 * pull;
-    cameraTarget.x -= 2.5 * pull;
-    fov += 3.5 * pull;
+    if (squidMove.kind === 'squidSlam') {
+      deckFraming = pull;
+      const [first, second] = squidMove.strikes;
+      const strikeX = WX((first.lx + second.lx) * .5);
+      const strikeZ = WZ((first.d + second.d) * .5);
+      camera.position.lerp(cutawayEye.set(x + 2.8 + sx * .19, floor + 14.5, z + 12.4), pull);
+      cameraTarget.lerp(cutawayTarget.set(lerp(x, strikeX, .43), floor + .52, lerp(z, strikeZ, .54) - 2.3), pull);
+      fov = lerp(fov, 58, pull);
+    } else {
+      camera.position.x -= 1.25 * pull;
+      camera.position.z += 3.3 * pull;
+      camera.position.y += 0.60 * pull;
+      cameraTarget.x -= 2.5 * pull;
+      fov += 3.5 * pull;
+    }
   }
   const zoom = guardianInPlay ? Math.min(C.zoom, lerp(3, 0.45, Math.max(spread, behind))) : C.zoom;
-  camera.position.sub(cameraTarget).multiplyScalar(Math.pow(0.90, zoom)).add(cameraTarget);
+  camera.position.sub(cameraTarget).multiplyScalar(Math.pow(0.90, lerp(zoom, Math.min(zoom, .85), deckFraming))).add(cameraTarget);
   if (S.wonAt !== null) {
     const age = T.t - S.wonAt, pull = smoothstep(age, 0.15, 1.58), hero = smoothstep(age, 2.85, 6.25);
     const bossZ = WZ(S.octopus.d);
@@ -898,7 +911,7 @@ function buildSeaOcean(root) {
         float whitecap = smoothstep(1.15,1.92,a+b+.24*texture);
         vec3 base = mix(vec3(.012,.026,.050),vec3(.043,.104,.146),.48+.20*a+.17*b);
         float gold = 1. - smoothstep(0.,46.,abs(water.x - 8. - a*2.4));
-        base += mix(vec3(whitecap*.060),vec3(.19,.088,.028)*gold*(.34+.66*whitecap),dawn);
+        base += mix(vec3(.034,.044,.052)*whitecap,vec3(.19,.088,.028)*gold*(.34+.66*whitecap),dawn);
         float hull = 1. - smoothstep(.15, 3.0, abs(abs(water.x) - 8.7 - a*.8));
         float along = 1. - smoothstep(10., 17., abs(water.z - shipZ));
         base += vec3(.06, .106, .123) * hull * along * smoothstep(-.25, .95, a + texture*.82);
@@ -1347,10 +1360,10 @@ function buildSeaSquidWave(root) {
       void main() {
         float edges = smoothstep(0., .14, surface.y) * (1.-smoothstep(.86,1.,surface.y));
         float breakWater = sin(surface.y*58. + surface.x*35. - clock*16.) * sin(surface.y*19. + clock*14.);
-        float foam = smoothstep(.66,.83,surface.x + breakWater*.14);
+        float foam = smoothstep(.70,.88,surface.x + breakWater*.14);
         float sheet = smoothstep(.0,.28,surface.x) * (1.-smoothstep(.88,1.,surface.x));
         vec3 color = mix(vec3(.09,.37,.48), vec3(.77,.94,1.), foam);
-        gl_FragColor = vec4(color, strength*edges*sheet*(.60+.34*foam));
+        gl_FragColor = vec4(color, strength*edges*sheet*(.46+.38*foam));
         #include <colorspace_fragment>
       }`,
   });

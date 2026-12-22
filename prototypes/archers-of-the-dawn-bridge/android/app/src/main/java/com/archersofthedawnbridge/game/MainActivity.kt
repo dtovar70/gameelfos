@@ -2,6 +2,8 @@ package com.archersofthedawnbridge.game
 
 import android.app.Activity
 import android.app.ActivityManager
+import android.content.ClipData
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
@@ -89,9 +91,16 @@ class MainActivity : Activity() {
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                     assets.shouldInterceptRequest(request.url)
 
-                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-                    request.url.scheme != "https" || request.url.host != WebViewAssetLoader.DEFAULT_DOMAIN ||
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    if (request.url.toString() == "$GAME_ORIGIN${GAME_PATH}share-apk") {
+                        if (view === gameView && request.isForMainFrame && request.hasGesture() && !request.isRedirect) {
+                            shareGameApk()
+                        }
+                        return true
+                    }
+                    return request.url.scheme != "https" || request.url.host != WebViewAssetLoader.DEFAULT_DOMAIN ||
                         request.url.path?.startsWith(GAME_PATH) != true
+                }
 
                 override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                     if (gameView !== view) return true
@@ -107,12 +116,23 @@ class MainActivity : Activity() {
             }
             root.addView(view, FrameLayout.LayoutParams(-1, -1))
             val quality = if (reduced) "&quality=low" else ""
-            view.loadUrl("https://${WebViewAssetLoader.DEFAULT_DOMAIN}${GAME_PATH}index.html?render=mobile$quality&safeTop=${gameSafeTop()}")
+            view.loadUrl("$GAME_ORIGIN${GAME_PATH}index.html?render=mobile$quality&safeTop=${gameSafeTop()}&shareApk=1")
         } catch (error: RuntimeException) {
             Log.e(TAG, "Could not start Android WebView", error)
             destroyGameView()
             showStartupProblem("No pudo iniciar el motor de Android. Comprueba que Android System WebView esté actualizado.")
         }
+    }
+
+    private fun shareGameApk() {
+        val apk = GameApkProvider.uriFor(packageName)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = GameApkProvider.MIME_TYPE
+            putExtra(Intent.EXTRA_STREAM, apk)
+            clipData = ClipData.newRawUri(GameApkProvider.FILE_NAME, apk)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(Intent.createChooser(send, null))
     }
 
     private fun gameSafeTop(): Float {
@@ -194,5 +214,6 @@ class MainActivity : Activity() {
     private companion object {
         const val TAG = "DawnBridge"
         const val GAME_PATH = "/game/"
+        const val GAME_ORIGIN = "https://${WebViewAssetLoader.DEFAULT_DOMAIN}"
     }
 }

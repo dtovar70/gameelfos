@@ -18,8 +18,10 @@ function selectGameLanguage(language) {
 const gameTranslations = { es: new Map(), en: new Map() };
 for (const [es, en] of [
   ['Jugar nivel 1', 'Play Level 1'],
+  ['Desafío original', 'Original challenge'],
   ['Niveles', 'Levels'],
   ['Configuración', 'Settings'],
+  ['Compartir juego', 'Share game'],
   ['Idioma de los textos', 'Text language'],
   ['Volver', 'Back'],
   ['Menú principal', 'Main menu'],
@@ -40,6 +42,7 @@ for (const [es, en] of [
   ['Refuerzos', 'Reinforcements'],
   ['Empieza con 2 arqueras extra.', 'Start with 2 extra archers.'],
   ['Flechas de fuego', 'Fire arrows'],
+  ['FLECHAS DE HIELO', 'ICE ARROWS'],
   ['Flechas de fuego durante los primeros 10 segundos.', 'Fire arrows for the first 10 seconds.'],
   ['Candado debilitado', 'Weakened lock'],
   ['La primera carreta requiere un 25 % menos de impactos.', 'The first rescue cart takes 25% fewer hits.'],

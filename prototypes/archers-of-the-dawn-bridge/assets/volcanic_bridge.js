@@ -2082,17 +2082,25 @@ function makeVolcanicFootprints(root, geometry, count, color) {
       uniform vec3 warningColor;
       void main() {
         float r = length(warningUV);
-        float outline = smoothstep(0.88, 0.92, r) * (1.0 - smoothstep(0.96, 1.0, r));
-        float remaining = 0.88 - 0.66 * progress;
-        float moving = 1.0 - smoothstep(0.019, 0.046, abs(r - remaining));
-        float fill = (1.0 - smoothstep(0.95, 0.99, r)) * (0.12 + 0.12 * progress);
-        gl_FragColor = vec4(warningColor, opacity * (fill + outline * 0.81 + moving * 0.65));
+        float border = smoothstep(.75, .82, r) * (1. - smoothstep(.98, 1., r));
+        float outline = smoothstep(.82, .86, r) * (1. - smoothstep(.92, .96, r));
+        float remaining = .76 - .53 * progress;
+        float moving = 1. - smoothstep(.021, .050, abs(r - remaining));
+        float tick = 1. - smoothstep(.033, .081, min(abs(warningUV.x), abs(warningUV.y)));
+        float notches = tick * smoothstep(.68, .74, r) * (1. - smoothstep(.83, .88, r));
+        float ink = clamp(outline + notches * .83 + moving * .61, 0., 1.);
+        float fill = (1. - smoothstep(.91, .98, r)) * (.13 + .16 * progress);
+        vec3 edgeColor = mix(warningColor, vec3(1., .94, .84), .22 + .13 * progress);
+        gl_FragColor = vec4(mix(warningColor * .11, edgeColor, ink),
+          opacity * clamp(max(fill, border * .72) + ink * .57, 0., 1.));
         #include <colorspace_fragment>
       }`,
   }), 0, 0, 0));
 }
 function setVolcanicFootprint(mesh, lx, d, radius, progress, opacity) {
   mesh.visible = true;
+  // Keep the marker readable through translucent water, fire and lava on the floor.
+  mesh.renderOrder = 3;
   mesh.position.set(WX(lx), 0.049, WZ(d));
   mesh.scale.set(radius, 1, radius);
   mesh.material.uniforms.progress.value = progress;
@@ -2395,9 +2403,10 @@ function renderVolcanicDanger(T, art) {
   if (meteorZone) for (const [i, meteor] of T.meteors.entries()) {
     const marker = art.meteorShadows[i];
     const progress = meteor.age / meteor.flight;
-    if (!marker || meteor.scenic || progress < 0.24 || progress >= 1) continue;
-    const warning = THREE.MathUtils.smoothstep(progress, 0.24, 0.92);
-    setVolcanicFootprint(marker, meteor.lx, meteor.d, VOLCANIC_METEORS.impactRadius, warning, 0.37 + 0.56 * warning);
+    if (!marker || meteor.scenic || progress < 0.16 || progress >= 1) continue;
+    const warning = THREE.MathUtils.smoothstep(progress, 0.16, 0.94);
+    const visible = THREE.MathUtils.smoothstep(progress, .16, .24);
+    setVolcanicFootprint(marker, meteor.lx, meteor.d, VOLCANIC_METEORS.impactRadius, warning, visible * (0.73 + 0.25 * warning));
   }
   for (const eagle of T.ents) {
     if (!eagle.dive || eagle.dead || eagle.kind !== 'forestEagle') continue;
@@ -2522,6 +2531,11 @@ function renderVolcanicSpells(T, art) {
   }
 }
 
+function prepareVolcanicOpening() {
+  volcanicArt ??= buildVolcanicArt();
+  volcanicArt.root.visible = false;
+  return volcanicArt.peaks[0]?.group;
+}
 function renderVolcanicBridge(T) {
   if (!T.volcanic) {
     if (volcanicArt) volcanicArt.root.visible = false;

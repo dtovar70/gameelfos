@@ -65,7 +65,7 @@
   .reward-card strong { font-size: 15px; color: #ffdd9e; }
   .reward-card small { margin-top: 2px; font-size: 12px; color: #e4d1bf; }
   .reward-actions { display: grid; gap: 5px; margin-top: 9px; }
-  .reward-actions button, .title-actions button, .level-picker-actions button, .run-menu {
+  .reward-actions button, .title-actions button, .level-picker-actions :is(button, a), .run-menu {
     min-height: 44px; border: 1px solid #cfa368; border-radius: 7px;
     font: bold 14px Georgia, serif; background: #e6ba78; color: #25182a; cursor: pointer; }
   .title-actions button { min-height: 52px; border-color: #d0aaf2; color: #fff3df;
@@ -87,6 +87,11 @@
   #settings-languages { margin: 0; padding: 0; border: 0; }
   #settings-languages legend { width: 100%; margin-bottom: 10px; color: #f1dbbc; text-align: center; }
   #settings-languages .reward-card { min-height: 44px; box-sizing: border-box; }
+  .level-group { margin: 0 0 12px; padding: 11px 8px 12px; border: 1px solid #c7d7eb35; border-radius: 8px;
+    background: #16172468; text-align: center; }
+  .level-group h3 { margin: 0 0 9px; color: #d5e9f8; font: bold 18px/1.2 Georgia, serif; }
+  .level-group p { margin: 0 0 7px; color: #cfc3d4; font: 13px/1.3 Georgia, serif; }
+  .level-group p:empty { display: none; }
   .level-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
   .level-choice { position: relative; width: 50px; height: 50px; display: grid; place-items: center; box-sizing: border-box;
     padding: 0 0 4px; color: #ffdfa7; font: bold 23px/1 Georgia, serif; border: 1px solid #ad875b; border-radius: 7px;
@@ -105,8 +110,9 @@
       linear-gradient(#9a8692, #9a8692) center 62% / 1px 3px no-repeat,
       linear-gradient(145deg, #4e404e, #19131f 66%); box-shadow: 0 2px 2px #0c0811; }
   .level-picker-actions { display: grid; gap: 8px; margin-top: 16px; }
-  .level-picker-actions button { background: #302437; color: #f9e6c8; }
-  .level-picker-actions button:hover { background: #48344e; }
+  .level-picker-actions :is(button, a) { background: #302437; color: #f9e6c8; }
+  .level-picker-actions :is(button, a):hover { background: #48344e; }
+  #share-game { display: grid; place-items: center; text-decoration: none; }
   .crossing-action { box-sizing: border-box; width: 100%; aspect-ratio: 1; display: grid; place-items: center;
     padding: 0 3px; border: 1px solid #e6bd81c7; border-radius: 50%;
     background: radial-gradient(circle at 38% 28%, #60445dc4, #2c2036d4 68%);
@@ -118,7 +124,7 @@
   #crossing-shoot { touch-action: none; }
   #crossing-shoot.aiming { border-color: #fff0bc; box-shadow: 0 0 16px #f8c56b63, inset 0 0 8px #f8c56b30; }
   .reward-actions button:disabled { opacity: .52; cursor: default; }
-  button:focus-visible, .reward-card:focus-within { outline: 2px solid #fff1bf; outline-offset: 2px; }
+  :is(button, #share-game):focus-visible, .reward-card:focus-within { outline: 2px solid #fff1bf; outline-offset: 2px; }
   .reward-actions .replay, .run-menu { border-color: #a5826b; color: #f9e6c8; background: #302437; }
   [hidden] { display: none !important; }
   #reward-feedback { min-height: 1.1em; margin: 4px 0; text-align: center; color: #f3d6a4; font-size: 12px; }
@@ -132,7 +138,7 @@
 <div id="wrap">
   <canvas id="gl"></canvas><canvas id="game" tabindex="-1"></canvas>
   <div class="title-actions" id="title-actions" hidden>
-    <button type="button" id="play-level-one" data-ui>Play Level 1</button>
+    <button type="button" id="play-level-one" data-ui>Desafío original</button>
     <button type="button" id="open-levels" aria-haspopup="dialog" aria-controls="level-picker" data-ui>Niveles</button>
     <button type="button" id="open-settings" aria-haspopup="dialog" aria-controls="settings-dialog" data-ui>Configuración</button>
   </div>
@@ -144,13 +150,47 @@
       <label class="reward-card" lang="en"><input type="radio" name="text-language" value="en"> English</label>
     </fieldset>
     <div class="level-picker-actions">
+      <a id="share-game" href="/game/share-apk" data-ui hidden>Compartir juego</a>
       <button type="button" id="close-settings" data-ui>Volver</button>
     </div>
   </dialog>
   <dialog id="level-picker" aria-labelledby="levels-title">
     <h2 id="levels-title" data-ui>Niveles</h2>
-    <div class="level-choices">
-      <button class="level-choice" type="button" data-level="1" aria-label="Nivel 1 Disponible" autofocus>
+    <section class="level-group" aria-labelledby="refuge-levels-title">
+      <h3 id="refuge-levels-title">El Refugio Élfico</h3>
+      <div class="level-choices">
+        <button class="level-choice" type="button" data-refuge-level="1" autofocus>
+          1 <span class="level-indicator" aria-hidden="true" hidden>✓</span>
+          <span class="level-lock" aria-hidden="true" hidden></span>
+        </button>
+        <button class="level-choice" type="button" data-refuge-level="2">
+          2 <span class="level-indicator" aria-hidden="true" hidden>✓</span>
+          <span class="level-lock" aria-hidden="true" hidden></span>
+        </button>
+        <button class="level-choice" type="button" data-refuge-level="3">
+          3 <span class="level-indicator" aria-hidden="true" hidden>✓</span>
+          <span class="level-lock" aria-hidden="true" hidden></span>
+        </button>
+      </div>
+    </section>
+    <section class="level-group" aria-labelledby="next-adventure-title">
+      <h3 id="next-adventure-title">El Bosque de la Tormenta</h3>
+      <p id="next-adventure-status"></p>
+      <div class="level-choices">
+        <button id="stormwood-level" data-stormwood-level="1" class="level-choice" type="button" disabled>
+          1 <span class="level-indicator" aria-hidden="true" hidden>✓</span>
+          <span class="level-lock" aria-hidden="true"></span>
+        </button>
+        <button data-stormwood-level="2" class="level-choice" type="button" disabled>
+          2 <span class="level-indicator" aria-hidden="true" hidden>✓</span>
+          <span class="level-lock" aria-hidden="true"></span>
+        </button>
+      </div>
+    </section>
+    <section class="level-group" aria-labelledby="original-levels-title">
+      <h3 id="original-levels-title">Desafío original</h3>
+      <div class="level-choices">
+      <button class="level-choice" type="button" data-level="1" aria-label="Nivel 1 Disponible">
         1 <span class="level-indicator" aria-hidden="true" hidden>✓</span>
         <span class="level-lock" aria-hidden="true" hidden></span>
       </button>
@@ -170,7 +210,8 @@
         5 <span class="level-indicator" aria-hidden="true" hidden>✓</span>
         <span class="level-lock" aria-hidden="true"></span>
       </button>
-    </div>
+      </div>
+    </section>
     <div class="level-picker-actions">
       <button type="button" id="close-levels" data-ui>Volver</button>
     </div>
@@ -238,6 +279,8 @@
 <script src="assets/audio/giant_hyena_call.js"></script>
 <script src="assets/audio/horse_neigh.js"></script>
 <script src="assets/audio/combat_recordings.js"></script>
+<script src="assets/audio/kharun_roar.js"></script>
+<script src="assets/audio/cyclops_roar.js"></script>
 <script src="assets/audio/sea_finale_audio.js"></script>
 <script src="assets/audio/cage_help.js"></script>
 <script src="assets/audio/storm_mage_battle.js"></script>
@@ -270,6 +313,9 @@
 <script src="assets/models/render_indices.js"></script>
 <script src="assets/models/mobile_indices.js"></script>
 <script src="assets/models/troll_krea_rig.glb.js"></script>
+<script src="assets/models/kharun_refuge.glb.js"></script>
+<script src="assets/models/cyclops_refuge.glb.js"></script>
+<script src="assets/models/stormwood_bosses.glb.js"></script>
 <script src="assets/models/trollPreviewArt.js"></script>
 <script src="assets/models/ogre_krea_rig.glb.js"></script>
 <script src="assets/models/ogre_tripo_rig.glb.js"></script>
@@ -283,6 +329,15 @@
 <script src="assets/horse_mount.js"></script>
 <script src="assets/models/horse_guard_animations.js"></script>
 <script src="assets/horse_level.js"></script>
+<script src="assets/models/refuge_ice_wall.glb.js"></script>
+<script src="assets/models/refuge_ice_shatter.glb.js"></script>
+<script src="assets/models/refuge_whirlwind.glb.js"></script>
+<script src="assets/refuge_night.js"></script>
+<script src="assets/refuge_bridge.js"></script>
+<script src="assets/models/refuge_journey.glb.js"></script>
+<script src="assets/refuge_journey.js"></script>
+<script src="assets/refuge_chapter.js"></script>
+<script src="assets/stormwood.js"></script>
 <script src="assets/level_one_water.js"></script>
 <script src="assets/models/levelOneBridgeEdgeArt.js"></script>
 <script src="assets/models/levelOneDrawbridgeArt.js"></script>
@@ -370,7 +425,9 @@ function sizeRenderer(width, height) {
       renderer.getPixelRatio() === ratio) return;
   renderer.setDrawingBufferSize(width, height, ratio);
 }
+let resultFrame = null;
 function fit() {
+  resultFrame = null;
   const height = Math.max(1, innerHeight), width = Math.max(1, innerWidth);
   const portrait = MOBILE && width <= height;
   const scale = Math.min(width / W, height / H);
@@ -449,7 +506,8 @@ function pauseGame() {
   drag.on = false; drag.dx = 0;
   cancelBannerAim();
   cancelCrossingInput();
-  if ((scene === 'play' || scene === 'bridgeRaid' || scene === 'crossing' || scene === 'forestArrival') && !state.end) scene = 'pause';
+  if ((scene === 'play' || scene === 'bridgeRaid' || scene === 'crossing' || scene === 'forestArrival'
+      || scene === 'refugeArrival') && !state.end) scene = 'pause';
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pauseGame();
@@ -513,6 +571,8 @@ function startAudio() {
         elephantTrumpet: window.ELEPHANT_TRUMPET,
         giantHyenaCall: window.GIANT_HYENA_CALL,
         horseNeigh: window.HORSE_NEIGH,
+        kharunRoar: window.KHARUN_ROAR_RECORDING,
+        cyclopsRoar: window.CYCLOPS_ROAR_RECORDING,
       };
       for (const [name, encoded] of Object.entries(recordings)) {
         if (!encoded) continue;
@@ -529,24 +589,28 @@ function startAudio() {
     audio.combatBed.connect(audio.out);
     audio.combatPriorityUntil = 0;
   }
-  if (state.level === 3 && levelThreeSceneArt && !audio.fortressRecordingLoad) {
+  if (audio.ac.state === 'suspended') audio.ac.resume();
+  prepareCampaignAudio(state.level);
+}
+function prepareCampaignAudio(level) {
+  if (!audio) return;
+  if (level === 3 && levelThreeSceneArt && !audio.fortressRecordingLoad) {
     const { ac, clips } = audio;
     audio.fortressRecordingLoad = Promise.all(Object.entries(levelThreeSceneArt.sounds).map(async ([name, source]) => {
       try { clips[name] = await parseGameRecording(ac, source); }
       catch (error) { console.warn(`Audio sample ${name} did not load`, error); }
     }));
   }
-  if (state.level === 2 && !audio.clips.dragonRoar) {
+  if (level === 2 && !audio.clips.dragonRoar) {
     audio.clips.dragonRoar = makeDragonRoar(audio.ac);
     audio.clips.dragonBreath = makeDragonBreath(audio.ac);
     combatSampleBank('golemStoneStep');
   }
-  if (state.level === 1 && !audio.samples?.trollStep) {
+  if (level === 1 && !audio.samples?.trollStep) {
     combatSampleBank('trollStep');
     combatSampleBank('ogreStep');
   }
-  if (state.level >= 3 && !audio.clips.hyenaWhimper) audio.clips.hyenaWhimper = makeHyenaWhimper(audio.ac);
-  if (audio.ac.state === 'suspended') audio.ac.resume();
+  if (level >= 3 && !audio.clips.hyenaWhimper) audio.clips.hyenaWhimper = makeHyenaWhimper(audio.ac);
 }
 function makeHyenaWhimper(ac) {
   const clip = ac.createBuffer(1, Math.round(ac.sampleRate * 1.24), ac.sampleRate);
@@ -732,8 +796,11 @@ function stopStormAudio() {
 }
 function updateStormAudio(T) {
   const fortress = T.level >= 3;
-  const playing = fortress ? scene === 'crossing' || scene === 'play' || scene === 'forestArrival' : T.level === 1 && scene === 'play';
-  if (!playing || T.end || document.hidden || (T.horseLevel && !T.horseLevel.available)) {
+  const woods = stormwood.firstLevel(T);
+  const playing = fortress ? scene === 'crossing' || scene === 'play' || scene === 'forestArrival'
+    : T.level === 1 && (scene === 'play' || woods && scene === 'refugeArrival');
+  const refugeRain = refugeBridge.night(T);
+  if (!playing || (refugeBridge.active(T) && !refugeRain) || T.end || document.hidden || (T.horseLevel && !T.horseLevel.available)) {
     stopStormAudio();
     return;
   }
@@ -747,7 +814,7 @@ function updateStormAudio(T) {
       gain.gain.value = 0;
       source.connect(gain).connect(audio.out);
       source.onended = () => { source.disconnect(); gain.disconnect(); };
-      const rainAge = fortress ? T.t : T.t - LEVEL_ONE_STORM.rainAt;
+      const rainAge = woods ? stormwood.weatherTime(T) : fortress || refugeRain ? T.t : T.t - LEVEL_ONE_STORM.rainAt;
       source.start(now, rainAge % clip.duration);
       stormRainAudio = { source, gain, strength: -1 };
     }
@@ -758,12 +825,14 @@ function updateStormAudio(T) {
     }
   } else stopStormRain();
 
-  if (scene === 'forestArrival' || T.sea?.wonAt != null) return;
-  const strikes = fortress ? FORTRESS_STORM.strikes : STORM_THUNDER;
-  while (fortress || T.stormStrike < strikes.length) {
+  if ((refugeRain && !woods) || scene === 'forestArrival' || T.sea?.wonAt != null) return;
+  const repeated = woods ? stormwood.weather : fortress ? FORTRESS_STORM : null;
+  const strikes = repeated?.strikes ?? STORM_THUNDER;
+  const stormTime = woods ? stormwood.weatherTime(T) : T.t;
+  while (repeated || T.stormStrike < strikes.length) {
     const strike = strikes[T.stormStrike % strikes.length];
-    const cycle = fortress ? Math.floor(T.stormStrike / strikes.length) * FORTRESS_STORM.period : 0;
-    const age = T.t - (cycle + strike.at + strike.delay);
+    const cycle = repeated ? Math.floor(T.stormStrike / strikes.length) * repeated.period : 0;
+    const age = stormTime - (cycle + strike.at + strike.delay);
     if (age < 0) break;
     T.stormStrike++;
     const sample = audible && audio.clips[strike.sample];
@@ -825,6 +894,9 @@ function golemStep(golem) {
   if (stone) playSample(stone, volume * 0.53, 0.008, 1.18, 0.15);
   else playCombat('splinter', volume * 0.25, 0.008, 'splinter', 0.86);
 }
+function playCyclopsRoar(volume = .87) {
+  if (audio?.clips.cyclopsRoar && soundAllowed('cyclopsRoar', .18)) playSample(audio.clips.cyclopsRoar, volume);
+}
 function sfx(name) {
   if (!soundAllowed(name, name === 'kill' ? 0.18 : name === 'eagleCry' ? 0.14 : name === 'eagle' || name === 'archerFall' ? 0.24 : 0)) return;
   switch (name) {
@@ -878,6 +950,28 @@ function sfx(name) {
       playCombat('stoneCrash', 0.88, 0, 'ogreFall', 0.72);
       if (audio.clips.stormThunder) playSample(audio.clips.stormThunder, 0.57, 0.035, 0.86, 0.86);
       playCombat('splinter', 0.39, 0.085, 'splinter', 0.88);
+      break;
+    case 'refugeRocketLaunch':
+      playCombat('wing', 0.66, 0, 'wing', 0.65);
+      playCombat('splinter', 0.25, 0.035, 'splinter', 1.4);
+      tone(480, 0.58, 'sine', 0.14, 3.5, 0.04);
+      tone(670, 0.45, 'triangle', 0.045, 2.6, 0.12);
+      break;
+    case 'refugeRocketFall':
+      audio.clips.refugeRocketDescent ??= refugeBridge.makeRocketDescent(audio.ac);
+      playSample(audio.clips.refugeRocketDescent, 0.86);
+      break;
+    case 'refugeRocketImpact':
+      playCombat('stoneCrash', 0.99, 0, 'ogreFall', 0.69);
+      if (audio.clips.stormThunder) playSample(audio.clips.stormThunder, 0.57, 0.025, 0.79, 1.08);
+      playCombat('splinter', 0.55, 0.055, 'splinter', 0.87);
+      tone(75, 0.46, 'sine', 0.22, 0.54);
+      break;
+    case 'refugeIceShatter':
+      playCombat('stoneCrash', 0.58, 0, 'ogreFall', 1.08);
+      playCombat('rubyCrack', 0.76, 0.015, 'splinter', 1.11);
+      playCombat('rubyCrack', 0.38, 0.063, 'splinter', 1.40);
+      playCombat('splinter', 0.53, 0.095, 'splinter', 1.22);
       break;
     case 'skyArrowRain':
       playCombat('wing', 0.49, 0, 'wing', 0.92);
@@ -943,6 +1037,11 @@ function sfx(name) {
     case 'shieldLanding': playCombat('footfall', 0.48); break;
     case 'waterSplash': playCombat('waterSplash', 0.82); break;
     case 'trollRoar': if (audio.clips.trollRoar) playSample(audio.clips.trollRoar, state.level === 1 ? 0.95 : 1.02); break;
+    case 'kharunRoar': {
+      const roar = audio.clips.kharunRoar ?? audio.clips.trollRoar;
+      if (roar) playSample(roar, 1.05);
+      break;
+    }
     case 'trollWindup':
       playCombat('wing', 0.45, 0, 'wing', 0.72);
       playCombat('wood', 0.24, 0.09, 'wood', 0.70);
@@ -1036,6 +1135,41 @@ const LXS = 5.4 / BWW;    // keeps hit widths, set in lx when the bridge was 5.4
 const DZ = 0.3;         // metres per unit of d
 const MS = 1.12;        // figure scale: soldiers are a little smaller than the bridge is wide
 const BOSS_GROWTH = 1.5, BOSS_S = 1.4 * BOSS_GROWTH;
+const KHARUN_HEIGHT = 4.10;
+const KHARUN_MOTION = window.KHARUN_MOTION;
+const CYCLOPS_MOTION = window.CYCLOPS_MOTION;
+const STORMWOOD_MOTION = {
+  tiger: { walkCycle: 31 / 30, walkContacts: [.30, .79], attackContact: 1.37, roarVoice: 1.78, deathTime: 3.05, deathLand: .74 },
+  faun: { attackContact: 1.37, roarVoice: 1.02, deathTime: 2.85, deathLand: .62 },
+};
+const KHARUN_COATS = [null, [.72,.91,1.30], [1.37,.76,.61], [1.20,1.19,.94], [.48,.54,.63]];
+const CYCLOPS_HEIGHTS = [11.2, 11.7, 12.2, KHARUN_HEIGHT * BOSS_S, KHARUN_HEIGHT * BOSS_S];
+// Highlight colors are applied in linear space, using the texture's luminance for fur shading.
+const KHARUN_NIGHT_COATS = [null, '#e4af59', '#ecebe2', '#805332', '#ab493f'];
+const refugeNightCoat = { value: 0 };
+const REFUGE_BOSS_SPECS = [
+  ...KHARUN_COATS.map((coat, index) => {
+    const name = 'KHARUN_' + index;
+    return { glb: 'kharunRefuge', refugeBuffalo: true, coat, nightCoat: KHARUN_NIGHT_COATS[index], clip: 'walk', fight: 'attack',
+      fightWhen: () => Boolean(bossGroups[name].userData.entity?.swing),
+      strikePose: duration => bossStrikePose('troll', duration, KHARUN_MOTION.attackContact, bossGroups[name].userData.entity),
+      height: KHARUN_HEIGHT, bosses: [[name, null, 1]] };
+  }),
+  ...CYCLOPS_HEIGHTS.map((height, index) => {
+    const name = 'CYCLOPS_' + index;
+    return { glb: 'cyclopsRefuge', refugeCyclops: true, clip: 'walk', fight: 'attack',
+      fightWhen: () => Boolean(bossGroups[name].userData.entity?.swing),
+      strikePose: duration => {
+        const swing = bossGroups[name].userData.entity?.swing;
+        if (!swing) return;
+        const { releaseAt, releaseFrame, throwTime } = CYCLOPS_MOTION;
+        const { clamp, lerp } = THREE.MathUtils;
+        return swing.age <= releaseAt ? releaseFrame * swing.age / releaseAt
+          : lerp(releaseFrame, duration, clamp((swing.age - releaseAt) / (throwTime - releaseAt), 0, 1));
+      },
+      height, bosses: [[name, null, 1]] };
+  }),
+];
 function WX(lx) { return lx * BWW; }
 function WZ(d) { return -d * DZ; }
 const OL = '#1c1022';   // the outline the 2D HUD icons use
@@ -1571,6 +1705,13 @@ function mBanner(good, divine = false, reward = null) {
         add(p, G.box, li, 2, x, y, 0.115, 0.055, 0.58, 0.04);
         add(p, G.cone, li, 2, x, y - 0.34, 0.12, 0.14, 0.22, 0.08, 0, 0, Math.PI);
       }
+    } else if (reward === 'storm') {
+      add(p, G.box, li, 2, .09, 2.78, .148, .12, .57, .028, 0, 0, -.54);
+      add(p, G.box, li, 2, 0, 2.52, .148, .46, .11, .028);
+      add(p, G.box, li, 2, -.08, 2.27, .148, .12, .58, .028, 0, 0, -.54);
+    } else if (reward === 'mine') {
+      for (const x of [-.22, .22]) for (const y of [2.32, 2.71])
+        add(p, new THREE.OctahedronGeometry(.14), li, 2, x, y, .146, 1, 1, .38);
     } else {
       add(p, new THREE.OctahedronGeometry(reward === 'superBlast' ? 0.36 : 0.29), li, 2, 0, 2.51, 0.145, 1, 1, 0.11);
       for (let i = 0; i < 4; i++) {
@@ -1625,12 +1766,14 @@ const RUNE_STYLE = {
   blast: { edge: '#f0a3d5', value: '#ffe5f1', outline: '#602646', cloth: ['#894568', '#be6191', '#eb99ce', '#ffe0ee'] },
   superBlast: { edge: '#ff9a64', value: '#fff0d8', outline: '#58261a', cloth: ['#7f342e', '#ce5138', '#ffa16b', '#ffe6ac'] },
   skyArrows: { edge: '#cd99ff', value: '#f5ddff', outline: '#42216c', cloth: ['#673c9c', '#9b62d5', '#cb93ff', '#f6dfff'] },
+  mine: { edge: '#dc8d57', value: '#ffd5a9', outline: '#4a261b', cloth: ['#6c3c28', '#975733', '#cf8d58', '#ffbc80'] },
+  storm: { edge: '#7adce9', value: '#d4fcff', outline: '#102e4a', cloth: ['#23556f', '#3c93b0', '#83deea', '#c5ffff'] },
   pulseGood: { edge: '#91ffcc', value: '#e1ffe8', outline: '#14382f', cloth: ['#214a43', '#368872', '#91ffcc', '#f5c486'] },
   pulseBad: { edge: '#f48fdb', value: '#ffe3ff', outline: '#3a1c41', cloth: ['#532953', '#824582', '#f48fdb', '#f5c486'] },
 };
 const DIVINE_RUNE = { at: 35, depth: 102, stopDepth: 88, hp: 12, radius: 5.7, targets: 14, effectTime: 0.86 };
 const FIRE_CAGE = { arrivals: [15, 41, 66, 88], depth: 67, radius: 7.1, burnTime: 1.55, effectTime: 1.78 };
-const runeKind = e => e.runeReward ?? (e.pulse != null ? (e.good ? 'pulseGood' : 'pulseBad') : e.divine ? 'divine' : e.good ? 'good' : 'bad');
+const runeKind = e => e.refugeRune ?? e.runeReward ?? (e.pulse != null ? (e.good ? 'pulseGood' : 'pulseBad') : e.divine ? 'divine' : e.good ? 'good' : 'bad');
 const CART = { deck: 0.62, rampTop: 1.2, rampEnd: 2.36, scale: 0.94, exit: 0.68 };
 const CHEST_HINGE = { y: 0.92, z: -0.72 };
 const CHEST_REVEAL = 1.65;
@@ -1906,6 +2049,19 @@ function mFlightArrow() {
   }
   return build(p);
 }
+function mRocketReward() {
+  const p = M();
+  add(p, G.cyl, '#95683e', 1, 0, 0.75, 0, .043, 1.28, .043);
+  add(p, G.cyl, '#a34732', 1, 0, 1.20, 0, .23, .59, .23);
+  add(p, G.cyl, '#e2b568', 1, 0, 1.10, 0, .25, .085, .25);
+  add(p, G.cone, '#ffd18d', 2, 0, 1.60, 0, .23, .35, .23);
+  for (let i = 0; i < 3; i++) {
+    const angle = i * Math.PI * 2 / 3;
+    add(p, G.box, '#ce7350', 0, Math.sin(angle) * .12, .43, Math.cos(angle) * .12,
+      .055, .31, .27, -.22, angle);
+  }
+  return build(p);
+}
 
 // -- instanced crowds: one draw call per kind of figure, plus one for its ink outline
 function inst(geo, cap, shadow = true, ink = INK) {
@@ -2013,6 +2169,8 @@ const IM = {
   blast: instDissolving(mBanner(true, false, 'blast'), 4, { ...RUNE_STYLE.blast, height: 3.73 }, 0.04),
   superBlast: instDissolving(mBanner(true, false, 'superBlast'), 4, { ...RUNE_STYLE.superBlast, height: 3.73 }, 0.04),
   skyArrows: instDissolving(mBanner(true, false, 'skyArrows'), 4, { ...RUNE_STYLE.skyArrows, height: 3.73 }, 0.04),
+  mine: instDissolving(mBanner(true, false, 'mine'), 5, { ...RUNE_STYLE.mine, height: 3.73 }, 0.04),
+  storm: instDissolving(mBanner(true, false, 'storm'), 5, { ...RUNE_STYLE.storm, height: 3.73 }, 0.04),
   cage: instDissolving(mCage(), 8, CAGE_DISSOLVE),
   cageDoor: instDissolving(mCageDoor(), 8, { ...CAGE_DISSOLVE, base: CAGE_DOOR.y }), cageLock: inst(mCageLock(), 8),
   rescueCart: levelTwoBridgeArt
@@ -2026,6 +2184,7 @@ const IM = {
   siegeArm: inst(new THREE.BufferGeometry(), SIEGE.crews), boulder: inst(new THREE.IcosahedronGeometry(0.40, 1), SIEGE.crews * 3, false),
   tripleLoot: inst(mCageArrows(3), 8, false), fiveLoot: inst(mCageArrows(5), 8, false),
   fireLoot: inst(mCageArrows(1, 'fire'), 8, false), blastLoot: inst(mCageArrows(1, 'blast'), 8, false),
+  rocketLoot: inst(mRocketReward(), 8, false),
   captive: inst(mArcher(), 48), escaping: inst(mArcher(), 48), fallen: inst(mArcher(), 96, false), axe: inst(mAxe(), 40, false),
 };
 if (levelTwoBridgeArt) {
@@ -2253,6 +2412,7 @@ const ENEMY_FALL = {
   troll: { motion: 1.38, linger: 0.18, settle: 0.59, dust: 1.45, sink: 3.2 },
   ogreGuard: { motion: 0.85, linger: 0.22, settle: 0.59, dust: 1.05, sink: 2.9 },
   ogre: { motion: 1.44, linger: 0.15, settle: 0.59, dust: 1.6, sink: 3.2 },
+  cyclops: { motion: 1.51, linger: 0.25, settle: 0.75, dust: 1.9, sink: 4.3 },
   golem: { motion: 1.44, linger: 0.15, settle: 0.59, dust: 1.9, sink: 3.2 },
   dragon: { motion: 1.63, linger: 0.30, settle: 0.74, dust: 1.75, sink: 3.8 },
 };
@@ -2751,6 +2911,7 @@ const RIG_SPECS = [
   { glb: 'trollk', clip: 'walk', fight: 'attack', fightWhen: () => state.ents.some(e => e.type === 'boss' && e.kind === 'troll' && e.swing),
     strikePose: duration => bossStrikePose('troll', duration),
     height: 3.9, prop: 'club', bright: 'troll', bosses: [['TROLL', null, 1]] },                                        // the person's own cave troll
+  REFUGE_BOSS_SPECS[0],
   { glb: 'ogrek', clip: 'walk', fight: 'attack', groundAttack: true, fightWhen: () => state.ents.some(e => e.type === 'boss' && e.kind === 'ogre' && e.swing),
     strikePose: duration => bossStrikePose('ogre', duration),
     height: 3.9, prop: 'hammer', bright: 'ogre', bosses: [
@@ -3067,13 +3228,62 @@ function useFallbackHorner() {
   script.onload = () => makeRig(RIG_SPECS.find(spec => spec.glb === 'orckUnified'));
   document.head.append(script);
 }
+const refugeRigSources = new Map();
+function loadRigAsset(spec, b64) {
+  const parse = () => new THREE.GLTFLoader().parseAsync(glbBuffer(b64), '');
+  if (!spec.refugeBuffalo && !spec.refugeCyclops) return parse();
+  if (!refugeRigSources.has(spec.glb)) refugeRigSources.set(spec.glb, parse());
+  return refugeRigSources.get(spec.glb).then(gltf => {
+    const root = gltf.scene.clone(true), copies = new Map();
+    function record(original, copy) {
+      copies.set(original, copy);
+      original.children.forEach((child, i) => record(child, copy.children[i]));
+    }
+    record(gltf.scene, root);
+    for (const [original, copy] of copies) {
+      if (!original.isSkinnedMesh) continue;
+      const skeleton = original.skeleton.clone();
+      skeleton.bones = original.skeleton.bones.map(bone => copies.get(bone));
+      copy.bind(skeleton, original.bindMatrix);
+    }
+    return { scene: root, animations: gltf.animations };
+  });
+}
+function tintBuffaloFur(material, coat, nightCoat) {
+  material.customProgramCacheKey = () => 'refugeBuffaloFur';
+  material.onBeforeCompile = shader => {
+    shader.uniforms.refugeCoat = { value: new THREE.Vector3(...coat) };
+    shader.uniforms.refugeNightColor = { value: new THREE.Color(nightCoat) };
+    shader.uniforms.refugeNightBlend = refugeNightCoat;
+    shader.fragmentShader = `uniform vec3 refugeCoat;
+      uniform vec3 refugeNightColor;
+      uniform float refugeNightBlend;
+    ` + shader.fragmentShader.replace('#include <map_fragment>', `
+      #include <map_fragment>
+      vec3 furColor = diffuseColor.rgb;
+      float warm = smoothstep(0.018, 0.076, furColor.r - furColor.b);
+      float bright = 1.0 - 0.65 * smoothstep(0.23, 0.54, max(furColor.r, furColor.g));
+      float neutral = smoothstep(-0.015, 0.030, furColor.g - furColor.b);
+      vec3 dayFur = mix(furColor, furColor * refugeCoat, warm * bright * neutral);
+      float luma = dot(furColor, vec3(0.2126, 0.7152, 0.0722));
+      float chroma = max(max(furColor.r, furColor.g), furColor.b) - min(min(furColor.r, furColor.g), furColor.b);
+      // Gray fur and the copper plates occupy different chroma ranges in this texture.
+      float furMask = (1.0 - smoothstep(0.026, 0.078, chroma))
+        * smoothstep(0.008, 0.029, luma) * (1.0 - 0.78 * smoothstep(0.15, 0.37, luma));
+      float textured = smoothstep(0.012, 0.16, luma);
+      vec3 nightFur = refugeNightColor * (0.12 + 1.06 * pow(textured, 0.64));
+      nightFur += vec3(0.07 * smoothstep(0.14, 0.32, luma));
+      diffuseColor.rgb = mix(dayFur, mix(furColor, nightFur, furMask * 0.94), refugeNightBlend);
+    `);
+  };
+}
 function makeRig(spec) {
   const b64 = window.GLB && window.GLB[spec.glb];
   if (!b64 || !THREE.GLTFLoader) {
     if (spec.tripoHorn) useFallbackHorner();
     return;
   }
-  new THREE.GLTFLoader().parseAsync(glbBuffer(b64), '').then(async gltf => {
+  loadRigAsset(spec, b64).then(async gltf => {
     const axe = spec.prop === 'axe' ? await modelAssets.orc_axe : null;
     const trollArt = spec.glb === 'trollk' ? window.TROLL_PREVIEW_ART : null;
     const tripoTroll = spec.glb === 'trollk' ? window.TRIPO_TROLL_GRIP : null;
@@ -3284,6 +3494,11 @@ function makeRig(spec) {
         part.soles = (vertices || all).filter(boot);
         part.compactSoles = (compactVertices || all).filter(boot);
       }
+      if (spec.refugeBuffalo || spec.refugeCyclops) {
+        const positions = src.attributes.position;
+        part.hooves = Uint32Array.from(Array.from({ length: positions.count }, (_, i) => i)
+          .filter(i => positions.getY(i) < .055));
+      }
       for (let vertex = 0; vertex < n; vertex++) for (let influence = 0; influence < 4; influence++) {
         const i = vertex * 4 + influence;
         part.joints[i] = src.attributes.skinIndex.getComponent(vertex, influence) * 16;
@@ -3303,24 +3518,21 @@ function makeRig(spec) {
         feathers.color.setHex(0x4e434f);
         feathers.emissive.setHex(0x1a1320);
         feathers.emissiveIntensity = 0.31;
-        const pair = rigCrowdMesh(g, feathers, enemyEagle);
-        part.ims.push(pair);
-        if (levelFourVolcanicArt) {
-          const mesh = pair[0];
-          const terrain = volcanicEagleMaterial(feathers);
-          mesh.material = terrain;
-          (enemyEagle.userData.volcanicMaterials ??= []).push({ mesh, terrain });
-        }
+        if (levelFourVolcanicArt) volcanicEagleMaterial(feathers);
+        lightBlackEagleRim(feathers);
+        part.ims.push(rigCrowdMesh(g, feathers, enemyEagle));
       }
       for (const [gname, texKey, size] of spec.bosses || []) {
         const grp = bossGroups[gname];
         const eyeMaterial = (trollArt && sm.material.name === 'TrollEyes')
           || (ogreArt && sm.material.name === 'OgreEyes');
         const sculptedFaceDetail = eyeMaterial || (trollArt && sm.material.name === 'TrollIvory');
-        const mat = spec.unifiedOrc || sculptedFaceDetail
+        const mat = spec.unifiedOrc || sculptedFaceDetail || spec.refugeBuffalo || spec.refugeCyclops
           ? skinMaterial.clone()
           : fittedGrip ? material(null, skinMaterial.map)
           : material(texKey ? texs[texKey] : texs[sm.material && sm.material.name]);
+        if (spec.refugeBuffalo || spec.refugeCyclops) mat.emissiveMap = mat.map;
+        if (spec.coat) tintBuffaloFur(mat, spec.coat, spec.nightCoat);
         if (part.jawTint) mat.vertexColors = true;
         if (eyeMaterial) mat.userData.preserveIrisColor = true;
         const mesh = new THREE.Mesh(g, mat); mesh.castShadow = true; mesh.frustumCulled = false; mesh.scale.setScalar(size);
@@ -3464,11 +3676,13 @@ function makeRig(spec) {
         act.crossingBoard, act.crossingDeath, act.crossingHit, act.shoot, act.aim]) action.paused = true;
     }
     if (spec.glb === 'trollk') sampleGolemWalk(root, bones, norm, mixer, act.walk);
-    const boss = spec.glb === 'trollk' || spec.glb === 'ogrek' || spec.tripoOgre;
-    const death = spec.crowd === 'grunt' || boss ? humanoidClip(bones, window.ORC_DEATH, 'death', 0.58) : null;
+    const boss = spec.glb === 'trollk' || spec.glb === 'ogrek' || spec.tripoOgre || spec.refugeBuffalo || spec.refugeCyclops;
+    const death = (spec.refugeBuffalo || spec.refugeCyclops) ? gltf.animations.find(clip => clip.name === 'death')
+      : spec.crowd === 'grunt' || boss ? humanoidClip(bones, window.ORC_DEATH, 'death', 0.58) : null;
     if (death) act.death = mixer.clipAction(death).setLoop(THREE.LoopOnce, 1);
     if (spec.glb === 'trollk' && death) sampleGolemDeath(root, bones, norm, mixer, act.death);
-    const roar = boss ? humanoidClip(bones, window.BOSS_ROAR_CLIP, 'roar', 0) : null;
+    const authoredRoar = (spec.refugeBuffalo || spec.refugeCyclops) && gltf.animations.find(clip => clip.name === 'roar');
+    const roar = authoredRoar || (boss ? humanoidClip(bones, window.BOSS_ROAR_CLIP, 'roar', 0) : null);
     if (roar) act.roar = mixer.clipAction(roar).setLoop(THREE.LoopOnce, 1);
     if (act[spec.clip] && !spec.crossingActor) act[spec.clip].setEffectiveTimeScale(spec.timeScale ?? 1).play();
     if (spec.strikePose) act[spec.fight].paused = true;
@@ -3478,7 +3692,8 @@ function makeRig(spec) {
     const rig = { spec, root, mixer, act, parts, norm, saddle, mats, bones, fingers, targets, last: null, lastSample: -1,
       staticPose: !spec.clip && (!spec.mounted || spec.animatedSaddle) && !spec.hornActor, hornBody,
       animalSurface,
-      surfaceNormals: Boolean(trollArt || ogreArt || tripoOgre || animalSurface || eagleSurface || spec.glb === 'elfTripo'),
+      surfaceNormals: Boolean(trollArt || ogreArt || tripoOgre || spec.refugeBuffalo || spec.refugeCyclops
+        || animalSurface || eagleSurface || spec.glb === 'elfTripo'),
       move: spec.clip, vx: 0, lastPx: null };
     if (tripoOgre) {
       rig.hammerAxis = new THREE.Vector3().fromArray(tripoOgre.axis);
@@ -3991,8 +4206,9 @@ function cacheHyenaAttacks(rig) {
       applyHyenaHeadShake(shake, recoil, giant ? 1.32 : 1.23);
       rig.root.updateMatrixWorld(true);
       const meshes = cachePoseMeshes(rig, giant ? 3 : IM.hyena.instanceMatrix.count);
+      const saddle = giant ? null : new THREE.Matrix4().multiplyMatrices(rig.norm, rig.saddle.bone.matrixWorld).multiply(rig.saddle.offset);
       restoreHyenaHead(shake);
-      return { meshes, floor: fallFloor(meshes[0].geometry) };
+      return { meshes, floor: fallFloor(meshes[0].geometry), saddle };
     });
   }
   const giants = animalMovePoses.giantHyena = cache(BEAST_ATTACK.giantHyena, true);
@@ -4212,27 +4428,36 @@ function bakeElephantHeadShake(rig, progress, direction) {
 const SIDESTEP_SPEED = 0.12; // squad speed (lane units a second) above which the archers walk sideways
 function switchClip(R, name, fade) { // fade active clips, including the manually posed strike
   const to = R.act[name];
-  for (const k in R.act) if (R.act[k] !== to && R.act[k].isScheduled() && R.act[k].getEffectiveWeight() > 0) R.act[k].fadeOut(fade);
-  to.reset().setEffectiveWeight(1).fadeIn(fade).play();
+  for (const from of Object.values(R.act)) {
+    if (from === to || !from.isScheduled()) continue;
+    if (!fade) from.stop();
+    else if (from.getEffectiveWeight() > 0) from.fadeOut(fade);
+  }
+  to.reset().setEffectiveWeight(1);
+  if (fade) to.fadeIn(fade);
+  to.play();
 }
 const boardSpace = new THREE.Matrix4(), riderMatrix = new THREE.Matrix4(), sole = new THREE.Vector3();
 function placeBootsOnShield(T) {
   const C = T.crossing, host = IM.crossingArcher;
-  if (!levelThreePolish || T.level !== 3 || !C || C.slideAt === null || C.jumpAge !== null ||
-      C.shieldExit || C.fall || C.death || !host.count) return;
+  const onLog = refugeJourney.active(T) && refugeJourney.board(T);
+  const shielded = C && C.slideAt !== null && C.jumpAge === null && !C.shieldExit;
+  if (!levelThreePolish || T.level !== 3 || !C || (!onLog && !shielded) || C.fall || C.death || !host.count) return;
   const rig = RIGS.find(r => r.spec.crossingActor), body = rig?.parts.find(part => part.soles);
   if (!body) return;
-  fortressShield.updateMatrix();
+  const board = onLog ? refugeJourney.logTransform() : fortressShield;
+  if (!board) return;
+  board.updateMatrix();
   host.getMatrixAt(0, riderMatrix);
-  boardSpace.copy(fortressShield.matrix).invert().multiply(riderMatrix);
+  boardSpace.copy(board.matrix).invert().multiply(riderMatrix);
   const positions = body.g.attributes.position;
   let floor = Infinity;
   for (const i of rig.compact ? body.compactSoles : body.soles) {
     floor = Math.min(floor, sole.fromBufferAttribute(positions, i).applyMatrix4(boardSpace).y);
   }
   if (!Number.isFinite(floor)) return;
-  const lift = THREE.MathUtils.clamp(0.158 - floor, -0.12, 0.13);
-  const axis = fortressShield.matrix.elements;
+  const lift = onLog ? THREE.MathUtils.clamp(.66-floor,-.37,.65) : THREE.MathUtils.clamp(.158-floor,-.12,.13);
+  const axis = board.matrix.elements;
   riderMatrix.elements[12] += axis[4] * lift;
   riderMatrix.elements[13] += axis[5] * lift;
   riderMatrix.elements[14] += axis[6] * lift;
@@ -4305,14 +4530,19 @@ function poseRigs(t, elephantShake) { // advance each rig's animation and copy i
     const detailChanged = R.compact !== compact;
     const fall = R.act.death && R.targets[0]?.userData.fall;
     const roar = R.act.roar && R.targets[0]?.userData.roar;
+    const iceStrike = R.spec.refugeBuffalo && R.targets[0]?.userData.iceStrike;
+    const cyclops = R.spec.refugeCyclops && R.targets[0]?.userData.entity;
+    const kick = cyclops ? cyclops.iceKick ?? cyclops.meleeKick : null;
     const fallChanged = R.fall !== fall;
+    const iceChanged = R.iceStrike !== iceStrike;
+    const kickChanged = R.kick !== kick;
     const propSize = R.spec.animatedSaddle ? tune[PROPS[R.spec.prop].size] : undefined;
-    if (!shakeChanged && !fallChanged && R.roar === roar && !detailChanged && R.propSize === propSize &&
+    if (!shakeChanged && !fallChanged && !iceChanged && !kickChanged && R.roar === roar && !detailChanged && R.propSize === propSize &&
         (R.lastSample === sample || (R.staticPose && R.lastSample >= 0))) {
       if (R.mountedGraspPart) syncMountedGrasp(R.mountedGraspPart);
       continue;
     }
-    R.fall = fall; R.roar = roar;
+    R.fall = fall; R.roar = roar; R.iceStrike = iceStrike; R.kick = kick;
     R.compact = compact;
     R.propSize = propSize;
     R.lastSample = sample;
@@ -4320,18 +4550,39 @@ function poseRigs(t, elephantShake) { // advance each rig's animation and copy i
     const fight = R.spec.fight && R.act[R.spec.fight];
     if (fight) {
       const busy = !fall && !roar && R.spec.fightWhen();
-      const want = fall ? 'death' : roar ? 'roar' : busy ? R.spec.fight : R.spec.clip;
-      if (want !== R.move) { switchClip(R, want, fall ? 0.10 : busy ? 0.15 : 0.2); R.move = want; }
+      const canSwipe = R.spec.stormwoodRole === 'faun' && kick;
+      const want = fall ? 'death' : roar ? 'roar' : canSwipe ? R.spec.fight : kick ? 'kick' : busy ? R.spec.fight : R.spec.clip;
+      if (want !== R.move || (iceStrike && iceChanged && busy)) {
+        switchClip(R, want, iceStrike && busy ? 0 : want === 'kick' ? .08 : fall ? 0.10 : busy ? 0.15 : 0.2);
+        R.move = want;
+      }
       const walk = R.act.walk, boss = R.targets[0];
       const phase = state.level === 1 && boss?.visible && want === 'walk' ? boss.userData.walkPhase : undefined;
       if (walk) {
         walk.paused = phase !== undefined;
-        if (walk.paused) walk.time = (phase % 1) * walk.getClip().duration;
+        if (walk.paused) walk.time = R.spec.refugeBuffalo && !R.spec.stormwoodRole
+          ? KHARUN_MOTION.walkLead + (phase < 0 ? phase : phase % 1) * KHARUN_MOTION.walkCycle
+          : (phase % 1) * walk.getClip().duration;
+      }
+      if (want === 'kick') {
+        const { age, contact, duration } = kick;
+        const { kickContact, kickDuration } = CYCLOPS_MOTION;
+        R.act.kick.paused = true;
+        R.act.kick.time = age <= contact ? kickContact * age / contact
+          : THREE.MathUtils.lerp(kickContact, kickDuration, THREE.MathUtils.clamp((age - contact) / (duration - contact), 0, 1));
       }
       if (roar) {
         R.act.roar.paused = true;
-        const phase = (roar.age - BOSS_ROAR.plant) / (BOSS_ROAR.finish - BOSS_ROAR.plant);
-        R.act.roar.time = phase * R.act.roar.getClip().duration;
+        const duration = R.act.roar.getClip().duration;
+        if (R.spec.refugeBuffalo || R.spec.refugeCyclops) {
+          const voice = (STORMWOOD_MOTION[R.spec.stormwoodRole] ??
+            (R.spec.refugeBuffalo ? KHARUN_MOTION : CYCLOPS_MOTION)).roarVoice;
+          R.act.roar.time = roar.age < BOSS_ROAR.sound ? voice * roar.age / BOSS_ROAR.sound
+            : THREE.MathUtils.lerp(voice, duration, (roar.age - BOSS_ROAR.sound) / (BOSS_ROAR.finish - BOSS_ROAR.sound));
+        } else {
+          const phase = (roar.age - BOSS_ROAR.plant) / (BOSS_ROAR.finish - BOSS_ROAR.plant);
+          R.act.roar.time = phase * duration;
+        }
       }
       if (fall) {
         R.act.death.paused = true;
@@ -4375,7 +4626,7 @@ function poseRigs(t, elephantShake) { // advance each rig's animation and copy i
         crossingIdle, crossingBoard, crossingDeath, crossingHit, shoot, aim } = R.act;
       const smooth = THREE.MathUtils.smoothstep;
       const holdAge = crossing.aim ? clock.now() - crossing.aim.started : 0;
-      const { shotAge, salute, drawing, shooting, draw } = crossingShotMotion(state, holdAge);
+      const { shotAge, salute, finaleAim, drawing, shooting, draw } = crossingShotMotion(state, holdAge);
       R.crossingDraw = draw;
       const falling = crossing.fall;
       const deathAge = crossing.death ? state.t - crossing.death.at : 0;
@@ -4392,8 +4643,9 @@ function poseRigs(t, elephantShake) { // advance each rig's animation and copy i
         : Math.min(1, deathAge / CROSSING_DEATH_MOTION);
       crossingDeath.time = crossingDeath.getClip().duration * collapse;
       crossingDeath.setEffectiveWeight(deathWeight);
-      const onShield = crossing.slideAt !== null && !crossing.shieldExit;
-      const surfing = onShield && crossing.jumpAge === null && !falling;
+      const onLog = refugeJourney.active(state) && refugeJourney.board(state);
+      const onShield = crossing.slideAt !== null && !crossing.shieldExit || onLog;
+      const surfing = onShield && (crossing.jumpAge === null || onLog) && !falling;
       const armed = falling || crossing.death ? 0 : drawing + shooting;
       const jumping = falling ? THREE.MathUtils.lerp(crossing.jumpBlend, 1, smooth(falling.age, 0, 0.16))
         : surfing ? 0.98 : crossing.jumpBlend;
@@ -4433,7 +4685,7 @@ function poseRigs(t, elephantShake) { // advance each rig's animation and copy i
             : lerp(landing, crossingRunningJump.getClip().duration, (age - 0.80) / (FORTRESS_CROSSING.jumpTime - 0.80));
       }
       crossingBoard.setEffectiveWeight(onShield ? jumping * (1 - armed) * posture : 0);
-      aim.time = salute ? aim.getClip().duration * 0.57 : holdAge % aim.getClip().duration;
+      aim.time = salute || finaleAim ? aim.getClip().duration * 0.57 : holdAge % aim.getClip().duration;
       aim.setEffectiveWeight(falling || crossing.death ? 0 : drawing * posture);
       shoot.time = Math.min(shoot.getClip().duration, shotAge * 1.68);
       shoot.setEffectiveWeight(falling || crossing.death ? 0 : shooting * posture);
@@ -4520,6 +4772,20 @@ function poseRigs(t, elephantShake) { // advance each rig's animation and copy i
     if (fall) {
       const boss = R.targets[0], body = R.parts[0].g;
       boss.userData.fallFloor = fallFloor(body) * boss.scale.y * R.spec.bosses[0][2];
+    } else if (R.spec.refugeBuffalo || R.spec.refugeCyclops) {
+      const { g, hooves } = R.parts[0];
+      const positions = g.attributes.position;
+      let sole = 0;
+      for (const i of hooves) sole = Math.min(sole, positions.getY(i));
+      const boss = R.targets[0];
+      boss.userData.hoofLift = -sole * boss.scale.y;
+      const hand = R.spec.refugeCyclops && R.bones[CYCLOPS_MOTION.hand];
+      if (hand && !R.spec.stormwoodRole && boss.userData.entity?.swing) {
+        boss.updateMatrixWorld(true);
+        const p = new THREE.Vector3().fromArray(CYCLOPS_MOTION.handOffset).applyMatrix4(hand.matrixWorld)
+          .applyMatrix4(R.norm).applyMatrix4(boss.matrixWorld);
+        boss.userData.entity.rockHand = { x: p.x, y: p.y, z: p.z };
+      }
     }
     if (shake) bakeElephantHeadShake(R, shake.progress, shake.e.ph < 3 ? 1 : -1);
     if (R.stoop) R.stoop.bone.quaternion.copy(R.stoop.rest);
@@ -4529,11 +4795,13 @@ function poseRigs(t, elephantShake) { // advance each rig's animation and copy i
 function prepareBossRender(T) {
   if (!MOBILE || !renderer || renderer.getContext().isContextLost()) return;
   if (scene !== 'title' && (T.level !== 1 || (scene !== 'horn' && (scene !== 'play' || T.t > 4)))) return;
-  const rig = RIGS.find(r => r.spec.fight && r.targets.length && !r.prepared && r.mats.every(mat => mat.map));
+  const rig = RIGS.find(r => r.spec.fight && r.targets.length && !r.prepared &&
+    (r.spec.refugeBuffalo || r.mats.every(mat => mat.map)));
   if (!rig) return;
   rig.prepared = true;
   // Upload the body and prepare its material before the boss reaches the crowded bridge.
-  for (const { map } of rig.mats) renderer.initTexture(map);
+  const materials = rig.spec.refugeBuffalo ? rig.targets[0].userData.mats : rig.mats;
+  for (const { map } of materials) if (map) renderer.initTexture(map);
   renderer.compileAsync(rig.targets[0], camera, world).catch(error => console.warn('Boss material preparation', error));
   return true;
 }
@@ -4547,6 +4815,49 @@ function prepareOpeningMaterial(mesh) {
     }
   }
   renderer.compileAsync(mesh, camera, world).catch(error => console.warn('Opening material preparation', error));
+}
+function warmCampaignTransition(T) {
+  if (T.refuge || T.level >= CAMPAIGN_LEVELS || !renderer) return;
+  const next = T.level + 1;
+  const tasks = next === 2 ? [
+    () => IM.hornMount, () => RIGS.find(rig => rig.spec.mountedHorn)?.parts[0]?.ims[0]?.[0],
+    () => distantDragons, () => IM.rescueCart, () => IM.cartBar, () => IM.supplyChest,
+    () => IM.siegeCatapult, () => IM.siegeArm, () => GOLEM,
+  ] : next === 3 ? [
+    () => RIGS.find(rig => rig.spec.crossingActor)?.parts[0]?.ims[0]?.[0],
+    () => forestBorder, () => rainStreaks,
+  ] : next === 4 ? [
+    () => { horseLevel.preload(); return null; },
+    () => { horseLevel.prewarmOpening(); return null; },
+  ] : [
+    () => prepareVolcanicOpening(),
+    () => RIGS.find(rig => rig.spec.crossingActor)?.parts[0]?.ims[0]?.[0],
+    () => IM.forestEagleFlap, () => rainStreaks,
+  ];
+  const textures = new Set();
+  tasks.unshift(() => { prepareCampaignAudio(next); return null; });
+  const enqueue = () => {
+    if (window.requestIdleCallback) requestIdleCallback(prepare, {timeout: 240});
+    else setTimeout(prepare, 38);
+  };
+  function prepare() {
+    if (state !== T || !T.end?.win || graphicsLost || renderer.getContext().isContextLost()) return;
+    const model = tasks.shift()();
+    if (model) {
+      model.traverse(object => {
+        for (const mat of (Array.isArray(object.material) ? object.material : [object.material])) {
+          for (const map of [mat?.map, mat?.normalMap, mat?.emissiveMap]) {
+            if (!map || textures.has(map)) continue;
+            textures.add(map);
+            renderer.initTexture(map);
+          }
+        }
+      });
+      renderer.compileAsync(model, camera, world).catch(error => console.warn('Level preparation', error));
+    }
+    if (tasks.length) enqueue();
+  }
+  enqueue();
 }
 function prepareOpeningRender(T) {
   if (!MOBILE || renderer.getContext().isContextLost()) return;
@@ -4603,36 +4914,37 @@ const forestEagleEyes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.033, 
   new THREE.MeshBasicMaterial({ color: 0xff2a1a, toneMapped: false }), Math.max(FOREST_EAGLES.count, VOLCANIC_BRIDGE.eagleCount) * 2);
 forestEagleEyes.frustumCulled = false; forestEagleEyes.count = 0; world.add(forestEagleEyes);
 let volcanicFeatherMap;
-function volcanicEagleMaterial(original) {
+function volcanicEagleMaterial(feathers) {
   volcanicFeatherMap ??= volcanicTexture('eagle_fly');
-  const feathers = original.clone();
   feathers.map = feathers.emissiveMap = volcanicFeatherMap;
   feathers.color.setHex(0xb7afbf);
   feathers.emissive.setHex(0x8d9ebb);
-  feathers.emissiveIntensity = 0.53;
+  feathers.emissiveIntensity = 0.47;
   feathers.metalness = 0.04;
   feathers.roughness = 0.90;
-  feathers.customProgramCacheKey = () => 'volcanic-eagle-edge-light';
+}
+function lightBlackEagleRim(feathers) {
+  feathers.customProgramCacheKey = () => 'black-eagle-rim';
   feathers.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
-      float wingEdge = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 3.25);
-      outgoingLight += vec3(0.091, 0.116, 0.161) * wingEdge;
+      float wingEdge = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 2.65);
+      float moonSide = mix(.62, 1., smoothstep(-.64, .64, normal.x + normal.y * .35));
+      outgoingLight += vec3(.105, .192, .304) * wingEdge * moonSide;
       #include <opaque_fragment>
     `);
   };
-  return feathers;
 }
 const forestEyeMatrix = new THREE.Matrix4(), forestEyePoint = new THREE.Vector3();
 function renderForestEagles(T) {
   const { forestEagleFlap: flap, forestEagleGlide: glide } = IM;
   flap.count = glide.count = 0;
-  const arena = T.forestBattle ?? T.volcanic;
-  if (!arena) return;
+  const arena = T.forestBattle ?? T.volcanic ?? T.refuge?.journey;
+  if (!arena && !T.stormwood) return;
   const volcanic = Boolean(T.volcanic && levelFourVolcanicArt);
   const place = (e, age) => {
     const fall = age === null ? 0 : Math.min(1, age / FOREST_EAGLES.fallTime);
     const locked = e.dive && (!volcanic || T.t - e.dive.at >= VOLCANIC_EAGLE_DIVE.lockAt);
-    const host = (locked || age !== null) && glide.userData.rigged ? glide : flap;
+    const host = (locked || age !== null || e.released) && glide.userData.rigged ? glide : flap;
     if (!host.userData.rigged) return;
     const approach = volcanic && age === null && e.dive
       ? THREE.MathUtils.smoothstep(T.t - e.dive.at, 0, 0.19) * (1 - THREE.MathUtils.smoothstep(T.t - e.dive.at, 0.38, 0.57)) : 0;
@@ -4643,7 +4955,8 @@ function renderForestEagles(T) {
       e.flash > 0 ? FLASH : ONE, 'YXZ');
   };
   for (const e of T.ents) if (e.kind === 'forestEagle' && !e.dead) place(e, null);
-  for (const e of arena.fallenEagles) place(e, T.t - e.deathAt);
+  for (const e of arena?.fallenEagles ?? []) place(e, T.t - e.deathAt);
+  for (const e of T.stormwood?.eagles ?? []) place(e, null);
   for (const host of [flap, glide]) if (host.count) host.instanceMatrix.needsUpdate = host.instanceColor.needsUpdate = true;
 }
 function renderForestEagleEyes() {
@@ -4665,6 +4978,29 @@ function renderForestEagleEyes() {
 }
 const TROLL = makeBoss(mTroll(), mClubArm(), [1.45, 2.9, 0.1]);
 const OGRE = makeBoss(mOgre(), mHammerArm(), [-1.45, 3.1, 0.2]);
+const KHARUN = new THREE.Group();
+KHARUN.name = 'Kharun, Búfalo del Ocaso';
+KHARUN.userData = { mats: [] };
+KHARUN.scale.setScalar(BOSS_S);
+KHARUN.visible = false;
+world.add(KHARUN);
+function refugeBossGroup(name, scale) {
+  const group = new THREE.Group();
+  group.name = name;
+  group.scale.setScalar(scale);
+  group.userData.mats = [];
+  group.visible = false;
+  world.add(group);
+  return group;
+}
+const kharunActors = [KHARUN, ...KHARUN_COATS.slice(1).map((_, i) => refugeBossGroup('Kharun ' + (i + 2), BOSS_S))];
+const cyclopsActors = CYCLOPS_HEIGHTS.map((_, i) => refugeBossGroup('Cíclope ' + (i + 1), 1));
+const stormwoodActors = {
+  tiger: Array.from({length:3}, (_, i) => refugeBossGroup('Tigre ' + (i + 1), BOSS_S)),
+  faun: CYCLOPS_HEIGHTS.slice(0,3).map((_, i) => refugeBossGroup('Fauno ' + (i + 1), 1)),
+};
+const animatedBridgeBosses = [...kharunActors, ...cyclopsActors, ...stormwoodActors.tiger, ...stormwoodActors.faun];
+const bridgeBossActors = [TROLL, OGRE, ...animatedBridgeBosses];
 const HORNER = new THREE.Group(); HORNER.userData = { mats: [] }; HORNER.visible = false; world.add(HORNER); // the war-horn orc (rig only)
 const TRIPO_HORNER = new THREE.Group();
 TRIPO_HORNER.userData = { mats: [] };
@@ -4676,8 +5012,52 @@ const golemEscorts = Array.from({ length: OGRE_ESCORTS }, () => {
   ogre.scale.setScalar(0.94);
   return ogre;
 });
-const bossGroups = { TROLL, OGRE, HORNER, TRIPO_HORNER, ...Object.fromEntries(golemEscorts.map((g, i) => [`ESCORT_${i}`, g])) };
+const bossGroups = { TROLL, OGRE, HORNER, TRIPO_HORNER,
+  ...Object.fromEntries(kharunActors.map((g, i) => ['KHARUN_' + i, g])),
+  ...Object.fromEntries(cyclopsActors.map((g, i) => ['CYCLOPS_' + i, g])),
+  ...Object.fromEntries(Object.entries(stormwoodActors).flatMap(([role, actors]) =>
+    actors.map((actor, i) => [role + '_' + i, actor]))),
+  ...Object.fromEntries(golemEscorts.map((g, i) => [`ESCORT_${i}`, g])) };
+function bridgeBossActor(enemy) {
+  const forestBoss = stormwoodActors[enemy.stormwoodRole]?.[enemy.stormwoodOrder];
+  if (forestBoss?.userData.rigged) return forestBoss;
+  if (enemy.kind === 'cyclops') return cyclopsActors[enemy.refugeSlot];
+  if (enemy.kind !== 'troll') return OGRE;
+  const actor = enemy.refugeBoss && kharunActors[enemy.refugeSlot ?? 0];
+  return actor?.userData.rigged ? actor : TROLL;
+}
 for (const spec of RIG_SPECS) if (spec.glb !== 'orckUnified') makeRig(spec);
+let preparedRefugeBosses = 1;
+function prepareRefugeBosses(afterDark) {
+  const count = afterDark ? REFUGE_BOSS_SPECS.length : REFUGE_BOSS_SPECS.length - 2;
+  while (preparedRefugeBosses < count) makeRig(REFUGE_BOSS_SPECS[preparedRefugeBosses++]);
+}
+let stormwoodRigPreparation = false;
+function prepareStormwoodBosses() {
+  if (stormwoodRigPreparation) return;
+  stormwoodRigPreparation = true;
+  for (const [role, actors] of Object.entries(stormwoodActors)) {
+    for (const [i, actor] of actors.entries()) {
+      const name = role + '_' + i;
+      const tiger = role === 'tiger';
+      const base = REFUGE_BOSS_SPECS[tiger ? 0 : KHARUN_COATS.length + i];
+      makeRig({ ...base, glb: tiger ? 'tigerStormwood' : 'faunStormwood', stormwoodRole: role, coat: null, nightCoat: null,
+        bosses: [[name, null, 1]], fightWhen: () => Boolean(actor.userData.entity?.swing),
+        strikePose: duration => {
+          const entity = actor.userData.entity;
+          if (!entity) return;
+          const { attackContact } = STORMWOOD_MOTION[role];
+          if (tiger) return bossStrikePose('troll', duration, attackContact, entity);
+          const strike = entity.iceKick ?? entity.meleeKick;
+          if (!strike) return;
+          const { age, contact, duration: recoveryEnd } = strike;
+          return age <= contact ? attackContact * age / contact : THREE.MathUtils.lerp(attackContact, duration,
+            THREE.MathUtils.clamp((age - contact) / (recoveryEnd - contact), 0, 1));
+        },
+      });
+    }
+  }
+}
 
 function dragonLink(parts, color, start, end, base, tip) {
   const a = new THREE.Vector3(...start), b = new THREE.Vector3(...end), axis = b.clone().sub(a);
@@ -6259,6 +6639,7 @@ const dawnRainStrength = t => {
   return smooth(t, rainAt, fullAt) * (1 - smooth(t, rainEasesAt, rainEndsAt));
 };
 function stormRainStrength(T) {
+  if (refugeBridge.night(T)) return .88 + .08 * Math.sin(T.t * .51);
   return T.level >= 3 ? (0.80 + 0.13 * Math.sin(T.t * 0.43)) * (1 - seaVictoryLight(T)) : dawnRainStrength(T.t);
 }
 const RAIN_DROP_CAP = 1350, RAIN_RING_CAP = 120, RAIN_RING_EDGES = 12;
@@ -6368,7 +6749,7 @@ let stormFlash = 0, stormBolt = -1;
 function drawStormBolt() {
   if (stormBolt < 0 || stormFlash <= 0) return;
   ctx.save();
-  if (state.level === 3 || state.horseLevel) {
+  if (state.level === 3 || state.horseLevel || stormwood.firstLevel(state)) {
     const spill = ctx.createLinearGradient(0, 0, 0, H * 0.68);
     spill.addColorStop(0, `rgba(168,195,255,${0.25 * stormFlash})`);
     spill.addColorStop(1, 'rgba(168,195,255,0)');
@@ -6435,7 +6816,7 @@ function renderRain(T, streaks, ripples, rain) {
     mesh.visible = rain > 0;
     if (mesh.visible) {
       mesh.geometry.setDrawRange(0, vertices);
-      mesh.material.uniforms.rainTime.value = T.t;
+      mesh.material.uniforms.rainTime.value = stormwood.firstLevel(T) ? stormwood.weatherTime(T) : T.t;
       mesh.material.uniforms.rainAmount.value = reducedStormMotion.matches ? rain * 0.56 : rain;
     }
   }
@@ -6446,9 +6827,9 @@ function renderRain(T, streaks, ripples, rain) {
 let mixedCloudCover = -1, dawnStormLit = false;
 function renderWeather(T) {
   stormFlash = 0; stormBolt = -1;
-  const fortress = T.level >= 3;
-  const active = T.level === 1 && scene !== 'title' && scene !== 'horn' && scene !== 'figures';
-  renderRain(T, rainStreaks, rainRings, active || fortress ? stormRainStrength(T) : 0);
+  const fortress = T.level >= 3, refugeRain = refugeBridge.night(T);
+  const active = T.level === 1 && !refugeBridge.active(T) && scene !== 'title' && scene !== 'horn' && scene !== 'figures';
+  renderRain(T, rainStreaks, rainRings, active || fortress || refugeRain ? stormRainStrength(T) : 0);
   for (const rainLayer of [rainStreaks, rainRings]) {
     rainLayer.material.uniforms.rainRamp.value.set(WZ(FORTRESS_CROSSING.slopeStart), WZ(FORTRESS_CROSSING.slopeEnd),
       T.level === 3 && T.crossing ? FORTRESS_DESCENT.drop : 0);
@@ -6460,12 +6841,13 @@ function renderWeather(T) {
 
   const { cloudsAt, fullAt, rainEasesAt, rainEndsAt, clearAt, dryAt } = LEVEL_ONE_STORM;
   const smooth = THREE.MathUtils.smoothstep;
-  const cloud = active ? smooth(T.t, cloudsAt, fullAt) * (1 - smooth(T.t, rainEasesAt + 2, clearAt)) : 0;
-  const wet = active ? smooth(T.t, cloudsAt + 7, fullAt + 5) * (1 - smooth(T.t, rainEndsAt, dryAt)) : 0;
+  const cloud = refugeRain ? .88 : active ? smooth(T.t, cloudsAt, fullAt) * (1 - smooth(T.t, rainEasesAt + 2, clearAt)) : 0;
+  const wet = refugeRain ? .92 : active ? smooth(T.t, cloudsAt + 7, fullAt + 5) * (1 - smooth(T.t, rainEndsAt, dryAt)) : 0;
   levelOneWater.uniforms.weather.value = cloud;
   if (dawnBridgeEdge) dawnBridgeEdge.stone.roughness = 0.84 - wet * 0.28;
   if (!cloud && !wet && !dawnStormLit) return;
   dawnStormLit = Boolean(cloud || wet);
+  if (refugeRain) return;
   if (cloud && scene === 'play' && !T.end && !reducedStormMotion.matches) {
     for (const [i, strike] of STORM_THUNDER.entries()) {
       const elapsed = T.t - strike.at - strike.delay;
@@ -6522,8 +6904,9 @@ let siegeLook = false, bridgeLevel = null;
 const siegeFog = new THREE.Color(0xa88b88), ashFog = new THREE.Color(0x594151);
 const siegeSun = new THREE.Color(0xffcfaa), ashSun = new THREE.Color(0xa894ba);
 let mixedAshCover = 0;
-function dressBridge(level, forest = false) {
-  const stage = forest ? (level === 3 ? 'forest' : 'volcanicForest') : level;
+function dressBridge(level, forest = false, refugeMission = 0, woods = false) {
+  const refugeRain = refugeMission === 2;
+  const stage = woods ? 'stormwood' : refugeMission ? 'refuge' + refugeMission : forest ? (level === 3 ? 'forest' : 'volcanicForest') : level;
   if (stage === bridgeLevel) return;
   bridgeLevel = stage;
   const isSiege = level === 2;
@@ -6538,7 +6921,7 @@ function dressBridge(level, forest = false) {
   bridgeRailings.visible = bridgeLampGlows.visible = !forest && !sculptedEdge;
   bridgeCliffs.visible = !forest;
   forestDeck.visible = forest;
-  forestBorder.visible = forest && (!levelThreeBridgeArt || level === 3);
+  forestBorder.visible = woods || forest && (!levelThreeBridgeArt || level === 3);
   if (levelThreeBridgeArt) classicForestBorder.visible = forest && level !== 3;
   if (volcanicForestBorder) {
     volcanicForestBorder.visible = forest && level === 5;
@@ -6554,7 +6937,7 @@ function dressBridge(level, forest = false) {
   siegeFireLight.visible = isSiege;
   siegeFireLight.intensity = 0;
   world.background = fortress ? fortressSky : isSiege ? siegeSky : dawnSky;
-  world.environmentIntensity = fortress ? 0.42 : 0.9;
+  world.environmentIntensity = fortress ? 0.42 : refugeRain ? 0.60 : 0.9;
   world.fog.color.setHex(fortress ? 0x333e55 : isSiege ? 0xa88b88 : 0xd98f78);
   world.fog.near = fortress ? 17 : isSiege ? 29 : 34;
   world.fog.far = forest ? 171 : fortress ? 95 : isSiege ? 138 : DAWN_FOG_FAR;
@@ -6565,15 +6948,22 @@ function dressBridge(level, forest = false) {
   bridgeLight.intensity = 1; RIM.intensity = 1.3; sunGlow.material.opacity = DAWN_GLOW;
   sunGlow.visible = !fortress;
   deck.material.map = level === 1 ? dawnPavingTex : isSiege ? siegeStoneTex : stoneTex;
-  deck.material.color.setHex(fortress ? 0xacb5c8 : 0xffffff);
-  deck.material.roughness = fortress ? 0.52 : 0.92;
+  deck.material.color.setHex(refugeRain ? 0x858fa8 : fortress ? 0xacb5c8 : 0xffffff);
+  deck.material.roughness = fortress || refugeRain ? 0.52 : 0.92;
   siegeRemnants.visible = isSiege;
-  for (const sprite of mist) sprite.material.opacity = fortress ? 0.055 : isSiege ? 0.09 : MIST_OPACITY;
+  for (const sprite of mist) sprite.material.opacity = fortress || refugeRain ? 0.055 : isSiege ? 0.09 : MIST_OPACITY;
 }
 function renderBridgeEffects(T, t) {
-  dressBridge(T.level, Boolean(T.forestBattle || T.volcanic));
+  const refugeRain = refugeBridge.night(T);
+  refugeNightCoat.value = Number(refugeRain);
+  const woods = stormwood.firstLevel(T);
+  dressBridge(T.level, Boolean(T.forestBattle || T.volcanic), woods ? 2 : T.refuge?.mission, woods);
   renderBranchBridges(T);
   renderWeather(T);
+  if (refugeJourney.active(T)) fortressDeck.visible = keepModel.visible = false;
+  refugeJourney.renderScenery(T);
+  refugeBridge.dress(T);
+  stormwood.dress(T);
   renderDawnBridgeLanterns(t);
   if (T.level === 2) {
     const age = T.meteorStart === null ? 0 : t - T.meteorStart;
@@ -6622,6 +7012,8 @@ const dummy = new THREE.Object3D(), FLASH = new THREE.Color(3, 3, 3), ONE = new 
 const FIRE = new THREE.Color(1.0, 0.62, 0.27), BLAST_ARROW = new THREE.Color(1.0, 0.62, 1.12);
 const GOLDA = new THREE.Color(1.0, 0.86, 0.45), EMBER = new THREE.Color(1.15, 0.95, 0.8);
 const RUNE_ARROW = new THREE.Color(0.42, 1.12, 0.93);
+const REFUGE_ICE_ARROW = new THREE.Color(0.32, 0.84, 1.38);
+const REFUGE_WIND_ARROW = new THREE.Color(0.64, 1.25, 1.29);
 const SPRINTER_TINT = new THREE.Color(1.25, 0.58, 0.38);
 const SPRINTER_SCALE = 1.24;
 const GIANT_HYENA_TINT = new THREE.Color(1.39, 0.35, 0.21);
@@ -6634,6 +7026,7 @@ const LARGE_ENEMY_HEALTH = {
   sapling: { height: FOREST_SAPLING.height, width: 71, color: '#d38150' },
   troll: { height: 3.9 * BOSS_S, width: 148, color: '#e85a55', name: 'CAVE TROLL' },
   ogre: { height: 3.9 * BOSS_S * 1.15, width: 156, color: '#e85a55', name: 'IRON OGRE' },
+  cyclops: { height: CYCLOPS_HEIGHTS[0], width: 156, color: '#ed7752' },
   ogreGuard: { height: 3.9 * 0.94, width: 76, color: '#e87951' },
   golem: { height: 5.55, width: 156, color: '#e85a55', name: 'OBSIDIAN GOLEM' },
   dragon: { height: 5.4, width: 184, color: '#ff7045', name: 'ASHEN DRAGON' },
@@ -7224,6 +7617,14 @@ function cageArrowReward(reward, triple) {
 }
 function chestPrize(reward, triple) {
   if (reward === 'seaWaves') return { title: 'OLAS DEL MAR', color: '#99f6ff' };
+  if (reward === 'ice') return { title: refugeBridge.powerLabel(reward), color: '#a2e2ff' };
+  if (reward === 'wind') return { title: refugeBridge.powerLabel(reward), color: '#c3fff2' };
+  if (reward === 'superBlast') return { mesh: 'blastLoot', title: refugeBridge.powerLabel(reward), color: '#ffad87' };
+  if (reward === 'tripleBlast') return { mesh: 'blastLoot', title: refugeBridge.powerLabel(reward), color: '#ffcd91' };
+  if (reward === 'magicArrow') return { title: refugeBridge.powerLabel(reward), color: '#dfa5ff' };
+  if (reward === 'rocket') return { mesh: 'rocketLoot', title: refugeBridge.powerLabel(reward), color: '#ffc177' };
+  if (reward === 'zigzag') return { title: refugeBridge.powerLabel(reward), color: '#d7b8ff' };
+  if (reward === 'vortex') return { title: refugeBridge.powerLabel(reward), color: '#8dffe3' };
   return cageArrowReward(reward, triple) || { title: 'GREAT EAGLE', color: '#f9d972' };
 }
 function cageRock(e, t, openAge) {
@@ -7986,7 +8387,7 @@ function renderForestOrc(e, x, z) {
     const phase = elapsed < settle ? lerp(FOREST_ORC_ATTACK_CONTACT, 1, elapsed / settle)
       : FOREST_ORC_ATTACK_CONTACT * (1 - (e.hitCd ?? 0) / (tune.orcHitEvery - settle));
     pose = frame(attack, phase);
-  } else if (throwing && e.d <= tune.throwerStopD) {
+  } else if (throwing && e.d <= orcThrowDepth(e)) {
     if (sinceThrow < recovery) {
       pose = frame(release, sinceThrow / recovery);
       holdAxe = false;
@@ -8359,7 +8760,10 @@ function renderCage(e, n, age, dissolve, shade) {
 }
 function flashMats(g, on) {
   for (const m of g.userData.mats) {
-    if (m.emissive && !m.userData.preserveIrisColor) m.emissive.setScalar(on ? 0.9 : m.userData.bright ? 1 : 0);
+    if (m.emissive && !m.userData.preserveIrisColor) {
+      const flash = animatedBridgeBosses.includes(g) ? 0.21 : 0.9;
+      m.emissive.setScalar(on ? flash : m.userData.bright ? 1 : 0);
+    }
   }
 }
 function levelOneReveal(T) {
@@ -8412,9 +8816,11 @@ function frameHornActor(T) {
 }
 function aimCamera() {
   const T = state;
+  if (refugeJourney.active(T)) { refugeJourney.cameraView(T); return; }
   camX = T.camX || 0;
   const sx = T.shakeM > 0 ? (fxr() - 0.5) * T.shakeM * 0.05 : 0, sy = T.shakeM > 0 ? (fxr() - 0.5) * T.shakeM * 0.05 : 0;
-  const reveal = T.level === 1 ? levelOneReveal(T) : 0;
+  const refuge = refugeBridge.active(T);
+  const reveal = T.level === 1 && !refuge ? levelOneReveal(T) : 0;
   const wide = scene !== 'figures';
   let entrance = reveal;
   if (T.level === 2 && !T.golemLanded) {
@@ -8427,7 +8833,8 @@ function aimCamera() {
   const boss = T.level === 1 && wide && (T.trollIn || T.ogreIn) ? T.ents.find(e => e.type === 'boss' && !e.dead) : null;
   const fallenBoss = T.level === 1 && wide && !boss ? T.enemyFalls.find(fall => fall.kind === 'troll' || fall.kind === 'ogre') : null;
   const bossPresence = boss ? 1 : fallenBoss ? 1 - THREE.MathUtils.smoothstep(fallenBoss.age, 0.30, fallenBoss.fadeAt) : 0;
-  const bossView = Math.max(reveal, 0.82 * bossPresence);
+  const visibleBoss = refuge && boss ? 1 - THREE.MathUtils.smoothstep(boss.d, 60, 145) : 1;
+  const bossView = Math.max(reveal, 0.82 * bossPresence * visibleBoss);
   const bossRoom = bossPresence * (1 - THREE.MathUtils.smoothstep(boss?.d ?? fallenBoss?.d ?? 32, 5, 32));
   const jumpingHyena = T.level === 2 && !entrance ? T.ents.find(e => e.kind === 'giantHyena' && !e.dead &&
     e.flipDepth !== undefined && e.d < e.flipDepth + 10 && (e.flipAge ?? 0) < HYENA_FLIP_TIME) : null;
@@ -8450,7 +8857,8 @@ function aimCamera() {
     fov = aimVolcanicCamera(T, sx, sy);
   } else if (crossing) {
     const z = WZ(crossing.d);
-    const player = WX(T.px), depth = crossing.d, { gate, secondGate, rescue, supplies } = FORTRESS_CROSSING;
+    const player = WX(T.px), depth = crossing.d, { gate, secondGate, supplies } = FORTRESS_CROSSING;
+    const rescue = FORTRESS_CROSSING.rescue;
     const cageEase = crossing.cageAt === null ? 1 : 1 - smoothstep(T.t - crossing.cageAt, 0, 0.72);
     const cageView = cageEase * smoothstep(depth, rescue.d - 25, rescue.d - 13)
       * (1 - smoothstep(depth, rescue.d - 2, rescue.d + 5));
@@ -8546,6 +8954,11 @@ function aimCamera() {
       cameraTarget.y += close * 0.58;
       fov += close * (4.7 + 9.5 * separation);
     }
+  } else if (T.refuge?.intro) {
+    const { blend, depth, pan } = refugeBridge.introFrame(T.refuge.intro);
+    camera.position.lerp(cutawayEye.set(pan + sx * .52, 5.9 + sy * .46, depth + 28.5), blend);
+    cameraTarget.lerp(cutawayTarget.set(.15, 2.0, depth - 1.10), blend);
+    fov = lerp(fov, 41, blend);
   } else if (scene === 'horn') {
     const depth = WZ(T.hornDeparture?.d ?? hornActorDepth(T)), mounted = T.level === 2;
     const focus = smoothstep(sceneT, 0, 0.84) * (1 - hornExitProgress(T));
@@ -8706,7 +9119,9 @@ function renderHyenaRun(e, x, z, scale, tint, n, floorY = 0) {
   const phase = (cycle - e.shakeCycle) / HYENA_SHAKE_CYCLES;
   const run = animalMovePoses.run;
   const select = (poses, progress) => poses?.[Math.min(poses.length - 1, Math.floor(progress * poses.length))];
-  let pose = flipping ? select(animalMovePoses.flip, e.flipAge / HYENA_FLIP_TIME) : null;
+  const bite = refugeJourney.riderBite(e, state.t);
+  let pose = bite >= 0 && bite < 1 ? select(animalMovePoses.bite, bite) : null;
+  if (!pose && flipping) pose = select(animalMovePoses.flip, e.flipAge / HYENA_FLIP_TIME);
   if (!pose && phase >= 0 && phase < 1 && !e.atk) pose = select(animalMovePoses.runShake, phase);
   if (pose && pose.meshes[0].count === pose.meshes[0].instanceMatrix.count) pose = null;
   pose ??= select(run, cycle % 1);
@@ -8795,7 +9210,7 @@ function renderEnemyFalls(T, n) {
     const { kind, age, motion, fadeAt, side, yaw } = fall, style = ENEMY_FALL[kind];
     const x = WX(fall.lx), z = WZ(fall.d);
     entityBounds.center.set(x, 1.25, z);
-    const bossFall = kind === 'troll' || kind === 'ogre';
+    const bossFall = kind === 'troll' || kind === 'ogre' || kind === 'cyclops';
     entityBounds.radius = bossFall ? 6 * BOSS_GROWTH : style.dust > 1 ? 6 : 3.4;
     if (!drawFrustum.intersectsSphere(entityBounds)) continue;
     const progress = Math.min(1, age / motion);
@@ -8803,7 +9218,7 @@ function renderEnemyFalls(T, n) {
     const dissolve = THREE.MathUtils.smoothstep(age, fadeAt, fadeAt + ENEMY_FALL_FADE);
     const sink = style.sink * dissolve * (bossFall ? BOSS_GROWTH : 1);
     if (bossFall) {
-      const boss = kind === 'troll' ? TROLL : OGRE;
+      const boss = bridgeBossActor(fall);
       if (boss.visible) continue;
       boss.visible = true; boss.userData.fall = fall;
       boss.position.set(x, -sink, z);
@@ -9341,7 +9756,7 @@ const forestRockPoint = new THREE.Vector3(), forestRockTrail = new THREE.Vector3
 function forestStonePosition(rock, p, point) {
   const { lerp } = THREE.MathUtils;
   return point.set(lerp(rock.from.x, WX(rock.lx), p),
-    lerp(rock.from.y, 0.34, p) + 4 * p * (1 - p) * 2.65,
+    rock.eagle ? lerp(rock.from.y, .34, p * (.28 + .72*p)) : lerp(rock.from.y, 0.34, p) + 4 * p * (1 - p) * 2.65,
     lerp(rock.from.z, WZ(rock.d), p));
 }
 function setBurningRockModel(mesh, seed) {
@@ -9367,7 +9782,7 @@ function drawBurningRockFire(body, time, radius, amount, drift) {
       y + radius * (0.29 + i * 0.10 + 0.09 * flutter), z - radius * (0.37 + 0.41 * drift + i * 0.19));
     flame.scale.set(radius * (i ? 0.82 : 1.22), radius * ((i ? 0.90 : 1.38) + 0.30 * drift + 0.19 * flutter), 1);
     flame.material.rotation = 0.10 * side + 0.15 * flutter;
-    flame.material.opacity = amount * (i ? 0.46 : 0.79);
+    flame.material.opacity = amount * (i ? 0.42 : 0.72);
   }
 }
 function drawForestRock(body, point, radius, spin, glowAmount, drift, seed, time) {
@@ -9398,12 +9813,12 @@ function finishRockSmoke(count) {
     } else rockSmokePositions.needsUpdate = rockSmokeStyle.needsUpdate = true;
   }
 }
-function renderForestRocks(T, count) {
-  const radius = FOREST_SAPLING.radius, rocks = T.forestBattle.rocks;
+function renderForestRocks(T, count, rocks) {
   const reduced = MOBILE && mobileTier() >= 2;
   let body = 0, smoke = 0;
   for (const rock of rocks) {
     if (body >= crossingRockBodies.length) break;
+    const radius = rock.radius ?? FOREST_SAPLING.radius;
     const after = Math.max(0, rock.age - rock.flight), remaining = Math.max(0, 1 - after / 0.82);
     const p = Math.min(1, rock.age / rock.flight);
     const position = forestStonePosition(rock, p, forestRockPoint);
@@ -9412,7 +9827,19 @@ function renderForestRocks(T, count) {
       entityBounds.radius = 4.2;
       if (!drawFrustum.intersectsSphere(entityBounds)) continue;
     }
-    drawForestRock(crossingRockBodies[body++], position, radius * remaining, rock.seed + Math.min(rock.age, rock.flight) * 9,
+    const model = crossingRockBodies[body++];
+    if (rock.eagle) {
+      const { mesh } = model;
+      mesh.geometry = meteorRock;
+      mesh.material = meteorStone;
+      mesh.visible = true;
+      mesh.position.copy(position);
+      mesh.scale.setScalar(.72 * remaining);
+      mesh.rotation.set(p*5.2, rock.seed+p*2.1, p*3.9);
+      continue;
+    }
+    drawForestRock(model, position, radius * remaining,
+      rock.seed + Math.min(rock.age, rock.flight) * 9,
       remaining, rock.landed ? 0 : 0.92, rock.seed, T.t);
     const puffs = reduced ? 4 : MOBILE ? 7 : ROCK_SMOKE_PER_ROCK;
     for (let i = 0; i < puffs; i++) {
@@ -9438,8 +9865,14 @@ function renderForestRocks(T, count) {
   for (const actor of forestSaplingActors) {
     if (!actor.holding || body >= crossingRockBodies.length) continue;
     actor.hand.getWorldPosition(forestRockPoint);
-    drawForestRock(crossingRockBodies[body++], forestRockPoint, radius * 0.88, T.t * 1.6, 0.73, 0,
+    drawForestRock(crossingRockBodies[body++], forestRockPoint, FOREST_SAPLING.radius * 0.88, T.t * 1.6, 0.73, 0,
       actor.rockSeed ?? 0, T.t);
+  }
+  for (const e of T.refuge?.cyclopes ?? []) {
+    if (e.dead || !e.rockHand || !refugeBridge.holdsCyclopsRock(e) || body >= crossingRockBodies.length) continue;
+    const { x, y, z } = e.rockHand;
+    const position = forestRockPoint.set(x, y + .18, z);
+    drawForestRock(crossingRockBodies[body++], position, .88, T.t * 1.6, .68, 0, e.swing.seed, T.t);
   }
   finishRockSmoke(smoke);
   return count;
@@ -9460,7 +9893,8 @@ function renderCrossingRocks(T, count) {
   }
   const rocks = T.crossing?.rocks;
   rockSmokeGeometry.setDrawRange(0, 0);
-  if (T.forestBattle) return renderForestRocks(T, count);
+  const thrown = T.forestBattle?.rocks ?? T.refuge?.rocks;
+  if (thrown) return renderForestRocks(T, count, thrown);
   if (!rocks?.length) return count;
   let smokeCount = 0;
   for (const [index, rock] of rocks.entries()) {
@@ -9931,7 +10365,8 @@ const openingWarmupMeshes = [
 ];
 let dragonWarmupStep = 0;
 function prepareDragonRender(T) {
-  if (T.level !== 2 || renderer.getContext().isContextLost() || dragonWarmupStep >= 6 || !DRAGON.userData.skinned) return;
+  if (T.level !== 2 || scene !== 'play' || T.t < 1 || renderer.getContext().isContextLost() ||
+      dragonWarmupStep >= 6 || !DRAGON.userData.skinned) return;
   // Warm one material group per frame during the opening of the level.
   const objects = [dragonSkin, breathMesh, meteorBodies[0], distantDragons, slamHeatMeshes[0], slamCrackMeshes[0]];
   const scales = DRAGON.userData.emberScales ? [dragonSkin.material.map, dragonSkin.material.emissiveMap] : [dragonSkin.material.map];
@@ -9995,11 +10430,12 @@ function renderBossStrikeZones(T, bosses) {
   if (!bosses?.length || T.end || T.retryAt !== null) return;
   for (const boss of bosses) {
     const swing = boss.swing;
-    if (!swing) continue;
+    if (!swing || swing.ice) continue;
     const live = swing.age < swing.windup;
     const elapsed = swing.age - swing.windup;
     if (!live && elapsed >= LEVEL_ONE_BOSS_IMPACT_FADE) continue;
     const marker = bossStrikeZones[boss.kind];
+    if (!marker) continue;
     const left = Math.max(-BWW, WX(swing.lx - swing.half));
     const right = Math.min(BWW, WX(swing.lx + swing.half));
     if (right <= left) continue;
@@ -10020,7 +10456,7 @@ function levelOnePresentation(T) {
   let threats = 0;
   for (const e of T.ents) {
     if (e.dead || e.d > 79) continue;
-    if (e.type === 'boss' && (e.kind === 'troll' || e.kind === 'ogre')) bosses.push(e);
+    if (e.type === 'boss' && (e.kind === 'troll' || e.kind === 'ogre' || refugeBridge.active(T) && e.kind === 'cyclops')) bosses.push(e);
     else if (e.type === 'orc') threats++;
   }
   return { bosses, busy: bosses.length > 0 || threats >= 13 || T.arrows.length >= 135 };
@@ -10058,12 +10494,15 @@ function renderWorld(t) {
   renderBossStrikeZones(T, levelOneCombatView?.bosses);
   renderDistantDragons(T);
   for (const model of [runeGateModel, fortressGateModel, secondFortressGateModel]) if (model) model.visible = false;
-  renderRuneGate(T.runeGate || T.crossing?.gate, t);
-  renderRuneGate(T.crossing?.secondGate, t);
+  const refugeRoute = refugeJourney.active(T);
+  if (!refugeRoute) {
+    renderRuneGate(T.runeGate || T.crossing?.gate, t);
+    renderRuneGate(T.crossing?.secondGate, t);
+  }
   const n = { grunt: 0, wolf: 0, hyenaRider: 0, hyenaFight: 0, hyena: 0, soloFight: 0, thrower: 0, elephant: 0, ogreGuard: 0,
-    good: 0, bad: 0, divine: 0, fire: 0, blast: 0, superBlast: 0, skyArrows: 0,
+    good: 0, bad: 0, divine: 0, fire: 0, blast: 0, superBlast: 0, skyArrows: 0, mine: 0, storm: 0,
     pulseGood: 0, pulseBad: 0, cage: 0, cageDoor: 0, cageLock: 0, captive: 0, escaping: 0, fallen: 0,
-    rescueCart: 0, cartBar: 0, supplyChest: 0, chestLid: 0, tripleLoot: 0, fiveLoot: 0, fireLoot: 0, blastLoot: 0,
+    rescueCart: 0, cartBar: 0, supplyChest: 0, chestLid: 0, tripleLoot: 0, fiveLoot: 0, fireLoot: 0, blastLoot: 0, rocketLoot: 0,
     cagedFireRack: 0, fireBomb: 0, cagedTripleArrows: 0, cagedFiveArrows: 0,
     siegeGoblin: 0, siegeCatapult: 0, siegeArm: 0, siegeBrute: 0, boulder: 0, hornMount: 0 };
   for (const key of Object.values(BRIDGE_BANNER_KEYS)) if (IM[key]) n[key] = 0;
@@ -10075,9 +10514,11 @@ function renderWorld(t) {
   renderSeaFinale(T);
   renderSeaBanners(T, t, n);
   renderFortressPillars(T);
-  renderFortressDescent(T, T.volcanic ? null : crossing);
-  renderRewardGlow(T, T.volcanic ? null : crossing);
-  if (crossing && !T.volcanic) {
+  const fortressRoute = T.volcanic || refugeRoute ? null : crossing;
+  renderFortressDescent(T, fortressRoute);
+  renderRewardGlow(T, fortressRoute);
+  if (refugeRoute) refugeJourney.renderPeople(T,n);
+  if (fortressRoute) {
     const cageAge = crossing.cageAt === null ? undefined : T.t - crossing.cageAt;
     if (cageAge === undefined || cageAge < 1.25) renderRewardProp(crossing.cage, t, n, cageAge);
     if (cageAge > 0.22 && cageAge < 1.5) {
@@ -10091,10 +10532,13 @@ function renderWorld(t) {
       }
     }
   }
-  TROLL.visible = false; OGRE.visible = false; GOLEM.visible = false; DRAGON.visible = false;
+  for (const boss of bridgeBossActors) {
+    boss.visible = false;
+    boss.userData.fall = boss.userData.roar = boss.userData.iceStrike = null;
+    boss.userData.entity = null;
+  }
+  GOLEM.visible = false; DRAGON.visible = false;
   for (const guard of golemEscorts) guard.visible = false;
-  TROLL.userData.fall = OGRE.userData.fall = null;
-  TROLL.userData.roar = OGRE.userData.roar = null;
   for (const crew of siegeCrews) crew.mesh.visible = false;
   for (const crew of siegeBrutes) crew.mesh.visible = false;
   const cullRescue = MOBILE && T.level === 1;
@@ -10146,15 +10590,16 @@ function renderWorld(t) {
     const elephant = e.kind === 'elephant', giant = e.kind === 'giantHyena';
     // Keep a margin for props and shadows just outside the camera.
     const large = LARGE_ENEMY_HEALTH[e.kind];
-    entityBounds.center.set(x, e.kind === 'dragon' ? 2 + e.h : large ? large.height * 0.45 : 1.65, z);
-    entityBounds.radius = e.kind === 'dragon' ? 8 : large ? Math.max(5, large.height * 0.72) : e.type === 'siege' ? 5 : e.type === 'orc' ? 2.6 : 3.4;
+    const height = e.healthHeight ?? large?.height;
+    entityBounds.center.set(x, e.kind === 'dragon' ? 2 + e.h : height ? height * 0.45 : 1.65, z);
+    entityBounds.radius = e.kind === 'dragon' ? 8 : height ? Math.max(5, height * 0.72) : e.type === 'siege' ? 5 : e.type === 'orc' ? 2.6 : 3.4;
     if (!drawFrustum.intersectsSphere(entityBounds)) continue;
     if (contactShadows && bridgeContactShadows.count < 20) {
       if (e.type === 'cage') addBridgeContactShadow(x, z, 5.0, 4.2);
       else if (e.type === 'boss' || elephant || giant) addBridgeContactShadow(x, z, 5.2, 4.4);
       else if (e.type === 'orc') addBridgeContactShadow(x, z, 1.9, 1.45);
     }
-    if (large && !T.forestBattle?.inIntro && !e.forestWaiting && !e.forestEntrance) {
+    if (large && !refugeRoute && !T.forestBattle?.inIntro && !e.forestWaiting && !e.forestEntrance) {
       if (giant) e.healthHeight = undefined;
       visibleLargeEnemies.push(e);
     }
@@ -10208,7 +10653,7 @@ function renderWorld(t) {
         }
       }
       const own = e.kind === 'grunt' || e.kind === 'thrower'; // the kinds drawn with the person's orc
-      const kk = solo ? 'hyena' : !own ? e.kind : e.atk || (e.kind === 'thrower' && e.d <= tune.throwerStopD) ? 'thrower' : 'grunt';
+      const kk = solo ? 'hyena' : !own ? e.kind : e.atk || (e.kind === 'thrower' && e.d <= orcThrowDepth(e)) ? 'thrower' : 'grunt';
       const m = IM[kk]; if (n[kk] >= m.instanceMatrix.count) continue;
       const ph = e.ph * (e.kind === 'wolf' ? 12 : 8);
       const hop = e.atk ? 0 : Math.abs(Math.sin(ph)) * (e.kind === 'wolf' ? 0.16 : 0.08);
@@ -10232,12 +10677,16 @@ function renderWorld(t) {
     } else if (e.kind === 'sapling') {
       renderForestSapling(T, e, x, z);
     } else if (e.type === 'boss') {
-      const g = e.kind === 'troll' ? TROLL : OGRE;
+      const g = bridgeBossActor(e);
+      g.userData.entity = e;
       g.visible = true; g.position.set(x, 0, z);
+      const buffalo = kharunActors.includes(g) || e.stormwoodRole === 'tiger';
+      if (buffalo) e.healthHeight = KHARUN_HEIGHT * BOSS_S;
       g.userData.walkPhase = e.walkPhase ?? 0;
-      if (e.roar?.age >= BOSS_ROAR.plant) g.userData.roar = e.roar;
-      g.rotation.set(0, e.yaw || 0, Math.sin(t * 2.6) * 0.04);
-      g.userData.arm.rotation.x = -0.4 + Math.sin(t * 2.2) * 0.5;
+      if (e.swing?.ice) g.userData.iceStrike = e.swing;
+      if (e.roar?.age >= (e.refugeBoss ? 0 : BOSS_ROAR.plant)) g.userData.roar = e.roar;
+      g.rotation.set(0, e.yaw || 0, e.refugeBoss ? 0 : Math.sin(t * 2.6) * 0.04);
+      if (g.userData.arm) g.userData.arm.rotation.x = -0.4 + Math.sin(t * 2.2) * 0.5;
       flashMats(g, e.flash > 0);
     }
   }
@@ -10247,6 +10696,7 @@ function renderWorld(t) {
   for (const tree of T.forestBattle?.fallenSaplings ?? []) {
     renderForestSapling(T, tree, WX(tree.lx), WZ(tree.d));
   }
+  refugeBridge.render(T);
   if (forestOrcGear.count) forestOrcGear.instanceMatrix.needsUpdate = forestOrcGear.instanceColor.needsUpdate = true;
   for (const poses of Object.values(animalMovePoses)) for (const { meshes } of poses) {
     for (const mesh of meshes) {
@@ -10297,9 +10747,9 @@ function renderWorld(t) {
   const solo = IM.crossingArcher;
   const fall = crossing?.fall;
   const death = crossing?.death;
-  solo.count = crossing && (!fall || fall.y > RIVER_Y - 2.25) ? 1 : 0;
+  solo.count = crossing && (!fall || fall.y > RIVER_Y - 2.25) && (!refugeRoute || refugeJourney.showPlayer(T)) ? 1 : 0;
   crossingShadow.visible = Boolean(crossing && !fall &&
-    (seaOnDeck(T) || crossing.overview > 0.1 && crossingGround(T, T.px, crossing.d)));
+    (refugeRoute && solo.count || seaOnDeck(T) || crossing.overview > 0.1 && crossingGround(T, T.px, crossing.d)));
   if (solo.count) {
     const { smoothstep, lerp } = THREE.MathUtils;
     const tip = fall ? smoothstep(fall.age, 0, 0.64) * (1 - smoothstep(fall.age, fall.airTime - 0.12, fall.airTime + 0.25)) : 0;
@@ -10307,7 +10757,9 @@ function renderWorld(t) {
     const tumble = smoothstep(age, 0.11, 0.86);
     const riding = crossing.slideAt !== null;
     const d = crossing.d - (riding ? 1.04 : 0.58) * tumble / DZ;
-    const y = crossingPlayerFloor(T, d) + (riding ? (FORTRESS_DESCENT.boardHeight + crossing.lift) * (1 - tumble) : 0);
+    const boarded = refugeRoute && refugeJourney.board(T);
+    const y = crossingPlayerFloor(T, d) + (boarded ? refugeJourney.boardHeight + crossing.lift * .90 :
+      riding ? (FORTRESS_DESCENT.boardHeight + crossing.lift) * (1 - tumble) : refugeRoute ? refugeJourney.playerLift(T) : 0);
     const x = WX(T.px) + (riding ? crossing.lean * tumble * 0.5 : 0);
     const yaw = Math.PI + crossing.yaw;
     if (crossing.shieldExit) {
@@ -10317,7 +10769,7 @@ function renderWorld(t) {
         WZ(d) - Math.cos(yaw) * swing, yaw, MS, 0, pitch, ONE, 'YXZ');
     } else {
       put(solo, 0, fall?.x ?? x, fall?.y ?? y, fall?.z ?? WZ(d), yaw, MS,
-        riding ? crossing.lean * 0.14 * (1 - tumble) : tip * (fall?.lean ?? 0),
+        boarded || riding ? crossing.lean * 0.14 * (1 - tumble) : tip * (fall?.lean ?? 0),
         riding ? lerp(d < FORTRESS_CROSSING.slopeEnd ? -0.13 : -0.045,
           d < FORTRESS_CROSSING.slopeEnd ? SHIELD_SLOPE_ANGLE : 0, tumble) : -0.65 * tip);
     }
@@ -10325,7 +10777,7 @@ function renderWorld(t) {
     if (crossingShadow.visible) {
       crossingShadow.position.set(WX(T.px), crossingPlayerFloor(T, crossing.d) + 0.026, WZ(crossing.d));
       crossingShadow.scale.setScalar(0.65 + 0.40 * crossing.lift);
-      crossingShadow.material.opacity = (0.62 - 0.30 * crossing.lift) * (seaOnDeck(T) ? 0.76 : crossing.overview);
+      crossingShadow.material.opacity = (0.62 - 0.30 * crossing.lift) * (refugeRoute || seaOnDeck(T) ? 0.76 : crossing.overview);
     }
   }
   const nd = crossing || T.forestBattle?.inIntro ? 0 : drawn();
@@ -10405,11 +10857,12 @@ function renderWorld(t) {
   entityBounds.radius = 2.15; // include the tip and trail at the edges of the camera
   for (let i = T.arrows.length - 1; i >= 0 && ri < ARROW_CAP; i--) {
     const a = T.arrows[i];
-    const ordinary = !a.aimed && !a.explosive && a.runePlate === undefined;
+    const ordinary = !a.aimed && !a.explosive && !a.refugePower && a.runePlate === undefined;
     if ((a.draw === false && a.runePlate === undefined) || (ri >= arrowBudget && ordinary)) continue;
     entityBounds.center.set(WX(a.lx), a.h ?? 1.25 + Math.max(0, a.d) * 0.004, WZ(a.d));
     if (!drawFrustum.intersectsSphere(entityBounds)) continue;
-    const special = a.runePlate !== undefined ? RUNE_ARROW : a.explosive === 'super' ? EMBER
+    const special = a.runePlate !== undefined ? RUNE_ARROW : a.explosive === 'super' || a.refugePower === 'superBlast' ? EMBER
+      : a.refugePower === 'ice' ? REFUGE_ICE_ARROW : a.refugePower === 'wind' ? REFUGE_WIND_ARROW
       : a.explosive ? BLAST_ARROW : a.fire ? FIRE : a.aimed ? RUNE_ARROW : null;
     const yaw = a.aimed ? Math.atan2(-WX(a.vlx), a.vd * DZ) : -a.vlx * 0.5;
     const pitch = a.aimed ? Math.atan2(a.vh, Math.hypot(WX(a.vlx), a.vd * DZ)) : 0;
@@ -10468,8 +10921,8 @@ function renderWorld(t) {
     levelOneWater.uniforms.clock.value = t;
     levelOneWater.uniforms.flash.value = stormFlash;
   } else riverTex.offset.y = -t * 0.02;
-  renderFortressWater(T, crossing);
-  renderCrossingDiamonds(T, T.volcanic ? null : crossing);
+  renderFortressWater(T, refugeRoute ? null : crossing);
+  renderCrossingDiamonds(T, fortressRoute);
   for (const k in IM) IM[k].userData.ol.count = IM[k].count;
   const bridgeHorner = bridgeRaidActive(T) && T.bridgeRaid.age < 3.04;
   const tripoIntro = T.level === 1 && (bridgeHorner || horn) && TRIPO_HORNER.userData.ready;
@@ -10486,8 +10939,15 @@ function renderWorld(t) {
   if (bridgeContactShadows?.count) uploadActiveRange(bridgeContactShadows.instanceMatrix, bridgeContactShadows.count);
   poseRigs(animT, elephantShake);
   placeBootsOnShield(T);
+  if (refugeRoute && refugeJourney.board(T)) {
+    const bow = RIGS.find(r=>r.spec.crossingActor)?.parts.find(part=>part.bow);
+    for (const [mesh] of bow?.ims ?? []) mesh.visible=false;
+  }
   renderForestEagleEyes();
-  for (const boss of [TROLL, OGRE]) if (boss.userData.fall) boss.position.y += boss.userData.fallFloor || 0;
+  for (const boss of bridgeBossActors) if (boss.userData.fall) boss.position.y += boss.userData.fallFloor || 0;
+  for (const boss of animatedBridgeBosses) {
+    if (boss.visible && !boss.userData.fall) boss.position.y = boss.userData.hoofLift ?? 0;
+  }
   if (renderer.shadowMap.enabled) {
     const sample = Math.floor(animT * 24 + 1e-6);
     if (sample !== shadowSample) { shadowSample = sample; renderer.shadowMap.needsUpdate = true; }
@@ -10510,7 +10970,36 @@ function drawRewardIcon(x, y, k, kind, t) {
   begin(x, y, k);
   ctx.fillStyle = '#2a1a2e'; ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = '#ffd55a'; ctx.lineWidth = 2; ctx.stroke(); ctx.strokeStyle = OL; ctx.lineWidth = 1.2;
-  if (kind === 'fire') {
+  if (kind === 'ice') {
+    ctx.strokeStyle = '#adf0ff'; ctx.lineWidth = 1.7; ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const angle = Math.PI * i / 3, x = Math.cos(angle), y = Math.sin(angle);
+      ctx.moveTo(0, 0); ctx.lineTo(x * 8, y * 8);
+      ctx.moveTo(x * 5, y * 5); ctx.lineTo(x * 6 - y * 3, y * 6 + x * 3);
+      ctx.moveTo(x * 5, y * 5); ctx.lineTo(x * 6 + y * 3, y * 6 - x * 3);
+    }
+    ctx.stroke();
+  } else if (kind === 'wind') {
+    ctx.strokeStyle = '#b8f9ef'; ctx.lineWidth = 1.7; ctx.beginPath();
+    for (const y of [-4, 0, 4]) {
+      ctx.moveTo(-8, y); ctx.quadraticCurveTo(-1, y - 3, 2, y); ctx.quadraticCurveTo(7, y + 2, 8, y - 2);
+    }
+    ctx.stroke();
+  } else if (kind === 'zigzag') {
+    ctx.strokeStyle = '#d7b8ff'; ctx.lineWidth = 2.2; ctx.beginPath();
+    ctx.moveTo(-8, 8); ctx.lineTo(-2, 1); ctx.lineTo(-4, -3); ctx.lineTo(6, -8); ctx.stroke();
+    poly([2, -9, 9, -10, 7, -3]); fs('#feebb0');
+  } else if (kind === 'vortex') {
+    ctx.strokeStyle = '#8dffe3'; ctx.lineWidth = 1.85; ctx.beginPath();
+    ctx.moveTo(-3, 8); ctx.bezierCurveTo(10, 5, 9, 3, -1, 3);
+    ctx.bezierCurveTo(-14, 3, -5, -1, 3, -2);
+    ctx.bezierCurveTo(14, -4, 8, -8, -7, -8); ctx.stroke();
+  } else if (kind === 'rocket') {
+    ctx.rotate(.55);
+    poly([-4,4, -4,-3, 0,-9, 4,-3, 4,4]); fs('#d7754e');
+    ctx.fillStyle = '#ffe1a1'; ctx.fillRect(-3, -3, 6, 2);
+    poly([-2,5, 2,5, 0,10]); fs('#ffd17e');
+  } else if (kind === 'fire') {
     ctx.strokeStyle = '#ff8a2a'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(-3, -9); ctx.quadraticCurveTo(-9, 0, -3, 9); ctx.stroke();
     ctx.fillStyle = '#ffcf3a'; poly([2, 6, 6, -2, 3, -1, 5, -9, 0, 0, 3, -1]); ctx.fill();
   } else if (kind === 'fireBomb') {
@@ -10531,6 +11020,15 @@ function drawRewardIcon(x, y, k, kind, t) {
     ctx.fillStyle = superBlast ? '#ffc679' : '#efc8ff';
     poly([2, -7, 4, -5, 8, -8, 7, -3, 10, -0.5, 5, -1, 2.5, 2, 2.5, -2, -1, -4]); ctx.fill();
     ctx.fillStyle = '#fff4ca'; poly([5, -5, 6, -3, 4, -2, 3, -3.5]); ctx.fill();
+  } else if (kind === 'tripleBlast') {
+    for (const [x, y, size] of [[-6,3,3],[0,-3,4],[6,2,3]]) {
+      ctx.beginPath(); ctx.arc(x,y,size,0,Math.PI*2);
+      ctx.fillStyle = '#ffbe70'; ctx.fill(); ctx.strokeStyle = '#ff7c56'; ctx.lineWidth = 1.2; ctx.stroke();
+    }
+  } else if (kind === 'magicArrow') {
+    ctx.strokeStyle = '#af6afd'; ctx.lineWidth = 3.4;
+    ctx.beginPath(); ctx.moveTo(3,-10); ctx.lineTo(-2,5); ctx.stroke();
+    poly([-6,1,-1,1,2,4,-4,9]); fs('#eed7ff');
   } else if (kind === 'triple') {
     ctx.strokeStyle = '#ffe9a8'; ctx.lineWidth = 1.6;
     for (const a of [-0.45, 0, 0.45]) { ctx.save(); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(0, 8); ctx.lineTo(0, -8); ctx.stroke();
@@ -10583,7 +11081,7 @@ const rewardChoices = document.getElementById('reward-choices');
 const nextLevelButton = document.getElementById('next-level');
 const replayLevelButton = document.getElementById('replay-level');
 const titleActions = document.getElementById('title-actions');
-const levelButtons = levelPicker.querySelectorAll('.level-choice');
+const levelButtons = levelPicker.querySelectorAll('[data-level]');
 const runMenuButton = document.getElementById('run-menu');
 const skipBridgeButton = document.getElementById('skip-bridge');
 const aimStick = document.getElementById('aim-stick');
@@ -10594,6 +11092,7 @@ const crossingZoomControls = document.getElementById('crossing-zoom');
 const crossingZoomOut = document.getElementById('crossing-zoom-out');
 const crossingZoomIn = document.getElementById('crossing-zoom-in');
 const languageOptions = [...settingsDialog.querySelectorAll('input[name="text-language"]')];
+document.getElementById('share-game').hidden = params.get('shareApk') !== '1';
 const localizedNodes = [...document.querySelectorAll('[data-ui]')].map(node => [node, node.textContent]);
 const localizedLabels = [...document.querySelectorAll('[data-ui-aria]')].map(node => [node, node.getAttribute('aria-label')]);
 function updateLanguageUI() {
@@ -10605,7 +11104,10 @@ function updateLanguageUI() {
     if (node.hasAttribute('title')) node.title = label;
   }
   for (const option of languageOptions) option.checked = option.value === gameLanguage;
+  refugeChapter.updateMenu();
 }
+refugeChapter.load();
+stormwood.load();
 updateLanguageUI();
 let crossingZoomGoal = 0;
 const crossingInput = { pointer: null, x: 0, y: 0 };
@@ -10680,6 +11182,8 @@ function openLevelPicker() {
     button.querySelector('.level-lock').hidden = available;
   }
   down.clear(); hit.clear(); tap = null;
+  refugeChapter.updateMenu();
+  if (refugeChapter.unlockedNext()) prepareStormwoodBosses();
   levelPicker.showModal();
   if (canPlayLevel(4)) horseLevel.preload();
 }
@@ -10689,7 +11193,23 @@ function selectedReward() {
 }
 function showRewards() {
   const { level } = state;
-  if (level === 3) horseLevel.preload();
+  if (state.refuge) {
+    const { mission } = state.refuge;
+    const woods = stormwood.active(state);
+    const final = woods ? stormwood.isFinal(mission) : refugeChapter.isFinal(mission);
+    document.getElementById('victory-title').textContent = woods ? languageText('¡Puente defendido!', 'Bridge defended!') : final
+      ? languageText('¡Refugio salvado!', 'Refuge saved!') : refugeChapter.title(mission);
+    document.getElementById('victory-stats').textContent = state.reason;
+    rewardChoices.hidden = saveRewardButton.hidden = rewardFeedback.hidden = true;
+    replayLevelButton.hidden = !final;
+    replayLevelButton.textContent = woods ? languageText('Repetir nivel', 'Replay level') : languageText('Repetir capítulo', 'Replay chapter');
+    nextLevelButton.hidden = final;
+    nextLevelButton.textContent = woods ? languageText(`Continuar al nivel ${mission + 1}`, `Continue to Level ${mission + 1}`)
+      : languageText('Siguiente misión', 'Next mission');
+    victoryScreen.hidden = false;
+    (final ? replayLevelButton : nextLevelButton).focus({ preventScroll: true });
+    return;
+  }
   const chooseReward = level === 1;
   const levelTwoStarted = campaign.rewardLocked;
   document.getElementById('victory-title').textContent = chooseReward ? gameText('Victory')
@@ -10725,7 +11245,7 @@ rewardForm.addEventListener('change', () => {
 });
 rewardForm.addEventListener('submit', event => {
   event.preventDefault();
-  if (scene !== 'results' || state.level !== 1 || !state.end?.win || campaign.rewardLocked) return;
+  if (scene !== 'results' || state.refuge || state.level !== 1 || !state.end?.win || campaign.rewardLocked) return;
   const reward = selectedReward();
   if (!reward) return;
   campaign.reward = reward;
@@ -10734,6 +11254,14 @@ rewardForm.addEventListener('submit', event => {
 });
 nextLevelButton.addEventListener('click', () => {
   if (scene !== 'results' || !state.end?.win) return;
+  if (stormwood.active(state)) {
+    if (!stormwood.isFinal(state.refuge.mission)) stormwood.start(state.refuge.mission + 1);
+    return;
+  }
+  if (state.refuge) {
+    if (!refugeChapter.isFinal(state.refuge.mission)) refugeChapter.start(state.refuge.mission+1);
+    return;
+  }
   if (state.level > 1 && state.level < CAMPAIGN_LEVELS) { beginRun(state.level + 1); return; }
   if (state.level !== 1) return;
   const reward = selectedReward();
@@ -10741,7 +11269,10 @@ nextLevelButton.addEventListener('click', () => {
   beginRun(2);
 });
 replayLevelButton.addEventListener('click', () => {
-  if (scene === 'results' && state.end?.win) restartRun();
+  if (scene !== 'results' || !state.end?.win) return;
+  if (stormwood.active(state)) stormwood.start(state.refuge.mission);
+  else if (state.refuge && refugeChapter.isFinal(state.refuge.mission)) refugeChapter.start(1,true);
+  else if (!state.refuge) restartRun();
 });
 document.getElementById('play-level-one').addEventListener('click', () => {
   if (scene === 'title' && !levelPicker.open && !settingsDialog.open) beginRun();
@@ -10767,10 +11298,21 @@ for (const button of levelButtons) {
     beginRun(level);
   });
 }
+for (const button of levelPicker.querySelectorAll('[data-refuge-level]')) {
+  button.addEventListener('click', () => {
+    if (scene==='title' && levelPicker.open) refugeChapter.start(Number(button.dataset.refugeLevel));
+  });
+}
+for (const button of levelPicker.querySelectorAll('[data-stormwood-level]')) {
+  button.addEventListener('click', () => {
+    if (scene === 'title' && levelPicker.open) stormwood.start(Number(button.dataset.stormwoodLevel));
+  });
+}
 document.getElementById('reward-menu').addEventListener('click', returnToTitle);
 runMenuButton.addEventListener('click', returnToTitle);
 skipBridgeButton.addEventListener('click', () => {
-  if (canSkipForestArrival()) finishForestArrival(state);
+  if (refugeBridge.canSkipIntro()) refugeBridge.finishIntro(state);
+  else if (canSkipForestArrival()) finishForestArrival(state);
   else if (canSkipVolcanicEruption()) finishVolcanicEruption(state);
   else if (canSkipSeaArrival()) finishSeaArrival(state);
   else if (horseLevel.canSkip()) horseLevel.skip(state);
@@ -10940,7 +11482,7 @@ function reset(level = 1, levelReward = null) {
   }
   for (let i = 0; i < 64; i++) state.born[i] = -10;
 }
-function onBest() { if (state.level === 1 && state.score > best) { best = state.score; try { localStorage.setItem('adb-best', String(best)); } catch (_) { /* private mode */ } } }
+function onBest() { if (!state.refuge && state.level === 1 && state.score > best) { best = state.score; try { localStorage.setItem('adb-best', String(best)); } catch (_) { /* private mode */ } } }
 function firePower(T) { return T.fire + (T.t < T.fireUntil ? 1 : 0); }
 function normalArrowDamage(fire) { return tune.arrowDamage + fire * tune.fireBonus; }
 function awardScore(points) {
@@ -11014,7 +11556,8 @@ function kickDust(lx, d, size) {
 function setArchers(n, why, { joined = false, hits } = {}) {
   if (state.retryAt !== null) return;
   const before = drawn(), was = state.archers;
-  state.archers = Math.max(0, Math.min(tune.maxArchers, Math.round(n)));
+  const limit = refugeBridge.active(state) ? Math.min(tune.maxArchers, refugeBridge.squadLimit) : tune.maxArchers;
+  state.archers = Math.max(0, Math.min(limit, Math.round(n)));
   state.peak = Math.max(state.peak, state.archers);
   const now = drawn();
   for (let i = before; i < now; i++) {
@@ -11045,6 +11588,9 @@ function setArchers(n, why, { joined = false, hits } = {}) {
 // --- spawning ---
 const enemyRearDepth = (extra = 0) => tune.spawnD + 35 + extra;
 const rearPace = (e, boost = 0.36) => e.speed * (1 + boost * THREE.MathUtils.smoothstep(e.d, 84, 132));
+function orcThrowDepth(orc) {
+  return orc.axeThrowDepth ?? tune.throwerStopD;
+}
 function spawnOrc(kind, lx) {
   const K = KIND[kind], hpMul = 1 + state.t * tune.hpGrowth;
   const base = kind === 'siegeBrute' ? Math.max(78, tune.siegeHp * 2.8) : tune[kind + 'Hp'];
@@ -11231,6 +11777,14 @@ function squadPressure(T) {
   const strength = Math.max(0, T.archers - tune.hordeArcherThreshold) + eagles * tune.hordeEagleWeight;
   return Math.min(1, strength / tune.hordePressureSpan);
 }
+function hordeArrivalRate(T, pressure, bossUp, redHyenas) {
+  const levelTwo = T.level === 2;
+  const base = tune.hordeBase + tune.hordeGrowth * T.t;
+  const baseRate = levelTwo ? Math.min(tune.hordeMax, base) * 1.86 : Math.min(tune.hordeMax, base * (T.waves > 0 ? 1.12 : 1));
+  const hordeFactor = redHyenas ? 0.90 : 1;
+  const bossFactor = levelTwo ? Math.max(tune.hordeBossFactor, 0.77) : tune.hordeBossFactor;
+  return (baseRate + tune.hordePressureRate * pressure) * (bossUp ? bossFactor : 1) * hordeFactor;
+}
 function spawnFlankingHyenas(count, pressure) {
   const levelTwo = state.level === 2;
   const edge = state.px < 0 ? 1 : -1;
@@ -11385,7 +11939,7 @@ function advanceRuneCrossing(rune, dt) {
   const stagger = Math.sin(Math.PI * progress) ** 2 * Math.min(3.6, distance * 0.28);
   rune.d = cross.depth + cross.side * stagger;
 }
-function spawnCage({ reward, lx, d, hp, prisoners } = {}) {
+function spawnCage({ reward, lx, d, hp, prisoners, prop } = {}) {
   const waveChest = reward === 'seaWaves';
   const n = reward === 'fireBomb' ? state.fireCageCount - 1 : waveChest ? state.cages : state.cages++;
   const preview = state.level === 2;
@@ -11405,7 +11959,8 @@ function spawnCage({ reward, lx, d, hp, prisoners } = {}) {
   if (!waveChest && n === 0 && preview && state.levelReward === 'cage') hp = Math.max(1, Math.ceil(hp * 0.75));
   prisoners ??= reward === 'elves'
     ? Math.max(1, Math.min(CAGE_PRISONERS_MAX, Math.round(tune.cageElves + state.t * tune.cageElvesGrowth))) : 0;
-  const prop = reward === 'blast' ? 'chest' : preview ? (reward === 'elves' ? 'cart' : 'chest') : null;
+  prop ??= ['blast', 'ice', 'wind', 'superBlast', 'rocket', 'zigzag', 'vortex', 'tripleBlast', 'magicArrow'].includes(reward) ? 'chest'
+    : preview ? (reward === 'elves' ? 'cart' : 'chest') : null;
   const chest = { type: 'cage', prop, reward, prisoners, lx, hw: (waveChest ? 0.137 : preview ? 0.225 : 0.26) * LXS,
     dep: prop === 'cart' ? 5.8 : 2, d, hp, max: hp, flash: 0 };
   if (waveChest) chest.waveLocks = [WAVE_CHEST.hitsPerSide, WAVE_CHEST.hitsPerSide];
@@ -11435,18 +11990,23 @@ function spawnBoss(kind, announce = true) {
   if (state.level === 1) state.bossReveal = { kind, age: 0, roar: Boolean(boss.roar) };
   events.push({ boss: kind, t: state.t });
 }
-function soundBossRoar(kind) {
-  prioritizeLevelOneCue(1.08);
-  sfx(kind === 'ogre' ? 'ogreRoar' : 'trollRoar');
+function soundBossRoar(kind, refugeBoss = false) {
+  const kharun = refugeBoss && kind === 'troll';
+  prioritizeLevelOneCue(kharun ? 1.58 : 1.08);
+  if (kind === 'cyclops') playCyclopsRoar();
+  else sfx(kharun ? 'kharunRoar' : kind === 'ogre' ? 'ogreRoar' : 'trollRoar');
   shake(6, 0.6);
 }
 function advanceBossRoar(e, dt) {
   const roar = e.roar;
   if (!roar) return false;
-  if (roar.age < BOSS_ROAR.sound && roar.age + dt >= BOSS_ROAR.sound) soundBossRoar(e.kind);
+  if (roar.age < BOSS_ROAR.sound && roar.age + dt >= BOSS_ROAR.sound) {
+    if (e.stormwoodRole) { prioritizeLevelOneCue(.91); stormwood.roar(state, e); shake(4.8,.42); }
+    else soundBossRoar(e.kind, e.refugeBoss);
+  }
   roar.age += dt;
   if (roar.age >= BOSS_ROAR.finish) { e.roar = null; return false; }
-  return roar.age >= BOSS_ROAR.plant;
+  return e.refugeBoss || roar.age >= BOSS_ROAR.plant;
 }
 function spawnGolem(T) {
   T.golemIn = true;
@@ -11624,6 +12184,16 @@ function freeCage(e) {
   let label = '';
   switch (e.reward) {
     case 'elves': label = state.forestBattle ? 'ARQUERAS RESCATADAS' : 'ARCHERS RESCUED'; break;
+    case 'ice':
+    case 'wind':
+    case 'superBlast':
+    case 'rocket':
+    case 'zigzag':
+    case 'vortex':
+    case 'tripleBlast':
+    case 'magicArrow':
+      refugeBridge.grant(state, e.reward);
+      break;
     case 'hyena':
       addFriendlyHyena(state, e.lx, Math.max(2.1, e.d - 6), state.t + 0.40);
       label = 'HIENA LIBERADA';
@@ -11760,6 +12330,7 @@ function breakRune(e) {
     };
   });
   state.runeBreaks.push({ rune: e, style, fragments, age: 0 });
+  if (e.refugeRune) { refugeBridge.activateBanner(state, e); return; }
   if (e.divine) { divineStrike(state, e); return; }
   if (e.runeReward) {
     const T = state;
@@ -11794,9 +12365,13 @@ function startEnemyFall(e, scale) {
     falls.splice(settled, 1);
   }
   const brute = e.kind === 'siegeBrute' && BRUTE_DEATH;
-  const motion = brute ? BRUTE_DEATH.duration
-    : style.motion * (e.woodland && forestOrcPoses ? 1.24 : heavy ? 1 : 0.95 + 0.03 * ((e.ph || 0) % 4));
+  const refugeMotion = STORMWOOD_MOTION[e.stormwoodRole] ??
+    (e.refugeBoss ? (e.kind === 'troll' ? KHARUN_MOTION : CYCLOPS_MOTION) : null);
+  const motion = refugeMotion?.deathTime ?? (brute ? BRUTE_DEATH.duration
+    : style.motion * (e.woodland && forestOrcPoses ? 1.24 : heavy ? 1 : 0.95 + 0.03 * ((e.ph || 0) % 4)));
   const fall = { kind: e.kind, lx: e.lx, d: e.d, yaw: e.yaw || 0, woodland: e.woodland, scale,
+    refugeBoss: e.refugeBoss, refugeSlot: e.refugeSlot, stormwoodRole: e.stormwoodRole, stormwoodOrder: e.stormwoodOrder,
+    deathLand: refugeMotion?.deathLand,
     age: 0, motion, fadeAt: motion + style.linger, side: e.lx < 0 ? -1 : 1 };
   if (brute) {
     fall.bruteMotion = { ...e.bruteMotion };
@@ -11813,7 +12388,7 @@ function startEnemyFall(e, scale) {
   falls.push(fall);
   return fall;
 }
-function killEnt(e, hitStop = true) {
+function killEnt(e, hitStop = true, effects = true) {
   if (e.dead) return;
   e.dead = true;
   startEnemyFall(e);
@@ -11821,10 +12396,12 @@ function killEnt(e, hitStop = true) {
   if (e.type === 'orc') {
     state.kills++; awardScore(KIND[e.kind].pts);
     const heavy = e.kind === 'giantHyena' || e.kind === 'elephant';
-    if (heavy || state.groundDust.length < 4) kickDust(e.lx, e.d, heavy ? 1.14 : 0.52);
-    const [sparkX, sparkY] = sp(e.lx, e.d - 1, heavy ? 1.55 : 0.92);
-    burst(sparkX, sparkY, heavy ? 6 : 3, '#ffe1ab', 132, 0.19, 1.8);
-    sfx('kill');
+    if (effects) {
+      if (heavy || state.groundDust.length < 4) kickDust(e.lx, e.d, heavy ? 1.14 : 0.52);
+      const [sparkX, sparkY] = sp(e.lx, e.d - 1, heavy ? 1.55 : 0.92);
+      burst(sparkX, sparkY, heavy ? 6 : 3, '#ffe1ab', 132, 0.19, 1.8);
+      sfx('kill');
+    }
     if (e.kind === 'giantHyena') {
       state.banner = { txt: 'GIANT HYENA DEFEATED', t: 1.8, col: '#ffe19f' };
       shake(4, 0.28);
@@ -11866,7 +12443,8 @@ function killEnt(e, hitStop = true) {
     burst(x, y - 60 * k, 70, golem ? '#554655' : '#8fd04a', 320, 0.9, 4, golem ? 'shard' : 'blob');
     burst(x, y - 60 * k, 50, '#ffe28a', 380, 0.8, 3);
     shake(10, 0.6); if (hitStop) state.stop = tune.hitStop; sfx(e.kind === 'troll' ? 'trollFall' : 'ogreFall');
-    const defeated = dragon ? 'THE ASHEN DRAGON FALLS' : golem ? 'THE GOLEM FALLS' : e.kind === 'troll' ? 'THE TROLL FALLS' : 'THE IRON OGRE FALLS';
+    const defeated = e.refugeBoss ? languageText('¡Jefe derrotado!', 'Boss defeated!')
+      : dragon ? 'THE ASHEN DRAGON FALLS' : golem ? 'THE GOLEM FALLS' : e.kind === 'troll' ? 'THE TROLL FALLS' : 'THE IRON OGRE FALLS';
     state.banner = { txt: defeated, t: 2, col: '#ffe28a' };
     if (golem) {
       state.meteorStart = state.t;
@@ -11874,7 +12452,8 @@ function killEnt(e, hitStop = true) {
       events.push({ golemDefeated: true, t: state.t });
     }
     if (dragon) state.meteors = [];
-    if (dragon || e.kind === 'ogre') win();
+    if (e.refugeBoss) events.push({ refugeBossDefeated: e.kind, slot: e.refugeSlot, t: state.t });
+    else if (dragon || e.kind === 'ogre') win();
   }
 }
 
@@ -11882,6 +12461,8 @@ function killEnt(e, hitStop = true) {
 function spendHeart(T) {
   T.lives--;
   T.heartLostAt = T.t;
+  if (stormwood.active(T)) { stormwood.spend(T); return; }
+  if (T.refuge) { refugeChapter.spend(T); return; }
   if (T.lives > 0) campaign.lives = T.lives;
   else Object.assign(campaign, newCampaign());
   saveCampaign();
@@ -11892,7 +12473,7 @@ function lose(why) {
     spendHeart(state);
     sfx('heartBreak');
     if (state.forestBattle) events.push({ forestHeartLost: state.lives, t: state.t });
-    if (state.lives > 0) {
+    if (state.lives > 0 || state.refuge) {
       state.retryAt = state.t + 1.45;
       cancelBannerAim(); down.clear(); drag.dx = 0;
       shake(6.5, 0.38);
@@ -11912,9 +12493,14 @@ function win() {
   state.reason = ['The bridge holds', 'The Ashen Dragon fell', 'La manada y las arqueras vencieron a los guardianes del bosque',
     'La arquera y su caballo escaparon del bosque', SEA_VICTORY_TEXT][state.level - 1];
   state.gained = `Peak army ${state.peak}  |  ${state.kills} foes slain`;
-  campaign[`level${state.level}Cleared`] = true;
-  saveCampaign();
-  if (state.sea?.wonAt == null) sfx('win');
+  if (stormwood.active(state)) state.reason = stormwood.finish(state);
+  else if (state.refuge) state.reason = refugeChapter.finish(state);
+  else {
+    campaign[`level${state.level}Cleared`] = true;
+    saveCampaign();
+  }
+  if (state.sea?.wonAt == null && state.refuge?.journey?.phase !== 'reunion') sfx('win');
+  warmCampaignTransition(state);
   onBest();
   events.push({ win: true, t: state.t });
 }
@@ -12399,10 +12985,9 @@ const LEVEL_ONE_BOSS = {
   ogre: { impactFrame: OGRE_SLAM_FRAME, chase: 1.70, windupScale: 1, reach: 1.25, extraLoss: 35, squadLoss: 0.86,
     reason: 'Crushed by the Iron Ogre', windupSound: 'ogreWindup', sound: 'ogreHit' },
 };
-function bossStrikePose(kind, clipDuration) {
-  const swing = state.ents.find(e => e.type === 'boss' && e.kind === kind && e.swing)?.swing;
+function bossStrikePose(kind, clipDuration, impactFrame = LEVEL_ONE_BOSS[kind].impactFrame, boss) {
+  const swing = (boss ?? state.ents.find(e => e.type === 'boss' && e.kind === kind && e.swing))?.swing;
   if (!swing) return;
-  const impactFrame = LEVEL_ONE_BOSS[kind].impactFrame;
   if (swing.age < swing.windup) return impactFrame * swing.age / swing.windup;
   const recoveryStart = swing.windup + LEVEL_ONE_BOSS_CONTACT_HOLD;
   const recovery = THREE.MathUtils.clamp((swing.age - recoveryStart) / (swing.duration - recoveryStart), 0, 1);
@@ -12410,20 +12995,27 @@ function bossStrikePose(kind, clipDuration) {
 }
 function advanceBossWalk(boss, dt) {
   const before = boss.walkPhase ?? 0;
-  const phase = boss.walkPhase = before + dt / BOSS_WALK_DURATION;
-  if (!BOSS_WALK_CONTACTS.some(contact => Math.floor(before - contact) < Math.floor(phase - contact))) return;
+  const motion = STORMWOOD_MOTION[boss.stormwoodRole] ??
+    (boss.refugeBoss && boss.kind === 'troll' ? KHARUN_MOTION : null);
+  const phase = boss.walkPhase = before + dt / (motion?.walkCycle ?? BOSS_WALK_DURATION);
+  const contacts = motion?.walkContacts ?? BOSS_WALK_CONTACTS;
+  const introStep = motion?.introContacts?.some(contact => before < contact && phase >= contact);
+  const cycleStep = phase >= 0 && contacts.some(contact => Math.floor(Math.max(0, before) - contact) < Math.floor(phase - contact));
+  if (!introStep && !cycleStep) return;
   const heavy = boss.kind === 'ogre';
   const sound = heavy ? 'ogreStep' : 'trollStep';
   if (!soundAllowed(sound, 0.18)) return;
   const proximity = 1 - THREE.MathUtils.smoothstep(boss.d, 10, enemyRearDepth(-10));
   const volume = THREE.MathUtils.lerp(0.48, 1, proximity ** 0.85);
-  if (before < BOSS_WALK_CONTACTS[0]) prioritizeLevelOneCue(0.24);
+  if (before < contacts[0]) prioritizeLevelOneCue(0.24);
   playCombat(sound, volume * (heavy ? 0.78 : 0.67));
   const stone = audio.clips.stoneCrash;
   if (stone) playSample(stone, volume * (heavy ? 0.66 : 0.56), 0.006, heavy ? 0.96 : 1.16, heavy ? 0.24 : 0.18);
   else playCombat('splinter', volume * 0.39, 0.01, 'splinter', heavy ? 0.74 : 0.89);
 }
 function advanceLevelOneBoss(T, boss, dt) {
+  const travel = rearPace(boss, 0.58) * dt;
+  if (boss.refugeBoss && boss.kind === 'troll' && refugeBridge.advanceIceStrike(T, boss, dt, travel)) return;
   if (advanceBossRoar(boss, dt)) return;
   const rules = LEVEL_ONE_BOSS[boss.kind], swing = boss.swing;
   const { clamp, lerp, smoothstep } = THREE.MathUtils;
@@ -12457,7 +13049,8 @@ function advanceLevelOneBoss(T, boss, dt) {
   const gap = T.px - boss.lx;
   const speed = tune.ogreChaseSpeed * rules.chase * track;
   boss.lx += clamp(gap, -speed * dt, speed * dt);
-  boss.d = Math.max(tune.bossLine, boss.d - rearPace(boss, 0.58) * dt);
+  const blockade = boss.refugeBoss ? refugeBridge.barrierDepth(T, boss, travel) : -Infinity;
+  boss.d = Math.max(tune.bossLine, blockade, boss.d - travel);
   const remaining = T.px - boss.lx;
   const yaw = Math.atan2(WX(remaining), Math.max(0.92, (boss.d - tune.bossLine) * DZ)) * track;
   boss.yaw = lerp(boss.yaw || 0, yaw, Math.min(1, dt * 9));
@@ -12926,7 +13519,7 @@ function advanceBeast(T, e, dt, attacker) {
 function canJumpCrossing() {
   return scene === 'crossing' && !graphicsLost && !state.end && !state.crossing.fall &&
     !state.crossing.death && !state.crossing.shieldExit && !state.sea?.cinematic &&
-    (!state.horseLevel || horseLevel.canMove(state));
+    (!state.horseLevel || horseLevel.canMove(state)) && (!refugeJourney.active(state) || refugeJourney.controlled(state));
 }
 function canControlCrossing() {
   return canJumpCrossing() && state.volcanic?.cinematicAt == null;
@@ -12939,7 +13532,7 @@ function crossingShootingUnlocked(C) {
 }
 function canShootCrossing() {
   return canControlCrossing() && crossingShootingUnlocked(state.crossing) &&
-    (!state.horseLevel || horseLevel.canShoot(state));
+    (!state.horseLevel || horseLevel.canShoot(state)) && (!refugeJourney.active(state) || refugeJourney.shootable(state));
 }
 function* crossingLocks(C, aiming = false) {
   if (aiming && !C.crossed) return;
@@ -13011,10 +13604,10 @@ const crossingSlopePlane = new THREE.Plane().setFromNormalAndCoplanarPoint(
   new THREE.Vector3(0, 1, Math.tan(SHIELD_SLOPE_ANGLE)).normalize(),
   new THREE.Vector3(0, 0, WZ(FORTRESS_CROSSING.slopeStart)));
 function crossingPlayerFloor(T, d) {
-  return T.horseLevel ? horseLevel.floor(d * DZ) : T.volcanic ? seaDeckFloor(T, d) : crossingElevation(d);
+  return refugeJourney.active(T) ? 0 : T.horseLevel ? horseLevel.floor(d * DZ) : T.volcanic ? seaDeckFloor(T, d) : crossingElevation(d);
 }
 function crossingBowHeight(C) {
-  const height = state.horseLevel ? horseLevel.bowHeight(state.horseLevel) : CROSSING_AIM.height;
+  const height = state.horseLevel ? horseLevel.bowHeight(state.horseLevel) : refugeJourney.active(state) ? refugeJourney.bowHeight(state) : CROSSING_AIM.height;
   return crossingPlayerFloor(state, C.d) + height + C.lift * (C.slideAt === null ? 0.66 : 1)
     + (C.slideAt === null ? 0 : FORTRESS_DESCENT.boardHeight);
 }
@@ -13022,7 +13615,8 @@ function startCrossingAim(event) {
   const C = state.crossing, start = toLogical(event);
   const screenEdge = toLogical({ clientX: innerWidth, clientY: innerHeight });
   const aimDepth = C.d + CROSSING_AIM.sightDepth;
-  const cue=state.horseLevel && horseLevel.aimHint(state);
+  const hint=refugeJourney.active(state) ? refugeJourney.aimHint(state) : null;
+  const cue=hint ? {x:hint.x,d:hint.zDepth??hint.d,h:hint.h} : state.horseLevel && horseLevel.aimHint(state);
   const [x,y]=cue ? sp(cue.x/BWW,cue.d/DZ,cue.h) :
     sp(state.px, aimDepth, crossingBowHeight(C) + crossingPlayerFloor(state, aimDepth) - crossingPlayerFloor(state, C.d));
   const { clamp } = THREE.MathUtils;
@@ -13050,11 +13644,12 @@ function crossingShotMotion(T, holdAge) {
   const shotAge = T.t - C.shotAt;
   const blend = (1 - 0.47 * C.walkBlend) * (1 - 0.57 * C.jumpBlend);
   const salute = T.sea?.wonAt == null ? 0 : smooth(T.t - T.sea.wonAt, 4.15, 5.75) * 0.85;
-  const drawing = Math.max(smooth(holdAge, 0, 0.14) * blend, salute);
-  const release = C.aim ? 0 : 1 - smooth(shotAge, 0.22, FORTRESS_CROSSING.shotTime);
+  const finaleAim = refugeJourney.active(T) ? refugeJourney.finaleAim(T) : 0;
+  const drawing = Math.max(smooth(holdAge, 0, 0.14) * blend, salute, finaleAim);
+  const release = C.aim || finaleAim ? 0 : 1 - smooth(shotAge, 0.22, FORTRESS_CROSSING.shotTime);
   const shooting = release * blend * (C.shotAimed ? 1 : smooth(shotAge, -0.04, 0.06));
   const draw = C.death || C.fall ? 0 : Math.max(drawing, shooting * (1 - smooth(shotAge, 0.025, 0.15)));
-  return { shotAge, salute, drawing, shooting, draw };
+  return { shotAge, salute, finaleAim, drawing, shooting, draw };
 }
 function crossingAimPoint(T, aim, preview = false) {
   const C = T.crossing;
@@ -13063,6 +13658,7 @@ function crossingAimPoint(T, aim, preview = false) {
     .unproject(camera).sub(camera.position).normalize();
   if (T.volcanic) return volcanicAimPoint(T, crossingSightRay);
   if (T.horseLevel) return horseLevel.aim(T, crossingSightRay);
+  if (refugeJourney.active(T)) return refugeJourney.aim(T,crossingSightRay);
   const { direction, origin } = crossingSightRay;
   let distance = 68, surface = 'air', lock = null, diamond = null;
   if (direction.y < 0) {
@@ -13484,6 +14080,11 @@ function updateFortressCrossing(T, dt) {
       scene = T.end.win ? 'results' : 'over'; sceneT = 0;
       if (T.end.win) showRewards();
     }
+    updateFx(dt);
+    return;
+  }
+  if (refugeJourney.active(T)) {
+    refugeJourney.update(T,dt,action,shoot);
     updateFx(dt);
     return;
   }
@@ -13930,16 +14531,19 @@ function launchSkyArrows(T, rain, foes, count) {
   const targets = foes.sort((a, b) => a.d - b.d).slice(0, count);
   rain.shots = targets.map((target, i) => ({
     target, lx: target.lx, d: target.d, fromLx: (i % 7 - 3) * 0.23,
-    fromD: target.d + 104 + (i % 6) * 9.2, fromY: 19.8 + (i % 5) * 1.9,
+    fromD: target.d + (rain.magic ? 38 : 104) + (i % 6) * (rain.magic ? 3.4 : 9.2),
+    fromY: (rain.magic ? 23.8 : 19.8) + (i % 5) * 1.9,
     age: -(i % 8 * 0.073 + Math.floor(i / 8) * 0.025), flight: 1.15 + (i % 6) * 0.079, hit: false,
   }));
   rain.rounds++;
   sfx('skyArrowRain');
-  events.push({ forestSkyVolley: rain.shots.length, t: T.t });
+  if (rain.magic) events.push({ stormwoodMagicVolley: rain.shots.length, t: T.t });
+  else events.push({ forestSkyVolley: rain.shots.length, t: T.t });
 }
 function advanceSkyArrows(T, dt) {
   const rain = T.skyRain;
   if (T.end || T.retryAt !== null) { T.skyRain = null; return; }
+  const targetable = rain.magic ? stormwood.magicTarget : forestHordeTarget;
   if (!rain.shots.length) {
     const foes = T.ents.filter(forestHordeTarget);
     const needed = SKY_ARROWS.minimum - rain.kills;
@@ -13948,37 +14552,45 @@ function advanceSkyArrows(T, dt) {
     }
     return;
   }
-  const reserved = new Set(rain.shots.filter(shot => !shot.hit && forestHordeTarget(shot.target)).map(shot => shot.target));
+  const reserved = new Set(rain.shots.filter(shot => !shot.hit && targetable(shot.target)).map(shot => shot.target));
   for (const shot of rain.shots) {
     shot.age += dt;
     if (shot.hit || shot.age < 0) continue;
-    if (!forestHordeTarget(shot.target) && shot.flight - shot.age > 0.14) {
+    if (!targetable(shot.target) && shot.flight - shot.age > 0.14) {
       let closest, distance = Infinity;
       for (const e of T.ents) {
-        if (!forestHordeTarget(e) || reserved.has(e)) continue;
+        if (!targetable(e) || reserved.has(e)) continue;
         const gap = Math.hypot(WX(e.lx - shot.lx), (e.d - shot.d) * DZ);
         if (gap < distance) { closest = e; distance = gap; }
       }
       if (closest) { shot.target = closest; reserved.add(closest); }
     }
-    if (forestHordeTarget(shot.target)) {
+    if (targetable(shot.target)) {
       const follow = Math.min(1, dt * 12);
       shot.lx += (shot.target.lx - shot.lx) * follow;
       shot.d += (shot.target.d - shot.d) * follow;
     }
     if (shot.age < shot.flight) continue;
     shot.hit = true;
-    if (forestHordeTarget(shot.target)) {
+    if (targetable(shot.target)) {
       const e = shot.target;
-      shot.lx = e.lx; shot.d = e.d; e.hp = 0;
-      killEnt(e, false);
-      rain.kills++;
+      shot.lx = e.lx; shot.d = e.d;
+      if (rain.magic && e.stormwoodRole) {
+        dealEnemyDamage(T, e, e.max * .12);
+        e.flash = .15;
+      } else e.hp = 0;
+      if (e.hp <= 0) { killEnt(e, false); rain.kills++; }
     }
     const [x, y] = sp(shot.lx, shot.d, 0.52);
     burst(x, y, 3, '#d19bff', 119, 0.33, 2);
     if (soundAllowed('skyArrowHit', 0.18)) playCombat('body', 0.28, 0, 'bow', 0.92);
   }
   if (!rain.shots.every(shot => shot.age >= shot.flight + 0.37)) return;
+  if (rain.magic) {
+    events.push({ stormwoodMagicKills: rain.kills, t: T.t });
+    T.skyRain = null;
+    return;
+  }
   const left = SKY_ARROWS.minimum - rain.kills;
   if (left > 0) {
     rain.shots.length = 0;
@@ -14256,12 +14868,7 @@ function directBattle(T, dt) {
     }
   }
   const pressure = squadPressure(T);
-  const base = tune.hordeBase + tune.hordeGrowth * T.t;
-  const baseRate = levelTwo ? Math.min(tune.hordeMax, base) * 1.86 : Math.min(tune.hordeMax, base * (T.waves > 0 ? 1.12 : 1));
-  const hordeFactor = redHyenas ? 0.90 : 1;
-  const bossFactor = levelTwo ? Math.max(tune.hordeBossFactor, 0.77) : tune.hordeBossFactor;
-  const rate = (baseRate + tune.hordePressureRate * pressure) * (bossUp ? bossFactor : 1) * hordeFactor;
-  T.hordeAcc += rate * dt;
+  T.hordeAcc += hordeArrivalRate(T, pressure, bossUp, redHyenas) * dt;
   const arrivals = Math.floor(T.hordeAcc);
   T.hordeAcc -= arrivals;
   const spread = Math.min(1, hordeSpread() + tune.hordePressureSpread * pressure + (levelTwo ? 0.075 : 0));
@@ -14509,9 +15116,11 @@ function fireBannerShot(T, shot, shooter, count) {
   const side = shot.lx - lx, forward = shot.d - d, rise = shot.h - BANNER_AIM.height;
   const speed = tune.arrowSpeed * DZ / Math.hypot(WX(side), forward * DZ, rise);
   const fire = firePower(T);
-  T.arrows.push({ lx, d, pd: d, vlx: side * speed, vd: forward * speed, h: BANNER_AIM.height, vh: rise * speed,
+  const a = { lx, d, pd: d, vlx: side * speed, vd: forward * speed, h: BANNER_AIM.height, vh: rise * speed,
     dmg: (3.5 + Math.min(2, fire) * 0.5) * tune.arrowDamage, fire: fire > 0, aimed: true,
-    divineTarget: T.level === 1 && shot.target?.divine ? shot.target : undefined });
+    divineTarget: T.level === 1 && shot.target?.divine ? shot.target : undefined };
+  refugeBridge.arm(T, a);
+  if (!a.dead) T.arrows.push(a);
   T.shotAt[shooter] = T.t;
   T.aimRecoil = { shooter, yaw: Math.atan2(-WX(side), forward * DZ), t: T.t };
   T.aimNextAt = T.t + BANNER_AIM.interval;
@@ -14542,7 +15151,7 @@ function updatePlay(dt) {
     }
     return;
   }
-  if (T.level === 1 && !T.bridgeRaid && T.t >= BRANCH_RAID.at) {
+  if (!T.refuge && T.level === 1 && !T.bridgeRaid && T.t >= BRANCH_RAID.at) {
     T.bridgeRaid = { age: 0, horned: false, canSkip: watchedCinematic('bridge-raid') };
     drag.dx = 0;
     scene = 'bridgeRaid';
@@ -14567,7 +15176,8 @@ function updatePlay(dt) {
   T.px = Math.max(-reach, Math.min(reach, T.px));
   T.camX = (T.camX || 0) + (WX(T.px) * follow - (T.camX || 0)) * Math.min(1, dt * 7);
 
-  if (T.runeGate) advanceRuneGate(T, dt);
+  if (T.refuge) refugeBridge.advance(T, dt);
+  else if (T.runeGate) advanceRuneGate(T, dt);
   else directBattle(T, dt);
   if (T.end) return;
   for (const boss of T.ents) if (boss.type === 'boss' && !boss.dead) scaleBossLife(T, boss);
@@ -14584,7 +15194,8 @@ function updatePlay(dt) {
   const n = T.archers - (manual ? 1 : 0), available = Math.min(nd, 24) - (manual ? 1 : 0);
   if (n > 0 && available > 0) {
     const per = 1 + 2 * Math.min(2, T.triple);
-    T.fireAcc += n / tune.fireInterval * dt;
+    const shooters = refugeBridge.active(T) && n > 12 ? 12 + (n - 12) * 0.54 : n;
+    T.fireAcc += shooters / tune.fireInterval * dt;
     let shots = Math.floor(T.fireAcc); T.fireAcc -= shots;
     const cap = Math.max(1, Math.round(tune.arrowsPerSecondCap * dt));
     const visibleEvery = MOBILE ? Math.max(1, Math.ceil(Math.min(n / tune.fireInterval, cap / dt) * per / 216)) : 1;
@@ -14601,7 +15212,8 @@ function updatePlay(dt) {
       T.shotAt[shooter] = T.t;
       for (let j = 0; j < per; j++) {
         const spreadV = per === 1 ? 0 : (j - (per - 1) / 2) * 0.13;
-        const a = { lx: T.px + s.off + (rng() - 0.5) * 0.01, d: s.d + 0.5, pd: s.d + 0.5, vlx: spreadV, dmg, fire: fire > 0 };
+        const a = { lx: T.px + s.off + (rng() - 0.5) * 0.01, d: s.d + 0.5, pd: s.d + 0.5,
+          vlx: spreadV, dmg, fire: fire > 0 };
         if (visibleEvery > 1) {
           const ordinal = T.visualArrow++;
           a.draw = (ordinal + Math.floor(ordinal / per)) % visibleEvery === 0;
@@ -14615,6 +15227,7 @@ function updatePlay(dt) {
             a.explosive = true; a.fire = T.level === 3 && a.fire; a.draw = true;
             a.dmg = tune.arrowDamage * fold;
           }
+          if (!a.explosive) refugeBridge.arm(T, a);
         }
         if (a.fire || a.explosive) a.emberSeed = (shooter * 0.618 + j * 0.37 + T.t * 3.1) % 1;
         if (gate && gate.openedAt === null && !gate.fired && !gate.pending && gate.held >= RUNE_GATE.aimTime) {
@@ -14622,7 +15235,7 @@ function updatePlay(dt) {
           a.vlx = (RUNE_PLATE_LANES[gate.aim] - a.lx) * arrowSpeed / (gateDepth - a.d);
           gate.pending = true;
         }
-        T.arrows.push(a);
+        if (!a.dead) T.arrows.push(a);
       }
     }
     if (shots) bowSound(Math.max(shots * per, n / 6));
@@ -14633,6 +15246,7 @@ function updatePlay(dt) {
     advanceArrow(a, dt, arrowSpeed);
     const best = a.aimed ? firstAimedArrowTarget(a, gateDepth) : firstArrowTarget(a, gateDepth);
     if (best) {
+      if (a.refugePower && refugeBridge.impact(T, a, best)) continue;
       if (best.waveLocks) {
         hitWaveChest(T, best, a);
         continue;
@@ -14675,6 +15289,7 @@ function updatePlay(dt) {
       if (a.runePlate !== undefined && gate.openedAt === null) strikeRunePlate(T, a.runePlate);
     }
     if (a.d > maxArrowDepth || Math.abs(a.lx) > maxArrowLane || (a.aimed && (a.h <= 0 || a.h > 9))) a.dead = true;
+    if (a.dead && a.refugePower) refugeBridge.refund(T, a);
     if (a.dead && a.explosive === 'super') T.superArrows++;
     if (a.dead && a.runePlate !== undefined) gate.pending = false;
   }
@@ -14731,13 +15346,17 @@ function updatePlay(dt) {
       if (golem.dead || golem.d <= GOLEM_SLAM.stopDepth) e.leadingGolem = null;
     } else if (e.keepEntry) {
       advanceKeepOrc(e, dt);
+    } else if (e.refugeTravel) {
+      refugeBridge.moveSupply(e, dt);
     } else if (e.type === 'rune') {
       if (!e.crossing) e.d = Math.max(e.stopDepth ?? -Infinity, e.d - tune.runeSpeed * (e.intro ? 0.65 : 1) * dt);
     }
     else if (e.type === 'cage') {
-      e.d -= tune.cageSpeed * dt;
-      if (e.reward === 'hyena') hearCaptiveHyena(T, e);
-      if (!T.end) collideCage(e);
+      if (!T.refuge) {
+        e.d -= tune.cageSpeed * dt;
+        if (e.reward === 'hyena') hearCaptiveHyena(T, e);
+        if (!T.end) collideCage(e);
+      }
     }
     else if (e.kind === 'giantHyena' || e.kind === 'elephant') {
       if (!T.end) advanceBeast(T, e, dt, elephantAttacker);
@@ -14748,7 +15367,6 @@ function updatePlay(dt) {
         e.yaw *= Math.max(0, 1 - dt * 8);
         if (Math.abs(e.yaw) < 0.03) e.bridgeEntry = null;
       }
-      e.ph += dt;
       const fast = e.kind === 'sprinter';
       const brute = e.kind === 'siegeBrute' && Boolean(BRUTE_KICK);
       const fromD = e.d, fromLx = e.lx;
@@ -14761,7 +15379,14 @@ function updatePlay(dt) {
           if (blend === 1) e.entrancePace = null;
         }
       }
-      if (e.kind === 'thrower' && e.d <= tune.throwerStopD) {
+      const blockade = refugeBridge.active(T) ? refugeBridge.barrierDepth(T, e, spd * dt) : -Infinity;
+      if (blockade > -Infinity) {
+        e.d = blockade;
+        e.atk = false;
+        continue;
+      }
+      e.ph += dt;
+      if (e.kind === 'thrower' && e.d <= orcThrowDepth(e)) {
         spd = 0; e.cd -= dt; e.wind = Math.max(0, 1 - e.cd / 0.5);
         if (e.cd <= 0) {
           e.cd = tune.axeEvery;
@@ -14827,6 +15452,8 @@ function updatePlay(dt) {
       if (!T.end) advanceForestSapling(T, e, dt);
     } else if (e.kind === 'forestEagle') {
       if (!T.end) advanceForestEagle(T, e, dt);
+    } else if (e.kind === 'cyclops') {
+      if (!T.end) refugeBridge.advanceCyclops(T, e, dt);
     } else if (T.level === 1 && e.type === 'boss' && LEVEL_ONE_BOSS[e.kind] && !T.end) {
       advanceLevelOneBoss(T, e, dt);
     }
@@ -14883,7 +15510,7 @@ function updateFx(dt) {
   if (T.enemyFalls.length) {
     for (const fall of T.enemyFalls) {
       const style = ENEMY_FALL[fall.kind];
-      const landing = fall.motion * (fall.kind === 'siegeBrute' && BRUTE_DEATH ? BRUTE_DEATH.settle : style.settle);
+      const landing = fall.motion * (fall.deathLand ?? (fall.kind === 'siegeBrute' && BRUTE_DEATH ? BRUTE_DEATH.settle : style.settle));
       if (fall.age < landing && fall.age + dt >= landing) {
         if (style.dust > 1 || T.groundDust.length < 4) kickDust(fall.lx, fall.d, style.dust);
         if (fall.kind === 'elephant' || fall.kind === 'giantHyena') shake(3.8, 0.22);
@@ -14976,7 +15603,7 @@ function drawCageArrowReward(loot, reward, x, y, scale) {
 }
 function reserveBossLabels(bosses) {
   return bosses.map(boss => {
-    const height = LARGE_ENEMY_HEALTH[boss.kind].height;
+    const height = boss.healthHeight ?? LARGE_ENEMY_HEALTH[boss.kind].height;
     const [x, top] = sp(boss.lx, boss.d, height + 0.32);
     const [, bottom] = sp(boss.lx, boss.d, height * 0.66);
     const width = Math.max(80, Math.min(132, 126 * sAt(boss.d)));
@@ -15003,6 +15630,14 @@ function placeLevelOneReward(x, y, w, h, occupied) {
 function levelOneCageReward(e) {
   switch (e.reward) {
     case 'fire': return ['Flechas de fuego', '#ffbc7b'];
+    case 'ice': return [refugeBridge.powerLabel(e.reward), '#a2e2ff'];
+    case 'wind': return [refugeBridge.powerLabel(e.reward), '#c3fff2'];
+    case 'superBlast': return [refugeBridge.powerLabel(e.reward), '#ffad87'];
+    case 'rocket': return [refugeBridge.powerLabel(e.reward), '#ffc177'];
+    case 'zigzag': return [refugeBridge.powerLabel(e.reward), '#d7b8ff'];
+    case 'vortex': return [refugeBridge.powerLabel(e.reward), '#8dffe3'];
+    case 'tripleBlast': return [refugeBridge.powerLabel(e.reward), '#ffcd91'];
+    case 'magicArrow': return [refugeBridge.powerLabel(e.reward), '#dfa5ff'];
     case 'fireBomb': return ['Bomba de fuego', '#ffba6e'];
     case 'blast': return [EXPLOSIVE_ARROW.charges + ' ' + languageText('explosivas', 'explosive shots'), '#e5b3f7'];
     case 'triple': return [['Tiro triple', 'Cinco flechas', 'Tiro al máximo'][state.triple], '#a6e5da'];
@@ -15112,9 +15747,10 @@ function drawLabels(t) {
       const size = layout?.busy ? Math.max(16, runeSize * 0.88) : runeSize;
       const cx = visibleLabelX(e, x, size + 5);
       if (cx === null) continue;
-      if (e.divine || e.runeReward) {
+      if (e.divine || e.runeReward || e.refugeRune) {
         const style = RUNE_STYLE[runeKind(e)];
-        const title = gameText(e.runeReward || T.forestBattle || T.level === 1 ? e.val : 'DIVINE BANNER');
+        const title = e.refugeRune ? refugeNight.runeTitle(e.refugeRune)
+          : gameText(e.runeReward || T.forestBattle || T.level === 1 ? e.val : 'DIVINE BANNER');
         const font = Math.max(11, Math.min(16, size * 0.55));
         ctx.font = `bold ${font}px ${FONT}`;
         const padding = ctx.measureText(title).width / 2 + 9;
@@ -15168,7 +15804,7 @@ function drawLabels(t) {
     } else if (e.kind === 'sprinter') {
       const [x, y] = sp(e.lx, e.d, 2.1 * SPRINTER_SCALE);
       bar(x, y + 12, 22, e.hp / e.max, '#ff985a');
-    } else if (e.type === 'orc' && e.max > 3 && e.hp < e.max) {
+    } else if (e.type === 'orc' && e.max > 3 && e.hp < e.max && !refugeBridge.night(T)) {
       if (minor && !minor.has(e)) continue;
       const [x, y] = sp(e.lx, e.d, 2 * MS);
       bar(x, y, Math.max(14, 30 * sAt(e.d)), e.hp / e.max, '#8fd04a');
@@ -15176,6 +15812,7 @@ function drawLabels(t) {
   }
 }
 function drawLargeEnemyHealth(t) {
+  if (refugeBridge.active(state)) { refugeBridge.drawBossHealth(visibleLargeEnemies); return; }
   const placed = [];
   const { clamp, lerp, smoothstep } = THREE.MathUtils;
   for (const e of visibleLargeEnemies) {
@@ -15376,13 +16013,13 @@ function traceArrowShockwave(lx, d, radius, h) {
 }
 function drawArrowBlasts() {
   const { smoothstep, clamp } = THREE.MathUtils;
-  for (const { lx, d, h, age, fireCage, super: massive, radius = EXPLOSIVE_ARROW.radius, effectTime = EXPLOSIVE_ARROW.effectTime } of state.arrowBlasts) {
+  for (const { lx, d, h, age, fireCage, rocket, super: massive, radius = EXPLOSIVE_ARROW.radius, effectTime = EXPLOSIVE_ARROW.effectTime } of state.arrowBlasts) {
     const [x, y] = sp(lx, d, h);
     if (x < -140 || x > W + 140 || y < -90 || y > H + 130) continue;
     const perspective = clamp(sAt(d), 0.36, 1.25);
     ctx.save();
-    const smoke = smoothstep(age, 0.08, 0.26) * (1 - smoothstep(age, 0.30, effectTime));
-    const power = massive ? 1.77 : fireCage ? 1.22 : 1;
+    const smoke = smoothstep(age, 0.08, 0.26) * (1 - smoothstep(age, rocket ? 0.76 : 0.30, effectTime));
+    const power = rocket ? 2.18 : massive ? 1.77 : fireCage ? 1.22 : 1;
     if (smoke > 0) {
       ctx.globalAlpha = smoke * 0.72;
       for (const side of [-1, 1]) {
@@ -15390,6 +16027,16 @@ function drawArrowBlasts() {
         const [sx, sy] = sp(lx + drift / BWW, d + side * 0.6, h * 0.73 + age * 1.65);
         const size = (53 + age * 115) * perspective * power;
         ctx.drawImage(arrowBlastSmoke, sx - size, sy - size * 0.71, size * 2, size * 1.42);
+      }
+      if (rocket) {
+        ctx.globalAlpha = smoke * .92;
+        for (let i = 0; i < 3; i++) {
+          const side = i - 1;
+          const [sx, sy] = sp(lx + (side * (1.1 + age * 1.7) + age * .65) / BWW, d - i * 1.2,
+            1.2 + age * (3.4 + (1 - Math.abs(side)) * 2.0));
+          const size = (38 + age * 69) * perspective * (1.24 - Math.abs(side) * .17);
+          ctx.drawImage(arrowBlastSmoke, sx - size, sy - size, size * 2, size * 1.78);
+        }
       }
     }
     const wide = state.level === 1 && !massive;
@@ -15409,7 +16056,12 @@ function drawArrowBlasts() {
         const echo = smoothstep(age, 0.085, 0.40);
         traceArrowShockwave(lx, d, reach * (0.62 + 0.22 * echo), 0.18 + 0.40 * echo);
         ctx.globalAlpha = pressure * 0.65 * echo;
-        ctx.strokeStyle = fireCage ? '#ffad63' : '#e9aeff'; ctx.lineWidth = 1.2 + perspective; ctx.stroke();
+        ctx.strokeStyle = fireCage || rocket ? '#ffad63' : '#e9aeff'; ctx.lineWidth = 1.2 + perspective; ctx.stroke();
+      }
+      if (rocket && age > .17) {
+        traceArrowShockwave(lx, d, reach * .45, .32 + age * .95);
+        ctx.globalAlpha = pressure * .55;
+        ctx.strokeStyle = '#ffecd4'; ctx.lineWidth = 2.2 + perspective; ctx.stroke();
       }
     }
     const flash = 1 - smoothstep(age, 0.035, 0.31 * power);
@@ -15468,6 +16120,12 @@ function drawRuneBreaks() {
       ctx.translate(cx, y); ctx.scale(size * 0.069, size * 0.069);
       ctx.fillStyle = style.value;
       poly([1, -9, -6, 1, -1, 1, -4, 9, 7, -3, 1, -3]); ctx.fill();
+    } else if (rune.refugeRune) {
+      const title = refugeNight.runeTitle(rune.refugeRune);
+      const font = Math.min(17, size);
+      ctx.font = `bold ${font}px ${FONT}`;
+      const pad = ctx.measureText(title).width / 2 + 8;
+      textO(title, THREE.MathUtils.clamp(cx, pad, W - pad), Math.max(hudTextFloor() + 16, y), font, style.value, style.outline);
     } else textO(rune.val, cx, y, size, style.value, style.outline);
     ctx.restore();
   }
@@ -15555,7 +16213,7 @@ const heartIcons = { full: makeHeartIcon(true), empty: makeHeartIcon(false) };
 function drawHearts(T) {
   const { lives, maxLives, heartLostAt } = T;
   const age = T.t - heartLostAt, scale = Math.max(0.88, iconButtonSize() / 58);
-  const left = T.level <= 2 ? CX - 18 * maxLives * scale : 14;
+  const left = 14;
   for (let i = 0; i < maxLives; i++) {
     ctx.save();
     ctx.translate(left + (18 + 36 * i) * scale, BTN.pause.y);
@@ -15634,10 +16292,11 @@ function drawRuneGateOverlay(gate) {
 }
 function drawHud(t) {
   const T = state;
-  const top = hudTextFloor();
+  const top = hudTextFloor(), night = refugeBridge.night(T);
   if (!T.forestBattle) {
-    const g = ctx.createLinearGradient(0, 0, 0, top + 102); g.addColorStop(0, 'rgba(18,10,30,0.85)'); g.addColorStop(1, 'rgba(18,10,30,0)');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, top + 108);
+    const fadeEnd = top + (night ? 42 : 102);
+    const g = ctx.createLinearGradient(0, 0, 0, fadeEnd); g.addColorStop(0, 'rgba(18,10,30,0.85)'); g.addColorStop(1, 'rgba(18,10,30,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, fadeEnd);
   }
   const score = `${T.score}`, gain = T.scorePulse / SCORE_PULSE_TIME;
   ctx.save();
@@ -15664,10 +16323,11 @@ function drawHud(t) {
     return;
   }
   const levelTwo = T.level === 2;
-  if (T.level === 1) text(`${languageText('RÉCORD', 'BEST')} ${Math.max(best, T.score)}`, 16, top + 42, 15, '#e8cfa0', 'left', 'bold');
+  if (T.level === 1 && !T.refuge) text(`${languageText('RÉCORD', 'BEST')} ${Math.max(best, T.score)}`, 16, top + 42, 15, '#e8cfa0', 'left', 'bold');
   iconButton(BTN.pause.x, BTN.pause.y, 'pause'); iconButton(BTN.mute.x, BTN.mute.y, 'mute');
   let ux = 26; const uy = top + (T.forestBattle ? 52 : 68);
   const icons = [];
+  for (const [power, stock] of Object.entries(T.refuge?.charges ?? {})) if (stock) icons.push([power, stock]);
   const fire = firePower(T);
   if (fire) icons.push(['fire', fire]); if (T.triple) icons.push(['triple', T.triple]);
   if (T.blastArrows) icons.push(['blast', T.blastArrows]);
@@ -15679,12 +16339,12 @@ function drawHud(t) {
     if (n > 1 || k === 'blast' || k === 'superBlast') textO(`x${n}`, ux + 14, uy + 10, 13, '#ffffff');
     ux += 36;
   }
-  if (T.banner) {
+  if (T.banner && !night) {
     ctx.globalAlpha = Math.min(1, T.banner.t * 3) * 0.85;
     textO(T.banner.txt, CX, top + (T.forestBattle ? 54 : 68), 17, T.banner.col); ctx.globalAlpha = 1;
   }
   drawBossDodgeHint(T);
-  if (!T.moved && T.t < 12 && scene !== 'horn') {
+  if (!T.refuge && !T.moved && T.t < 12 && scene !== 'horn') {
     const a = 0.6 + Math.sin(t * 5) * 0.4, hx = CX + Math.sin(t * 2.4) * 60, hy = 925;
     ctx.globalAlpha = a; ctx.fillStyle = '#ffe9b0';
     poly([hx - 40, hy, hx - 28, hy - 9, hx - 28, hy + 9]); ctx.fill(); poly([hx + 40, hy, hx + 28, hy - 9, hx + 28, hy + 9]); ctx.fill();
@@ -15793,7 +16453,8 @@ function drawOverlayPlay(t) {
   ctx.save();
   if (state.shakeM > 0) ctx.translate((fxr() - 0.5) * state.shakeM * 1.2, (fxr() - 0.5) * state.shakeM * 1.2);
   if (state.runeGate) drawRuneGateOverlay(state.runeGate);
-  drawDivineStrike(); drawArrowBlasts(); drawChestReveals(); drawLabels(t); drawBannerAim(); drawLargeEnemyHealth(t); drawBadge(); drawFx(); drawCageDissolves(); drawRuneBreaks(); drawArcherRescue(state);
+  drawDivineStrike(); drawArrowBlasts(); refugeBridge.drawEffects(state); drawChestReveals(); drawLabels(t);
+  drawBannerAim(); drawLargeEnemyHealth(t); drawBadge(); drawFx(); drawCageDissolves(); drawRuneBreaks(); drawArcherRescue(state);
   ctx.restore();
   const v = ctx.createRadialGradient(CX, H * 0.55, H * 0.35, CX, H * 0.55, H * 0.78);
   v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(10,5,20,0.4)');
@@ -15842,18 +16503,20 @@ function returnToTitle() {
   }
   scene = 'title'; sceneT = 0;
   stage('title');
+  refugeChapter.updateMenu();
   titleActions.hidden = false;
-  document.getElementById('play-level-one').focus({ preventScroll: true });
+  document.getElementById('open-levels').focus({ preventScroll: true });
   startMenuMusic();
 }
-function beginRun(level = 1) {
-  if (!canPlayLevel(level)) return;
+function beginRun(level = 1, refugeMission = null, chapter = null) {
+  if (refugeMission === null && !canPlayLevel(level)) return;
   const reward = level === 2 ? campaign.reward : null;
   if (level === 2 && campaign.level1Cleared && !campaign.rewardLocked) {
     campaign.rewardLocked = true;
     if (reward === 'heart') campaign.lives++;
     saveCampaign();
   }
+  if (refugeMission === 2 && chapter !== 'stormwood') refugeJourney.preload();
   if (scene === 'title') stopMenuMusic(true);
   stopStormAudio();
   stopVolcanicMusic();
@@ -15867,8 +16530,10 @@ function beginRun(level = 1) {
   canvas.focus({ preventScroll: true });
   down.clear(); hit.clear(); tap = null;
   reset(level, reward); sceneT = 0;
+  if (chapter === 'stormwood') stormwood.initialize(state, refugeMission);
+  else if (refugeMission !== null) refugeChapter.initialize(state, refugeMission);
   const intro = state.hornDuration;
-  scene = state.crossing ? 'crossing' : intro > 0 ? 'horn' : 'play';
+  scene = state.refuge?.intro ? 'refugeArrival' : state.crossing ? 'crossing' : intro > 0 ? 'horn' : 'play';
   startAudio();
   if (audio?.combatBed) {
     const now = audio.ac.currentTime;
@@ -15877,9 +16542,12 @@ function beginRun(level = 1) {
     audio.combatPriorityUntil = 0;
   }
   if (level === 5) { preloadVolcanicMusic(); preloadSeaAudio(); }
+  if (state.refuge?.journey) preloadSeaAudio();
   if (scene === 'horn') state.banner = { txt: 'THE WAR HORN SOUNDS', t: intro, col: '#ffb070' };
 }
 function restartRun() {
+  if (stormwood.active(state)) { stormwood.start(state.refuge.mission); return; }
+  if (state.refuge) { refugeChapter.start(state.refuge.mission); return; }
   beginRun(LEVELS_OPEN_FOR_TESTING || state.lives > 0 ? state.level : 1);
 }
 const scenes = {
@@ -15896,7 +16564,7 @@ const scenes = {
   title: {
     update(dt) {
       state.t += dt;
-      if (!levelPicker.open && (pressed('Enter') || pressed('Space'))) beginRun();
+      if (!(document.activeElement instanceof HTMLButtonElement) && (pressed('Enter') || pressed('Space'))) openLevelPicker();
     },
     draw() {
       const shade = ctx.createLinearGradient(0, 0, 0, H);
@@ -15971,6 +16639,10 @@ const scenes = {
     },
     draw() {
       const C = state.crossing, { gate, secondGate, rescue } = FORTRESS_CROSSING;
+      if (refugeJourney.active(state)) {
+        refugeJourney.draw(state);
+        return;
+      }
       if (state.horseLevel) {
         horseLevel.draw(state);
         return;
@@ -16029,6 +16701,26 @@ const scenes = {
       drawCrossingAim(C.aim);
     },
   },
+  refugeArrival: {
+    update(dt) {
+      if (pressed('KeyP') || pressed('Escape') || inBtn(tap, BTN.pause)) { pauseGame(); return; }
+      if (pressed('Enter') && refugeBridge.canSkipIntro()) { refugeBridge.finishIntro(state); return; }
+      refugeBridge.updateIntro(state, dt);
+    },
+    draw() {
+      const { caption, blend } = refugeBridge.introFrame(state.refuge.intro);
+      if (stormwood.firstLevel(state)) drawStormBolt();
+      ctx.fillStyle = '#151022';
+      ctx.fillRect(0, 0, W, 21 * blend);
+      ctx.fillRect(0, H - 26 * blend, W, 26 * blend);
+      ctx.save();
+      ctx.globalAlpha = caption;
+      textO(languageText('Defiende el puente', 'Defend the bridge'), CX, hudTextFloor() + 27, 24, '#ffdda9');
+      ctx.restore();
+      drawHearts(state);
+      iconButton(BTN.mute.x, BTN.mute.y, 'mute'); iconButton(BTN.pause.x, BTN.pause.y, 'pause');
+    },
+  },
   play: {
     update(dt) {
       if (pressed('KeyP') || pressed('Escape') || inBtn(tap, BTN.pause)) { scene = 'pause'; drag.dx = 0; cancelBannerAim(); return; }
@@ -16038,8 +16730,11 @@ const scenes = {
     },
     draw() {
       drawOverlayPlay(state.t); drawHud(state.t);
+      if (state.refuge && state.retryAt === null) refugeChapter.draw(state);
       if (state.retryAt !== null) {
-        textO(state.forestBattle ? 'Volviendo a la batalla' : `${languageText('Volviendo al nivel', 'Returning to Level')} ${state.level}`, CX, 132, 24, '#ffe4a6');
+        const message = state.refuge ? languageText('Reintentando la misión', 'Retrying the mission')
+          : state.forestBattle ? 'Volviendo a la batalla' : `${languageText('Volviendo al nivel', 'Returning to Level')} ${state.level}`;
+        textO(message, CX, 132, 24, '#ffe4a6');
       }
     },
   },
@@ -16076,12 +16771,13 @@ const scenes = {
   pause: {
     update() {
       if (pressed('KeyP') || pressed('Escape') || pressed('Enter') || (tap && !inBtn(tap, BTN.mute))) {
-        scene = state.crossing ? 'crossing' : state.forestBattle?.inIntro ? 'forestArrival' : bridgeRaidActive(state) ? 'bridgeRaid' : 'play';
+        scene = state.refuge?.intro ? 'refugeArrival' : state.crossing ? 'crossing'
+          : state.forestBattle?.inIntro ? 'forestArrival' : bridgeRaidActive(state) ? 'bridgeRaid' : 'play';
         drag.dx = 0;
       }
     },
     draw() {
-      const resume = state.crossing ? scenes.crossing : state.forestBattle?.inIntro ? scenes.forestArrival
+      const resume = state.refuge?.intro ? scenes.refugeArrival : state.crossing ? scenes.crossing : state.forestBattle?.inIntro ? scenes.forestArrival
         : bridgeRaidActive(state) ? scenes.bridgeRaid : scenes.play;
       resume.draw();
       ctx.fillStyle = 'rgba(10,5,20,0.55)'; ctx.fillRect(0, 0, W, H);
@@ -16092,7 +16788,7 @@ const scenes = {
     update(dt) {
       sceneT += dt; updateFx(dt);
       const restart = pressed('KeyR') || pressed('Enter') || pressed('Space') || (tap && !inBtn(tap, BTN.mute));
-      if ((!LEVELS_OPEN_FOR_TESTING && sceneT >= 1.8) || (sceneT > 0.6 && restart)) restartRun();
+      if ((!state.refuge && !LEVELS_OPEN_FOR_TESTING && sceneT >= 1.8) || (sceneT > 0.6 && restart)) restartRun();
     },
     draw() {
       (state.crossing ? scenes.crossing : scenes.play).draw();
@@ -16102,17 +16798,17 @@ const scenes = {
       text(state.reason, CX, 400, 19, '#f2e2c4', 'center', 'bold');
       if (!state.crossing) text(state.gained, CX, 432, 16, '#e8cfa0', 'center', 'bold');
       textO(`${languageText('Puntos', 'Score')} ${state.score}`, CX, 482, 28, '#ffe9b0');
-      if (state.level === 1) text(state.score >= best && state.score > 0 ? 'New best!'
+      if (!state.refuge && state.level === 1) text(state.score >= best && state.score > 0 ? 'New best!'
         : `${languageText('Récord', 'Best')} ${best}`, CX, 518, 17, '#ffd55a', 'center', 'bold');
       const goal = state.level === 2 ? tune.golemAt : tune.ogreAt;
-      if (!state.crossing && !state.forestBattle) {
+      if (!state.refuge && !state.crossing && !state.forestBattle) {
         const reached = state.runeGate ? `${languageText('Portones abiertos', 'Gates opened')} ${state.runeGate.index} / ${RUNE_GATES.length}`
           : state.t >= goal ? `${languageText('Tiempo de supervivencia', 'Survived')} ${fmt(state.t)}`
           : languageText(`Llegaste a ${fmt(state.t)} de ${fmt(goal)}`, `Reached ${fmt(state.t)} of ${fmt(goal)}`);
         text(reached, CX, 546, 15, '#e8cfa0', 'center', 'bold');
       }
       ctx.globalAlpha = 0.65 + Math.sin(sceneT * 4) * 0.35;
-      const restartPrompt = LEVELS_OPEN_FOR_TESTING
+      const restartPrompt = state.refuge ? languageText('TOCA PARA REINTENTAR LA MISIÓN', 'TAP TO RETRY THE MISSION') : LEVELS_OPEN_FOR_TESTING
         ? languageText(`${TOUCH ? 'TOCA' : 'TOCA O PULSA R'} PARA VOLVER AL NIVEL ${state.level}`,
           `${TOUCH ? 'TAP' : 'TAP OR PRESS R'} TO RETURN TO LEVEL ${state.level}`) : 'VOLVIENDO AL NIVEL 1…';
       textO(restartPrompt, CX, 594, 18, '#ffffff');
@@ -16120,7 +16816,7 @@ const scenes = {
     },
   },
   results: {
-    update(dt) { updateFx(dt); },
+    update() {},
     draw() { (state.crossing ? scenes.crossing : scenes.play).draw(); },
   },
 };
@@ -16151,18 +16847,21 @@ function tick(timestamp) {
   drawFrame();
 }
 function drawFrame() {
+  if (scene === 'results' && resultFrame === state && !graphicsLost) return;
+  resultFrame = null;
   titleActions.hidden = scene !== 'title';
   runMenuButton.hidden = scene !== 'pause' && scene !== 'over';
   const forestIntro = scene === 'forestArrival', eruption = canSkipVolcanicEruption(), seaArrival = canSkipSeaArrival();
   const horseCinema = horseLevel.canSkip();
   const hornIntro = canSkipHorn();
-  const canSkip = eruption || seaArrival || horseCinema || hornIntro || canSkipForestArrival() ||
+  const refugeIntro = refugeBridge.canSkipIntro();
+  const canSkip = refugeIntro || eruption || seaArrival || horseCinema || hornIntro || canSkipForestArrival() ||
     (scene === 'bridgeRaid' && state.bridgeRaid?.canSkip);
   skipBridgeButton.hidden = graphicsLost || !canSkip;
   skipBridgeButton.toggleAttribute('data-eruption', eruption);
   const skipLabel = gameText('Saltar escena') + ' ';
   const skipAria = gameText(eruption ? 'Saltar escena de la erupción' : seaArrival ? 'Saltar escena del barco'
-    : forestIntro || horseCinema ? 'Saltar escena del bosque' : hornIntro ? 'Saltar escena' : 'Saltar escena del puente');
+    : forestIntro || horseCinema ? 'Saltar escena del bosque' : hornIntro || refugeIntro ? 'Saltar escena' : 'Saltar escena del puente');
   if (skipBridgeButton.firstChild.nodeValue !== skipLabel) skipBridgeButton.firstChild.nodeValue = skipLabel;
   if (skipBridgeButton.getAttribute('aria-label') !== skipAria) skipBridgeButton.setAttribute('aria-label', skipAria);
   aimStick.hidden = !canAimBanner();
@@ -16191,6 +16890,7 @@ function drawFrame() {
   else renderWorld(state.t);
   if (!renderer) { clear('#2a1c3e'); text('This device cannot show 3D (WebGL is off)', CX, H / 2, 18, '#ffffff', 'center', 'bold'); }
   scenes[scene].draw();
+  if (scene === 'results') resultFrame = state;
 }
 let lastPaint;
 glCanvas.addEventListener('webglcontextlost', event => {
@@ -16202,6 +16902,7 @@ glCanvas.addEventListener('webglcontextlost', event => {
 });
 glCanvas.addEventListener('webglcontextrestored', () => {
   graphicsLost = false;
+  resultFrame = null;
   dragonWarmupStep = openingWarmup = 0;
   preparedOpeningRigs.clear();
   if (MOBILE) {

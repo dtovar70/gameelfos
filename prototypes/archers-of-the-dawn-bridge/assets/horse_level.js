@@ -81,6 +81,12 @@ const horseLevel = (() => {
     }
   }
 
+  function prewarmOpening() {
+    if (!art) return null;
+    art.models ??= makeActors(art.field);
+    renderer.compileAsync(art.field, camera).catch(error => console.warn('Horse opening preparation', error));
+  }
+
   function initialize(T) {
     T.horseLevel = {
       phase: 'bridge', cut: null,
@@ -121,6 +127,8 @@ const horseLevel = (() => {
   const bowHeight = L => air(L) ? 12.5 : mounted(L) ? 2.72 : 1.43;
   const laneLimit = d => lerp(0.58, 2.66, smoothstep(d, 35, 45));
   const rockAppearsAt = 1.52, collapseAt = 5.85, resumeRideAt = 10.55;
+  const lookForRockAt = 2.20;
+  const saddleTransferAt = 10.14, eagleDismountAt = 1.98;
   const horseRunsAt = 7.45;
   const mountedJump = { duration: 1.12, landingPhase: .84, buffer: .18 };
   const mountedFall = { offSaddle: .095, ground: .46, hoofImpact: .48, clipTime: .68, horseSpeed: 2.35, respawn: 1.06 };
@@ -508,7 +516,8 @@ const horseLevel = (() => {
       const target=crossingAimPoint(T,C.aim);
       const dx=WX(target.lx)-playerX(T),dz=target.d*DZ-metres(T);
       yaw=Math.atan2(-dx,dz);
-      C.bowPitch=Math.atan2(target.h-courseY(T,metres(T))-bowHeight(T.horseLevel)-C.lift,Math.hypot(dx,dz));
+      const height = T.horseLevel ? bowHeight(T.horseLevel) : CROSSING_AIM.height;
+      C.bowPitch=Math.atan2(target.h-crossingPlayerFloor(T,C.d)-height-C.lift,Math.hypot(dx,dz));
     } else if (!releasing) C.bowPitch=0;
     const turn=yaw-C.yaw;
     C.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*(aiming||releasing?22:10));
@@ -1217,7 +1226,7 @@ const horseLevel = (() => {
       const min=i===waterCrystals.length-1?volcanoSite.spill-8:(depth+waterCrystals[i+1][1])*.5;
       const max=i===0?escape.pickup+1:(depth+waterCrystals[i-1][1])*.5;
       const material=new THREE.ShaderMaterial({
-        uniforms:{clock:lavaClock,front,quench:{value:0},cascade:{value:-1}},
+        uniforms:{clock:lavaClock,front,quench:{value:0},cascade:{value:-1},bridgeHalf:{value:BR_WIDTH*.5}},
         transparent:true,depthWrite:false,toneMapped:false,
         vertexShader:`
           uniform float clock;
@@ -1230,7 +1239,7 @@ const horseLevel = (() => {
             gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
           }`,
         fragmentShader:`
-          uniform float clock,front,quench,cascade;
+          uniform float clock,front,quench,cascade,bridgeHalf;
           varying vec3 pos;
           varying float along;
           float noise(vec2 p) {
@@ -1246,11 +1255,13 @@ const horseLevel = (() => {
             if(shape<0.) discard;
             vec2 p=vec2(pos.x*1.22,pos.z*.72+clock*1.65);
             float motion=noise(p+vec2(turbulence*4.1,turbulence*1.5));
-            float filament=1.-smoothstep(.012,.090,abs(motion-.43));
+            float filament=1.-smoothstep(.011,.067,abs(motion-.43));
             float spark=pow(noise(p*2.71+vec2(clock*.13,-clock*.3)),5.);
-            vec3 base=mix(vec3(.078,.012,.004),vec3(.73,.091,.007),smoothstep(.17,.81,motion));
-            vec3 hot=mix(base,vec3(1.,.42,.028),filament*.80+spark*.24);
-            hot=mix(hot,vec3(.15,.12,.13)+motion*.04,quench);
+            vec3 base=mix(vec3(.056,.012,.009),vec3(.54,.073,.015),smoothstep(.17,.81,motion));
+            vec3 hot=mix(base,vec3(.99,.36,.065),filament*.85+spark*.18);
+            float edge=cascade<0.?smoothstep(bridgeHalf*.70,bridgeHalf,abs(pos.x)):0.;
+            hot=mix(hot,hot*vec3(.63,.57,.69)+vec3(.045,.024,.019),edge*.72);
+            hot=mix(hot,vec3(.12,.13,.15)+motion*.044,quench);
             float alpha=smoothstep(0.,.8,shape)*mix(.97,.74,quench);
             gl_FragColor=vec4(hot,alpha);
             #include <colorspace_fragment>
@@ -1324,10 +1335,10 @@ const horseLevel = (() => {
           void main(){
             float stripe=sin(w.x*23.+6.*sin(w.y*8.-clock*5.)+w.y*13.);
             float bubbles=sin(w.x*107.+w.y*71.-clock*32.)*sin(w.y*91.-clock*21.);
-            float mirror=smoothstep(.29,1.,stripe)+.26*smoothstep(.61,1.,bubbles);
+            float mirror=smoothstep(.46,1.,stripe)+.21*smoothstep(.67,1.,bubbles);
             float edge=smoothstep(0.,.17,w.x)*(1.-smoothstep(.82,1.,w.x));
-            vec3 mixColor=mix(vec3(.025,.29,.54),vec3(.72,.96,1.),clamp(mirror,0.,1.));
-            gl_FragColor=vec4(mixColor,life*edge*(.37+.48*mirror));
+            vec3 mixColor=mix(vec3(.034,.26,.45),vec3(.67,.91,1.),clamp(mirror,0.,1.));
+            gl_FragColor=vec4(mixColor,life*edge*(.36+.40*mirror));
             #include <colorspace_fragment>
           }`
       });
@@ -1398,7 +1409,7 @@ const horseLevel = (() => {
       puff.material.opacity=(.20+.44*blast)*Math.sin(p*Math.PI);
     }
     A.light.position.set(0,3.5,-Math.min(F.front,d));
-    A.light.intensity=lava && F.quenched<waterCrystals.length ? 30+36*blast : art.bigRock.visible ? 46 : 0;
+    A.light.intensity=lava && F.quenched<waterCrystals.length ? 24+29*blast : art.bigRock.visible ? 38 : 0;
     if (art.bigRock.visible) A.light.position.copy(art.bigRock.position);
     for (const [i,flame] of A.rockFlames.entries()) {
       flame.visible=art.bigRock.visible;
@@ -1413,7 +1424,7 @@ const horseLevel = (() => {
       const size=(i<14?4.5:3.8)+flicker*.58;
       flame.scale.set(size,size*(1.2+.13*flicker),1);
       flame.material.rotation=.16*Math.cos(angle)+.13*flicker;
-      flame.material.opacity=(i<14?.86:.63)+.12*flicker;
+      flame.material.opacity=(i<14?.77:.60)+.10*flicker;
     }
     for (const [i,flame] of A.trail.entries()) {
       flame.visible=art.bigRock.visible;
@@ -1451,12 +1462,12 @@ const horseLevel = (() => {
       fx.sheet.scale.set(2.9,e.h*fall,2.9);
       fx.pool.position.set(e.x,.16,-e.d);
       fx.pool.scale.setScalar(2+age*5.9);
-      fx.pool.material.opacity=power*.68*fall;
+      fx.pool.material.opacity=power*.54*fall;
       for (const [j,puff] of fx.spray.entries()) {
         const p=clamp((age-j*.07-.2)/2.12,0,1);
         puff.position.set(e.x+(j-2)*p*2.9,.5+p*(4+j%3),-e.d+Math.sin(j*2)*p*4.4);
         puff.scale.set(1.6+p*4.1,1.8+p*4.8,1);
-        puff.material.opacity=Math.sin(p*Math.PI)*.48;
+        puff.material.opacity=Math.sin(p*Math.PI)*.35;
       }
       for (let j=0;j<34;j++) {
         const p=(age*(1.12+j%5*.096)+j*.083)%1;
@@ -1681,6 +1692,8 @@ const horseLevel = (() => {
       death:act.crossingDeath.getClip(), ride:act.crossingBoard.getClip(),
     }));
     player.group.name = 'Arquera a pie';
+    player.actor.traverse(object=>{if(object.isSkinnedMesh) player.skin=object;});
+    player.sole=soleVertices(player);
     const bowMaterial=archerGearMaterials();
     const prop=playerRig.parts.find(part=>part.bow);
     player.bow=stageMesh(player.group,prop.src.clone(),bowMaterial,0,0,0);
@@ -1726,13 +1739,15 @@ const horseLevel = (() => {
     models.birds=Array.from({length:4},()=>{
       const bird=actorFrom(eagle,field,()=>({flap:eagle.act.Flap.getClip()}));
       for (const {material,emissive} of bird.materials) {
-        material.color.multiplyScalar(.34);
+        material.color.multiplyScalar(.39);
         emissive.multiplyScalar(.46);
         material.emissive.copy(emissive);
+        lightBlackEagleRim(material);
       }
       return bird;
     });
-    models.transport=actorFrom(eagle,field,()=>({flap:eagle.act.Flap.getClip()}));
+    const glide=RIGS.find(r=>r.spec.glb==='eagle'&&r.spec.clip==='Glide');
+    models.transport=actorFrom(eagle,field,()=>({flap:eagle.act.Flap.getClip(),glide:glide?.act.Glide.getClip()}));
     models.transport.group.name='Águila gigante de rescate';
     models.transport.actor.traverse(object=>{if(object.isSkinnedMesh) models.transport.skin=object;});
     models.transport.sole=soleVertices(models.transport,/(?:Foot|Toes|AnkleLeg)_/);
@@ -1876,19 +1891,20 @@ const horseLevel = (() => {
     if (transport) transport.group.visible=Boolean(view.transport);
     if (transport && view.transport) {
       const [x,d,h,yaw]=view.transport;
-      transport.group.position.set(x,h,-d);
-      transport.group.rotation.set(.03*Math.sin(T.t*2),yaw,.075*Math.sin(T.t*1.65));
-      transport.group.scale.setScalar(4.35);
-      for (const {bone,base} of transport.legs) bone.quaternion.copy(base);
-      sampleBlendedActor(transport,L.finale,'flap',(T.t*.84)%1,T.t);
       const age=T.t-L.finale.at;
       const landing=L.phase==='landing';
+      const planted=landing?smoothstep(age,.91,1.44)*(1-smoothstep(age,1.96,2.35)):0;
+      transport.group.position.set(x,h,-d);
+      transport.group.rotation.set(.03*Math.sin(T.t*2)*(1-planted),yaw,.075*Math.sin(T.t*1.65)*(1-planted));
+      transport.group.scale.setScalar(4.35);
+      for (const {bone,base} of transport.legs) bone.quaternion.copy(base);
+      const glide=landing&&age>=.98&&age<1.98&&transport.actions.glide;
+      sampleBlendedActor(transport,L.finale,glide ? 'glide' : 'flap',glide ? .5 : (T.t*.84)%1,T.t);
       const legWeight=L.phase==='pickup'?smoothstep(age,1.10,2.64):1;
-      const extend=landing?smoothstep(age,.70,1.42)*(1-smoothstep(age,1.78,2.36)):0;
       transport.group.updateMatrixWorld(true);
-      poseEagleFeet(transport,legWeight,extend);
+      poseEagleFeet(transport,legWeight,planted);
       if (landing) {
-        const lift=Math.max(0,courseY(T,d)+.045-lowestSole(transport));
+        const lift=Math.max(-.28*planted,courseY(T,d)+.038-lowestSole(transport));
         transport.group.position.y+=lift;
         if (view.airSeat!=null) view.airSeat+=lift*(1-view.disembark);
       }
@@ -1907,9 +1923,12 @@ const horseLevel = (() => {
       const clip=dead?'death':leap?C.jumpRunning?'runningJump':'jump':view.airSeat!=null?'ride':moving?
         (hold?'walk':gait):'idle';
       const phase=dead?(T.t-C.death.at-(detached?mountedFall.offSaddle:0))/(detached?mountedFall.clipTime:CROSSING_DEATH_MOTION):
-        leap?(view.leap || C.jumpFrame/1.4):moving?THREE.MathUtils.euclideanModulo(hold?T.t*1.25:C.stride,1):.31;
+        leap?(view.leap || C.jumpFrame/1.4):moving?THREE.MathUtils.euclideanModulo(hold||view.walk?T.t*1.25:C.stride,1):.31;
+      const saddleBlend=view.saddleBlend ?? 0;
+      player.group.scale.setScalar(saddleBlend>0 ? lerp(1,art.mount.riderHeight/models.playerRig.spec.height,saddleBlend) : 1);
       player.group.position.set(view.playerX, detached ? courseY(T,view.playerD) : view.airSeat ?? (L.cut ? view.lift : C.lift), -view.playerD);
-      player.group.rotation.y = Math.PI + (detached || L.cut ? view.playerYaw : release < .25 ? C.shotYaw : view.airSeat!=null ? Math.PI : C.yaw);
+      player.group.rotation.y = Math.PI + (detached || L.cut ? view.playerYaw
+        : view.disembark!=null ? Math.PI*(1-view.disembark) : release < .25 ? C.shotYaw : view.airSeat!=null ? Math.PI : C.yaw);
       restoreArcherStance(player.stance);
       sampleBlendedActor(player,detached?C.death:T,clip,clamp(phase,0,1),T.t);
       if (view.airSeat!=null && !dead && !leap) for (const side of ['Left','Right']) {
@@ -1918,6 +1937,24 @@ const horseLevel = (() => {
           if (player.bones[name] && art.mount.riderBones[name])
             player.bones[name].quaternion.copy(art.mount.riderBones[name].quaternion);
         }
+      }
+      if (saddleBlend>0) {
+        const {riderBones}=art.mount;
+        for (const [name,bone] of Object.entries(player.bones)) {
+          if (riderBones[name]) bone.quaternion.slerp(riderBones[name].quaternion,saddleBlend);
+        }
+        const hip=player.bones.Hips;
+        const targetRotation=riderBones.Hips.getWorldQuaternion(bowWorld);
+        hip.parent.getWorldQuaternion(torsoParent).invert();
+        hip.quaternion.slerp(torsoParent.multiply(targetRotation),saddleBlend);
+        player.group.updateMatrixWorld(true);
+        point.setFromMatrixPosition(riderBones.Hips.matrixWorld);
+        delta.setFromMatrixPosition(hip.matrixWorld);
+        player.group.position.addScaledVector(point.sub(delta),saddleBlend);
+      }
+      if (view.disembark>.68) {
+        const floor=courseY(T,view.playerD);
+        player.group.position.y+=Math.max(0,floor+.015-lowestSole(player));
       }
       if (detached) {
         const transfer=smoothstep(view.fallAge,mountedFall.offSaddle,mountedFall.offSaddle+.15);
@@ -1998,13 +2035,17 @@ const horseLevel = (() => {
       escapingHorse(T,view,pickupTime+T.t-F.at);
       return view;
     } else if (L.phase==='landing') {
-      const age=T.t-F.at,drop=smoothstep(age,0,1.46),leave=smoothstep(age,1.73,2.65);
+      const age=T.t-F.at,drop=smoothstep(age,0,1.46),leave=smoothstep(age,1.92,2.65);
       const height=lerp(10.55,.76,drop);
-      view.disembark=smoothstep(age,1.25,1.78);
-      view.transport=[lerp(F.mountX,-1.38,drop)-leave*3,shifted(T,escape.land)-leave*14,height+leave*9,0];
-      view.playerX=lerp(F.mountX,-1.38,drop)*(1-view.disembark);
-      view.playerD=shifted(T,escape.land);
-      view.airSeat=age<1.78?(height+.78)*(1-view.disembark):null;
+      const birdX=lerp(F.mountX,-1.38,drop);
+      const walkOff=smoothstep(age,eagleDismountAt,2.65);
+      view.disembark=smoothstep(age,1.35,eagleDismountAt);
+      view.transport=[birdX-leave*3,shifted(T,escape.land)-leave*14,height+leave*9,0];
+      view.playerX=lerp(birdX,1.15*(1-walkOff),view.disembark);
+      view.playerD=shifted(T,escape.land)-1.65*view.disembark*(1-walkOff);
+      view.airSeat=age<eagleDismountAt?(height+.78)*(1-view.disembark)+.30*Math.sin(Math.PI*view.disembark):null;
+      if (age>=1.42 && age<eagleDismountAt) view.leap=lerp(.38,.96,smoothstep(age,1.42,eagleDismountAt));
+      view.walk=age>=eagleDismountAt && age<2.60;
       view.reverse=1-smoothstep(age,1.38,2.65);
       return view;
     } else if (L.phase==='finalFight' || L.phase==='finish') {
@@ -2031,21 +2072,26 @@ const horseLevel = (() => {
       return view;
     }
     const age=T.t-L.cut.at;
-    const release=smoothstep(age,1.01,2.31);
+    const release=smoothstep(age,1.08,2.63);
     const turnOut=smoothstep(age,horseRunsAt,8.00), roundCage=smoothstep(age,7.98,9.12);
     const intoTrail=smoothstep(age,9.04,9.47);
     const approach=smoothstep(age,7.72,9.65), mount=smoothstep(age,9.62,10.21);
     const x=lerp(4.3*turnOut,courseX(T,route.mountAt),intoTrail);
     const d=lerp(route.cage-4.85,route.mountAt,roundCage);
+    const horseDepth=lerp(route.cage+.20,d,release);
+    const floorAtThreshold=cageFloor*(1-smoothstep(release,.30,.70));
     const yaw=lerp(Math.PI,Math.PI*1.5,turnOut)+(Math.PI*.5+.24)*smoothstep(age,7.98,8.41);
+    const mountYaw=lerp(yaw,Math.PI*2-.30,intoTrail)-(Math.PI-cagedYaw)*(1-smoothstep(age,.15,.83));
+    const saddleBlend=smoothstep(age,9.84,saddleTransferAt);
+    const stepAside=(1-smoothstep(Math.abs(L.cut.x),.72,1.88))*smoothstep(L.cut.d,20,24);
+    const waitingX=L.cut.x+Math.sign(L.cut.x||1)*1.72*stepAside*smoothstep(age,.45,1.38);
     Object.assign(view,{
-      mountX:x, mountD:lerp(route.cage+.20,d,release),
-      mountLift:cageFloor*(1-smoothstep(release,.12,.45)),
-      mountYaw:lerp(yaw,Math.PI*2-.30,intoTrail)-(Math.PI-cagedYaw)*(1-smoothstep(age,.15,.83)),
-      playerX:lerp(L.cut.x,x-.87*(1-mount),approach),
+      mountX:x,mountD:horseDepth,mountLift:floorAtThreshold,mountYaw,saddleBlend,
+      playerX:lerp(waitingX,x-.87*(1-mount),approach),
       playerD:lerp(L.cut.d,d+.18,approach),
-      playerYaw: -.72 * (1-mount), lift:1.55*mount,
-      riding:age>=10.14,walk:age>=7.72 && age<9.65,leap: mount>0 ? mount*.8+.06 : 0,
+      playerYaw:lerp(-.72*(1-mount),mountYaw-Math.PI*2,saddleBlend),lift:1.55*mount,
+      riding:age>=saddleTransferAt,walk:age>=7.72&&age<9.65 || stepAside>.12&&age>.45&&age<1.38,
+      leap:mount>0 ? mount*.8+.06 : 0,
     });
     return view;
   }
@@ -2082,11 +2128,18 @@ const horseLevel = (() => {
         -lerp(view.mountD,view.transport[1],focus*.68));
       cameraLook.lerp(point,.93);
     }
-    const flightCamera=L.phase==='flight'?1:L.phase==='landing'?1-smoothstep(T.t-L.finale.at,1.10,2.40):0;
+    const landingAge=L.phase==='landing'?T.t-L.finale.at:0;
+    const flightCamera=L.phase==='flight'?1:L.phase==='landing'?1-smoothstep(landingAge,1.10,2.40):0;
     if (flightCamera>0) {
       const altitude=view.transport[2]+.78;
       camera.position.lerp(point.set(x*.52,altitude+4.45,-d-12.2),flightCamera);
       cameraLook.lerp(point.set(x*.16,altitude-.10,-d+10.25),flightCamera);
+    }
+    const landingShot=smoothstep(landingAge,.80,1.31)*(1-smoothstep(landingAge,2.15,2.64));
+    if (landingShot>0) {
+      const floor=courseY(T,d);
+      camera.position.lerp(point.set(6.75+x*.35,floor+8.60,-d+13.00),landingShot);
+      cameraLook.lerp(point.set(-.35,floor+1.72,-d-.75),landingShot);
     }
     if (view.fallAge!==null) {
       const frame=smoothstep(view.fallAge,.04,.43);
@@ -2094,20 +2147,22 @@ const horseLevel = (() => {
       cameraLook.lerp(point.set(lerp(view.mountX,x,.54),courseY(T,d)+.95,-lerp(view.mountD,d,.54)-.35),frame);
     }
     if (cinematic) {
-      const widen=smoothstep(reveal,.78,2.02), land=smoothstep(reveal,3.35,5.30);
+      const widen=smoothstep(reveal,1.97,3.24), land=smoothstep(reveal,3.62,5.30);
       const link=smoothstep(reveal,7.05,9.59);
+      const mountFocusX=lerp(view.mountX,9.2,.28);
+      const mountFocusD=lerp(view.mountD,route.mountAt+4,.38);
       point.set(lerp(lerp(5.9,-12.4,widen),3.2,link),lerp(lerp(5.9,10.5,widen),6.8,link),
         lerp(lerp(-19,-12.8,widen),-23.6,link));
       camera.position.lerp(point,cinematic);
-      point.set(lerp(lerp(0,-3.9,widen)*(1-land),9.2,link),
-        lerp(lerp(1.5,16,widen)*(1-land)+3.5*land,1.1,link),
-        lerp(lerp(-route.cage,-65,widen)*(1-land)-route.breakAt*land,-route.mountAt-5,link));
+      point.set(lerp(lerp(0,-3.9,widen)*(1-land),mountFocusX,link),
+        lerp(lerp(1.5,16,widen)*(1-land)+3.5*land,1.52,link),
+        lerp(lerp(-lerp(route.cage,view.mountD,.75),-65,widen)*(1-land)-route.breakAt*land,-mountFocusD,link));
       cameraLook.lerp(point,cinematic);
     }
     const groundZoom=view.reverse?.42:rider?1:1-.75*smoothstep(Math.abs(x),footLimit()*.7,footLimit());
-    const zoom=C.zoom*(1-cinematic)*lerp(groundZoom,.64,flightCamera);
+    const zoom=C.zoom*(1-cinematic)*(1-.72*landingShot)*lerp(groundZoom,.64,flightCamera);
     camera.position.sub(cameraLook).multiplyScalar(Math.pow(.91,zoom)).add(cameraLook);
-    camera.fov=lerp(rider?56:54,64,Math.max(cinematic,L.phase==='eruption'?.55:0));
+    camera.fov=lerp(rider?56:54,64,Math.max(cinematic,landingShot,L.phase==='eruption'?.55:0));
     camera.lookAt(cameraLook); camera.updateMatrixWorld(true); camera.updateProjectionMatrix();
   }
 
@@ -2192,7 +2247,7 @@ const horseLevel = (() => {
   function renderBridge(T) {
     const L=T.horseLevel, age=L.cut?T.t-L.cut.at:L.destroyed?resumeRideAt:0;
     const impact=age-collapseAt;
-    art.door.rotation.y = -1.96*smoothstep(age,.05,.88);
+    art.door.rotation.y = -2.09*smoothstep(age,.05,.84);
     for (const [i,{gem,rim,light}] of art.gems.entries()) {
       const token=L.gems[i], hit=token.hitAt !== null;
       const elapsed=hit ? T.t-token.hitAt : 0;
@@ -2253,9 +2308,10 @@ const horseLevel = (() => {
     // Ripple positions span several metres and would float above either ramp.
     ripples.visible = ripples.visible && Math.abs(slope) < .15;
     ripples.material.uniforms.dropSpan.value.set(-art.bridge.breakFar,-art.bridge.breakNear);
+    const lavaLight = ['eruption','escape','pickup'].includes(T.horseLevel.phase) ? .14 : 0;
     art.moon.intensity = .96 + stormFlash * 1.48;
-    art.skyLight.intensity = 1.13 + stormFlash * .33;
-    art.rim.intensity = .68 + stormFlash * .57;
+    art.skyLight.intensity = 1.13 + stormFlash * .33 + lavaLight;
+    art.rim.intensity = .68 + stormFlash * .57 + lavaLight;
     const lampBase = d < route.gapStart ? -9 : route.gapEnd + 5;
     const lampD = lampBase + Math.round((d+5-lampBase)/11)*11;
     const lampX = (x < 0 ? -1 : 1)*(BR_WIDTH*.5-.27);
@@ -2302,7 +2358,7 @@ const horseLevel = (() => {
           const flicker = Math.sin(T.t*17.1 + depth*.77 + i*3);
           flame.scale.set(1.12 + flicker*.085,1.47 + flicker*.20 + (i===1?.30:0),1);
           flame.material.rotation = .09*flicker - .14;
-          flame.material.opacity = .77 + .11*flicker;
+          flame.material.opacity = (onBurningBridge ? .68 : .75) + .10*flicker;
         }
         if (activePhase && Math.abs(distance) < reach) { nearest = log; reach = Math.abs(distance); }
       }
@@ -2313,6 +2369,22 @@ const horseLevel = (() => {
     art.fireLight.intensity = nearest ? (1-reach/7)*(14+2.4*Math.sin(T.t*17)) : 0;
     if (nearest) nearest.mesh.getWorldPosition(art.fireLight.position).y += .76;
   }
+  function poseMountBow(mount,seated,direction,shot,rig) {
+    if (!mount.stance && rig) mount.stance=archerStance(rig,mount.riderRoot,mount.riderBones);
+    mount.bow.visible=Boolean(seated && mount.stance && shot.drawing+shot.shooting>.02);
+    mount.backBow.visible=!mount.bow.visible;
+    if (mount.bow.visible) posePlayerBow(mount.stance,mount.bow,shot,direction,shot.brace,mount.riderHeight/rig.spec.height);
+    for (const rein of mount.reins) rein.rein.visible=seated && !mount.bow.visible;
+  }
+
+  function poseRefugeBow(T,mount,seated,direction) {
+    const C=T.crossing;
+    const holdAge=crossingAimActive(C.aim)?clock.now()-C.aim.started:0;
+    const shot={...crossingShotMotion(T,holdAge),holdAge,
+      brace:C.aim?smoothstep(holdAge,0,.105):1-smoothstep(T.t-C.shotAt,.12,.34)};
+    poseMountBow(mount,seated,direction,shot,RIGS.find(r=>r.spec.crossingActor));
+  }
+
   function renderMount(T,view,shot,aimDirection) {
     const {mount,field,shadow}=art;
     shadow.visible=false;
@@ -2321,7 +2393,9 @@ const horseLevel = (() => {
     if (mount.actor.parent!==field) field.add(mount.actor);
     const age=L.cut?T.t-L.cut.at:0;
     if (L.cut || !view.riding) {
-      run.elapsed=L.cut?.at!=null && (age>1.01&&age<2.31 || age>horseRunsAt&&age<9.47) ? .48 : 0;
+      const exit=smoothstep(age,1.10,1.38)*(1-smoothstep(age,2.39,2.68));
+      const trot=smoothstep(age,horseRunsAt,7.67)*(1-smoothstep(age,9.15,9.49));
+      run.elapsed=L.cut ? .38*Math.max(exit,trot) : 0;
       run.phase=(T.t*.64)%mount.gallop.getClip().duration;
       run.jumpTime=null;
     }
@@ -2329,10 +2403,6 @@ const horseLevel = (() => {
     const seated=view.riding && view.airSeat==null && (view.fallAge===null || view.fallAge<mountedFall.offSaddle);
     mount.riderPivot.visible=seated;
     const rig=art.models?.playerRig;
-    if (!mount.stance && rig) mount.stance=archerStance(rig,mount.riderRoot,mount.riderBones);
-    if (mount.stance) restoreArcherStance(mount.stance);
-    mount.bow.visible=Boolean(seated && mount.stance && shot.drawing+shot.shooting>.02);
-    mount.backBow.visible=!mount.bow.visible;
     run.x=view.mountX; run.distance=view.mountD;
     const floor = courseY(T,view.mountD)+view.mountLift, pitch = pathPitch(view.mountD,exitShift(T));
     const elapsed=view.horseRunning?.65:['eruption','pickup'].includes(L.phase)?0:run.elapsed;
@@ -2340,9 +2410,9 @@ const horseLevel = (() => {
     // End the animation at hoof contact so a buffered jump can start there.
     const jumpEnd=mount.jump.getClip().duration*mountedJump.landingPhase;
     const jumpTime=run.jumpTime===null?null:run.jumpTime/mountedJump.duration*jumpEnd;
+    if (mount.stance) restoreArcherStance(mount.stance);
     horseMount.renderRider({...run,jumpTime,jumpEnd,elapsed,yaw:view.mountYaw,floor,pitch,collapse:view.fallAge===null?null:view.fallAge*mountedFall.horseSpeed},mount);
-    if (mount.bow.visible) posePlayerBow(mount.stance,mount.bow,shot,aimDirection,shot.brace,mount.riderHeight/rig.spec.height);
-    for (const rein of mount.reins) rein.rein.visible=seated && !mount.bow.visible;
+    poseMountBow(mount,seated,aimDirection,shot,rig);
     shadow.visible=mount.actor.visible;
     shadow.position.set(view.mountX,floor+.045,-view.mountD);
     shadow.rotation.x = pitch;
@@ -2395,7 +2465,7 @@ const horseLevel = (() => {
     if (C.death) title=T.lives?'Volviendo al sendero':'Fin del recorrido';
     else if (L.cut) {
       const age=T.t-L.cut.at;
-      title=age<rockAppearsAt?'EL CABALLO ES LIBRE':age<collapseAt?'¡UNA ROCA GIGANTE!':'EL PUENTE SE DERRUMBA';
+      title=age<lookForRockAt?'EL CABALLO ES LIBRE':age<collapseAt?'¡UNA ROCA GIGANTE!':'EL PUENTE SE DERRUMBA';
       if (L.destroyed) detail='Sigue el camino de la derecha';
     } else if (L.phase==='bridge') {
       if (!guardsDefeated(L)) {
@@ -2467,5 +2537,6 @@ const horseLevel = (() => {
     drawFx();
     drawCrossingAim(C.aim);
   }
-  return { initialize, preload, canMove, canShoot, canSkip, skip, update, aim, aimHint, render, draw, bowHeight, floor:d=>courseY(state,d) };
+  return { initialize, preload, prewarmOpening, canMove, canShoot, canSkip, skip, update, aim, aimHint, render, draw, bowHeight,
+    mountedJump, controls, advanceOnFoot, poseRefugeBow, restoreArcherStance, floor:d=>courseY(state,d) };
 })();

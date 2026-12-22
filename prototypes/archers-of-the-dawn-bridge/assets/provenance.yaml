@@ -329,6 +329,15 @@
   tool: "Freesound previews edited and mixed at 24 kHz. The longer war horn cuts retain more of the original sustain. The eagle call is a short excerpt of an isolated bald eagle recording. Archer falls mix Foley with a brief equipment scrape. Defeat mixes an acoustic floor tom and soft gong. The troll and ogre growls are filtered, leveled excerpts. stoneTick is an edit of stoneCrash."
   date: 2026-12-09
   ships: true
+- path: assets/audio/kharun_roar.js
+  origin: cc0
+  sources:
+    bear: {author: "celldroid", product: "Bear Angry Growl", url: "https://freesound.org/people/celldroid/sounds/763026/"}
+    throat: {author: "StormKat2035", product: "Monster Growl", url: "https://freesound.org/people/StormKat2035/sounds/235177/"}
+  licence: {id: CC0-1.0}
+  tool: "Edited from the project's growl recordings, layered with a pitched harmonic bed and short reflection delays. Mono 24 kHz PCM."
+  date: 2026-12-21
+  ships: true
 - path: assets/audio/cage_help.js
   origin: cc0
   sources:
@@ -433,4 +442,19 @@
   origin: code
   tool: "Original sea battle score, victory fanfare, creature roars including the Pulpo Abisal's final cry, water impacts and arrow hits composed and synthesized for this game. No external music, recordings, or samples used."
   date: 2026-12-12
+  ships: true
+- path: assets/models/refuge_whirlwind.glb.js
+  origin: code
+  tool: "Original spiral and ground-level wind meshes generated with Blender via MCP, then exported as a vertex-colored GLB and embedded in JavaScript."
+  date: 2026-12-21
+  ships: true
+- path: assets/models/refuge_journey.glb.js
+  origin: code
+  tool: "Original timber-and-wire barricade, bark-covered log, fractured masonry and animated root walkway meshes modeled with Blender via MCP and exported as an embedded GLB."
+  date: 2026-12-21
+  ships: true
+- path: assets/models/stormwood_bosses.glb.js
+  origin: code
+  tool: "User-supplied Tripo black tiger and faun, painted atlases, and individual Mixamo clips for each character. The GLBs preserve the supplied Mixamo skin and skeletal motion."
+  date: 2026-12-22
   ships: true
