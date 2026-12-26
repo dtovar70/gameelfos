@@ -134,12 +134,14 @@ const refugeNight = (() => {
   }
 
   function dress() {
-    sky ??= canvasTex(320, 512, (g, w, h) => {
+    sky ??= celestialSky.texture((g, w, h) => {
       const gradient = g.createLinearGradient(0, 0, 0, h);
       for (const [stop, color] of [[0,'#090e23'], [.31,'#182746'], [.57,'#465778'], [.81,'#374661'], [1,'#212c49']])
         gradient.addColorStop(stop, color);
       g.fillStyle = gradient;
       g.fillRect(0, 0, w, h);
+      celestialSky.paintMoon(g, w, h, .858, .121);
+      g.save(); g.scale(w / 320, h / 512);
       for (const [x, y, rx, ry, color] of [
         [52,96,114,21,'#425779'], [241,161,170,30,'#0d162e'], [104,228,160,29,'#222e48'],
         [243,258,144,35,'#34425f'], [197,80,157,27,'#111a35'],
@@ -150,6 +152,7 @@ const refugeNight = (() => {
         g.fillStyle = cloud; g.fillRect(-1,-1,2,2);
         g.restore();
       }
+      g.restore();
     });
     world.background = sky;
     world.fog.color.setHex(0x3b4865);

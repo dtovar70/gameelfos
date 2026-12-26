@@ -41,7 +41,7 @@ const horseLevel = (() => {
   const bowAngles = new THREE.Euler(), bowWorld = new THREE.Quaternion(), handWorld = new THREE.Quaternion();
   const handPosition = new THREE.Vector3(), handScale = new THREE.Vector3();
   const bowMatrix=new THREE.Matrix4(),bowScale=new THREE.Matrix4();
-  const playerBowDirection=new THREE.Vector3(),playerBowStart=new THREE.Vector3();
+  const playerBowDirection=new THREE.Vector3(),playerBowStart=new THREE.Vector3(),playerBowTarget=new THREE.Vector3();
   const shotLine=new THREE.Vector3(),torsoParent=new THREE.Quaternion(),torsoTurn=new THREE.Quaternion();
   const stanceRotation=new THREE.Quaternion(),footPoint=new THREE.Vector3();
   const rayPoint = new THREE.Vector3(), bounds = new THREE.Sphere(), up = new THREE.Vector3(0, 1, 0);
@@ -81,12 +81,6 @@ const horseLevel = (() => {
     }
   }
 
-  function prewarmOpening() {
-    if (!art) return null;
-    art.models ??= makeActors(art.field);
-    renderer.compileAsync(art.field, camera).catch(error => console.warn('Horse opening preparation', error));
-  }
-
   function initialize(T) {
     T.horseLevel = {
       phase: 'bridge', cut: null,
@@ -102,7 +96,6 @@ const horseLevel = (() => {
       passed: new Set(), available: false, nextRock: 0, rockCount: 0,
       graceUntil: 0, destroyed: false, collapseTime:null, notice: '', noticeUntil: 0,
     };
-    preload();
   }
 
   const metres = T => T.crossing.d * DZ;
@@ -239,10 +232,6 @@ const horseLevel = (() => {
     ray.at(result.range, rayPoint);
     return { lx: rayPoint.x / BWW, d: -rayPoint.z / DZ, h: rayPoint.y };
   }
-  function aimHint(T) {
-    const L=T.horseLevel;
-    return L.phase==='flight'?L.finale.crystals[L.finale.quenched]:null;
-  }
   function launchPoint(T,position) {
     const d=metres(T);
     return position.set(playerX(T)+.17,courseY(T,d)+bowHeight(T.horseLevel)+T.crossing.lift*.66,-d-.38);
@@ -250,24 +239,17 @@ const horseLevel = (() => {
   function fire(T, requested) {
     const L = T.horseLevel, C = T.crossing, d = metres(T), x = playerX(T);
     const start = launchPoint(T,new THREE.Vector3());
-    let target = requested;
-    if (requested === true) {
-      const heading=air(L)?-1:1;
-      const candidates=targets(T).filter(e=>(e.d-d)*heading>=-1.2 && (e.d-d)*heading<26);
-      candidates.sort((a,b) => Math.hypot(a.d - d, a.x - x) - Math.hypot(b.d - d, b.x - x));
-      const e = candidates[0];
-      target = e ? { lx: e.x / BWW, d: e.d / DZ, h: targetHeight(e), horseTarget: e } :
-        { lx: (x - Math.sin(C.yaw)*20) / BWW, d: (d + Math.cos(C.yaw)*20) / DZ, h: start.y };
-    }
+    const aimed=requested!==true;
+    const target=aimed?requested:{lx:(x-Math.sin(C.yaw)*20)/BWW,d:(d+Math.cos(C.yaw)*20)/DZ,h:start.y};
     const finish = new THREE.Vector3(WX(target.lx), target.h, WZ(target.d));
     const direction = finish.clone().sub(start).normalize();
-    if (L.bolts.length < 12) L.bolts.push({ player: true, p: start, direction, at: T.t, speed: 29,
+    if (L.bolts.length < 12) L.bolts.push({ player: true, aimed, p: start, direction, at: T.t, speed: 29,
       follow: target.horseTarget ?? null, reached: false });
     C.shotAt = T.t;
     C.horseShotDirection=direction.clone();
     C.bowPitch = Math.atan2(direction.y, Math.hypot(direction.x, direction.z));
     C.shotYaw = Math.atan2(-direction.x, -direction.z);
-    C.shotAimed=requested!==true;
+    C.shotAimed=aimed;
     bowSound(1);
     events.push({ horseArrow: mounted(L) ? 'mounted' : 'onFoot', t: T.t });
   }
@@ -343,10 +325,15 @@ const horseLevel = (() => {
           if (point.dot(arrow.direction) > .12) arrow.direction.lerp(point,Math.min(1,dt*(e.kind==='eagle'?19:13))).normalize();
         }
         const travel = dt * arrow.speed;
+        if (!arrow.aimed) {
+          arrow.p.addScaledVector(arrow.direction,travel);
+          continue;
+        }
         aimRay.set(arrow.p, arrow.direction);
         const result = intersect(T, aimRay, travel + 0.04,e);
         if (result.target) {
-          arrow.reached = true; hitTarget(T, result.target);
+          arrow.reached=true;
+          if (result.target===e || !['gem','water'].includes(result.target.kind)) hitTarget(T,result.target);
         } else arrow.p.addScaledVector(arrow.direction, travel);
       } else {
         const p = clamp((T.t - arrow.at) / arrow.flight, 0, 1);
@@ -502,26 +489,28 @@ const horseLevel = (() => {
     const C=T.crossing, motion=FORTRESS_CROSSING, oldX=playerX(T),oldD=metres(T);
     ({side,forward}=footInput(T,dt,side,forward));
     const strength=Math.hypot(side,forward), angle=Math.atan2(Math.abs(side),forward);
+    const releasing=T.t-C.shotAt<.22, aiming=crossingAimActive(C.aim);
+    const retreat=C.aim||releasing?0:crossingRetreatBlend(side,forward);
     const pillars=track?.pillars;
     const runway=pillars ? crossingBridgeRunway(C.d,pillars[0]/DZ,pillars[1]/DZ) : 1;
-    const running=Number(!C.aim)*runway*smoothstep(strength,.37,.96);
+    const running=runway*smoothstep(strength,.37,.96);
     const jump=advanceCrossingJump(T,dt,action,forward>.15&&running>.43);
     C.lift=jump.lift;
-    const ease=1-Math.exp(-dt*14), grounded=Number(C.jumpAge===null);
+    const ease=1-Math.exp(-dt*14), gaitWeight=Number(C.jumpAge===null||jump.runningJump);
     const towardSide=smoothstep(angle,Math.PI/4,Math.PI/2);
     const towardBack=smoothstep(angle,Math.PI/2,Math.PI);
-    const back=grounded*towardBack, lateral=grounded*towardSide*(1-towardBack)*runway;
-    const diagonal=grounded*runway*smoothstep(angle,0,Math.PI/4)*(1-towardSide)*smoothstep(strength,.12,.58);
+    const back=gaitWeight*towardBack*(1-retreat), lateral=gaitWeight*towardSide*(1-towardBack)*(1-retreat)*runway;
+    const diagonal=gaitWeight*runway*smoothstep(angle,0,Math.PI/4)*(1-towardSide)*smoothstep(strength,.12,.58);
     // The rig applies back, diagonal and lateral weights in that order.
     const remaining=1-back-diagonal;
     C.backBlend=lerp(C.backBlend,back,ease);
     C.diagonalBlend=lerp(C.diagonalBlend,Math.sign(side)*(back<.999 ? diagonal/(1-back) : 0),ease);
     C.strafeBlend=lerp(C.strafeBlend,Math.sign(side)*(remaining>.001 ? clamp(lateral/remaining,0,1) : 0),ease);
-    C.runBlend=lerp(C.runBlend,grounded*running,ease);
+    C.runBlend=lerp(C.runBlend,gaitWeight*running,ease);
     const time=jump.takingOff?0:jump.landingPace*dt;
     const speed=lerp(motion.walk,motion.run*(1-back-lateral)+motion.backRun*back+motion.strafe*lateral,C.runBlend);
     const airSpeed=pillars ? smoothstep(C.lift,.05,.38) : 0;
-    const travel=pillars&&jump.jumping ? lerp(motion.walk,motion.jump,airSpeed) : speed;
+    const travel=pillars&&jump.jumping&&!jump.runningJump ? lerp(motion.walk,motion.jump,airSpeed) : speed;
     const nextD=clamp(oldD+forward*time*travel,min,max);
     const center=track ? track.center(nextD) : 0, half=track?.half ?? footLimit();
     const bend=track ? center-track.center(oldD) : 0;
@@ -532,8 +521,7 @@ const horseLevel = (() => {
     const stride=lerp(motion.walkStride,motion.runStride,C.runBlend);
     C.stride+=travelled/(stride*(1-back-diagonal-lateral)+motion.runStride*diagonal+motion.strafeStride*lateral+motion.backStride*back);
     if (travelled>.001) T.moved=true;
-    const releasing=T.t-C.shotAt<.22, aiming=crossingAimActive(C.aim);
-    let yaw=releasing?C.shotYaw:-.47*side*(1-lateral)*(1-diagonal*.60);
+    let yaw=releasing?C.shotYaw:strength<.05?C.yaw:-.47*side*(1-lateral)*(1-diagonal*.60);
     if (aiming) {
       const target=crossingAimPoint(T,C.aim);
       const dx=WX(target.lx)-playerX(T),dz=target.d*DZ-metres(T);
@@ -543,9 +531,12 @@ const horseLevel = (() => {
     } else if (!releasing) {
       C.bowPitch=0;
       if (track && forward>0) yaw+=Math.atan2(-bend,Math.max(.015,nextD-oldD));
+      if (retreat) {
+        const travelYaw=travelled>.001?Math.atan2(oldX-playerX(T),nextD-oldD):Math.atan2(-side,forward);
+        yaw+=retreat*crossingHeadingDelta(yaw,travelYaw);
+      }
     }
-    const turn=yaw-C.yaw;
-    C.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*(aiming||releasing?22:10));
+    C.yaw+=crossingHeadingDelta(C.yaw,yaw)*Math.min(1,dt*(aiming||releasing?22:lerp(10,15,retreat)));
   }
   function advanceHorse(T,dt,action,oldD,oldX,newD,offset,firstLog,lastLog) {
     const L=T.horseLevel,C=T.crossing,run=L.run,{gallop}=art.mount;
@@ -645,7 +636,6 @@ const horseLevel = (() => {
         e.attack={at:T.t,x,d:hitD,fired:false};
         e.throws=(e.throws??0)+1;
         e.next=T.t+(final?finalTrees.rockInterval:2.65)+e.index%3*.22;
-        if (soundAllowed('horseWood',.24)) playCombat('woodCreak',.37,0,'wood');
       }
       if (!e.attack) continue;
       const age=(T.t-e.attack.at)*throwRate;
@@ -655,6 +645,7 @@ const horseLevel = (() => {
         const from=new THREE.Vector3(source.x,source.y,source.z).multiplyScalar(FOREST_SAPLING.height)
           .applyAxisAngle(up,e.yaw).add(new THREE.Vector3(e.x,courseY(T,e.d),-e.d));
         L.treeRocks.push({from,x,d:hitD,at:T.t,flight:final?.90:1.10,radius:1.47});
+        playRockThrow(.76,final?.97:1.06);
         events.push({horseTreeRock:e.index,x,d:hitD,t:T.t});
       }
       if (age>=FOREST_SAPLING.throwTime) e.attack=null;
@@ -963,7 +954,7 @@ const horseLevel = (() => {
     const paving=stoneTex.clone();
     paving.wrapT=THREE.RepeatWrapping;
     paving.needsUpdate=true;
-    return new THREE.MeshStandardMaterial({map:paving,color:0xc5bdc8,roughness:.52});
+    return finishMattePaving(new THREE.MeshStandardMaterial({map:paving,color:0xc5bdc8}));
   }
   function bridgeRails(parts,parent,side,start,end) {
     const x=side*(BR_WIDTH*.5-.27);
@@ -1508,7 +1499,7 @@ const horseLevel = (() => {
   function renderSaplings(T,models) {
     const L=T.horseLevel,d=metres(T);
     for (const slot of models.saplings) if (slot) slot.group.visible=false;
-    if (inScene(L) || air(L) || L.phase==='bridge' || L.phase==='finish' || !forestSaplingActors[0]) return;
+    if (inScene(L) || air(L) || L.phase==='bridge' || !forestSaplingActors[0]) return;
     const visible=L.saplings.filter(e=>Number.isFinite(e.x)&&Math.abs(e.d-d)<42 &&
       (e.dead===null || T.t-e.dead<FOREST_SAPLING.deathTime));
     for (const [i,e] of visible.entries()) {
@@ -1663,16 +1654,16 @@ const horseLevel = (() => {
   }
   function archerStance(rig,actor,bones) {
     const aim=rig.act.aim.getClip(), shoot=rig.act.shoot.getClip();
-    const upper=Object.entries(bones).filter(([name])=>!/Hips|Leg|Foot|Toe/.test(name)).map(([,bone])=>{
-      const curve=clip=>clip.tracks.find(track=>track.name===bone.name+'.quaternion')
-        ?.createInterpolant(new Float32Array(4));
-      return {bone,base:bone.quaternion.clone(),aim:curve(aim),shoot:curve(shoot)};
-    });
+    const upper=crossingBowTracks(bones,aim,shoot);
     const source=rig.parts.find(part=>part.bow).src;
     return {bones,upper,aimDuration:aim.duration,shootDuration:shoot.duration,source,
-      string:source.groups.find(group=>group.materialIndex===2),gaze:archerHeadForward(actor,bones.Head),draw:0};
+      string:source.groups.find(group=>group.materialIndex===2),gaze:archerBindForward(actor,bones.Head),draw:0};
   }
   function restoreArcherStance(stance) {
+    if (stance.waistBalanced) {
+      restoreCrossingAimWaist(stance.crossingBow.waist);
+      stance.waistBalanced=false;
+    }
     for (const {bone,base} of stance.upper) bone.quaternion.copy(base);
   }
   function soleVertices(actor,joints=/(?:Left|Right)(?:Leg|Foot|Toe)/) {
@@ -1729,6 +1720,10 @@ const horseLevel = (() => {
     player.flightBow.rotation.set(.10,0,-.62);
     player.flightBow.visible=false;
     player.stance=archerStance(playerRig,player.actor,player.bones);
+    const part={grip:BOW_GRIP,k:1};
+    player.stance.root=player.actor;
+    player.stance.crossingBow={part,gaze:player.stance.gaze,waist:crossingAimWaist(player.actor,player.bones),
+      mirror:crossingBowMirror(player.actor,player.bones,part)};
     const guardBow = mBow();
     guardBow.groups = guardBow.groups.filter(group => group.materialIndex !== 2);
     const cord = new THREE.LineBasicMaterial({ color: 0xe0c895 });
@@ -1800,10 +1795,10 @@ const horseLevel = (() => {
       bone.quaternion.premultiply(stanceRotation);
     }
   }
-  function posePlayerBow(stance,bow,shot,direction,brace,figureScale=1) {
+  function posePlayerBow(stance,bow,shot,direction,figureScale=1) {
     const {upper,bones,source,string}=stance;
     const {LeftHand,RightHand,Spine,Head}=bones;
-    const {holdAge,shotAge,drawing,shooting,draw}=shot;
+    const {holdAge,shotAge,drawing,shooting,draw,brace}=shot;
     const aimTime=holdAge%stance.aimDuration, shootTime=Math.min(stance.shootDuration,shotAge*1.68);
     for (const {bone,base,aim,shoot} of upper) {
       base.copy(bone.quaternion);
@@ -1811,32 +1806,57 @@ const horseLevel = (() => {
       if (shooting>0 && shoot) bone.quaternion.slerp(stanceRotation.fromArray(shoot.evaluate(shootTime)),shooting);
     }
     bow.parent.updateMatrixWorld(true);
-    if (direction && brace>0) {
+    let mirror=null;
+    if (direction && brace>0 && shot.foot) {
+      const {side,target,grounded,gait}=shot.foot;
+      mirror=stance.crossingBow.mirror;
+      mirror.sight=Boolean(target);
+      mirror.steer=brace;
+      if (target) mirror.target.copy(target);
+      else mirror.direction.copy(direction);
+      steerCrossingDraw(stance);
+      mirrorCrossingDraw(stance,side);
+      stance.waistBalanced=balanceCrossingDraw(stance,side,grounded,gait);
+      if (mirror.transferring) finishCrossingBowHandoff(stance);
+    } else if (direction && brace>0) {
       // Steer the draw line through the torso. Both arms keep the angles of the animation.
       LeftHand.getWorldQuaternion(handWorld);
       shotLine.setFromMatrixPosition(BOW_GRIP).multiplyScalar(figureScale).applyQuaternion(handWorld)
         .add(LeftHand.getWorldPosition(handPosition)).sub(RightHand.getWorldPosition(point));
-      if (shotLine.lengthSq()>1e-6) {
-        Spine.parent.getWorldQuaternion(torsoParent).invert();
-        torsoTurn.setFromUnitVectors(shotLine.normalize(),direction).premultiply(torsoParent).multiply(torsoParent.invert());
-        Spine.quaternion.premultiply(torsoTurn.slerp(stanceRotation.identity(),1-brace));
-      }
+      if (shotLine.lengthSq()>1e-6) steerArcherBone(Spine,shotLine.normalize(),direction,brace);
+      steerBowWrist(LeftHand,direction,brace);
       aimArcherHead(Head,stance.gaze,direction,brace);
       bow.parent.updateMatrixWorld(true);
     }
-    LeftHand.getWorldPosition(handPosition);
-    LeftHand.getWorldQuaternion(handWorld);
-    bow.parent.worldToLocal(handPosition);
-    bow.parent.getWorldQuaternion(bowWorld).invert();
+    const mirrored=mirror?.active??0;
+    const hand=mirrored?RightHand:LeftHand;
+    if (mirror?.transferring) {
+      handPosition.copy(mirror.handoff);
+      handWorld.copy(mirror.turn);
+    } else {
+      hand.getWorldPosition(handPosition);
+      hand.getWorldQuaternion(handWorld);
+    }
+    if (!mirror) {
+      bow.parent.worldToLocal(handPosition);
+      handWorld.premultiply(bow.parent.getWorldQuaternion(bowWorld).invert());
+    }
     const scale=tune.bowSize;
-    bow.matrix.compose(handPosition,handWorld.premultiply(bowWorld),handScale.setScalar(figureScale))
-      .multiply(BOW_GRIP).multiply(bowScale.makeScale(scale,scale,scale));
+    bow.matrix.compose(handPosition,handWorld,handScale.setScalar(figureScale));
+    if (!mirror?.transferring) bow.matrix.multiply(mirrored?mirror.grip:BOW_GRIP);
+    bow.matrix.multiply(bowScale.makeScale(scale,scale,scale));
+    if (mirror) {
+      steerCrossingBowProp(bow.matrix,mirror);
+      bow.matrix.premultiply(bowMatrix.copy(bow.parent.matrixWorld).invert());
+    }
     bow.matrixWorldNeedsUpdate=true;
     if (draw>0 || stance.draw>0) {
       const positions=source.attributes.position, dst=bow.geometry.attributes.position;
       const bend=source.attributes.archerBowBend, {start,count}=string;
-      bow.parent.worldToLocal(RightHand.getWorldPosition(point)).applyMatrix4(bowMatrix.copy(bow.matrix).invert());
-      point.sub(bowNock.set(BOW_TIP.x,0,0)).clampLength(0,.56).multiplyScalar(draw);
+      RightHand.getWorldPosition(point);
+      if (mirrored) point.lerp(LeftHand.getWorldPosition(delta),mirrored);
+      bow.parent.worldToLocal(point).applyMatrix4(bowMatrix.copy(bow.matrix).invert());
+      point.sub(bowNock.set(BOW_TIP.x,0,0)).clampLength(0,.56).multiplyScalar(draw*(1-.75*Math.sin(Math.PI*mirrored)));
       for (let i=start;i<start+count;i++) {
         delta.fromBufferAttribute(positions,i).addScaledVector(point,bend.getY(i));
         dst.setXYZ(i,delta.x,delta.y,delta.z);
@@ -1939,13 +1959,15 @@ const horseLevel = (() => {
     player.group.visible=!mountView || detached || view.airSeat!=null;
     if (player.group.visible) {
       const release=shot.shotAge;
-      const dead=Boolean(C.death), leap=view.leap>0 || C.jumpAge!==null;
       const hold=mountView || L.cut;
+      const dead=Boolean(C.death);
+      const runningJump=!dead&&!hold&&view.airSeat==null&&C.jumpRunning&&C.jumpAge!==null;
+      const leap=view.leap>0 || (C.jumpAge!==null&&!runningJump);
       const moving=view.walk || C.walkBlend>.21;
       const side=C.strafeBlend>0?'right':'left';
       const gait=C.backBlend>.4?'back':Math.abs(C.diagonalBlend)>.37?(C.diagonalBlend>0?'diagonalRight':'diagonalLeft'):
         Math.abs(C.strafeBlend)>.55?side:C.runBlend>.48?'run':'walk';
-      const clip=dead?'death':leap?C.jumpRunning?'runningJump':'jump':view.airSeat!=null?'ride':moving?
+      const clip=dead?'death':leap?'jump':view.airSeat!=null?'ride':moving?
         (hold?'walk':gait):'idle';
       const phase=dead?(T.t-C.death.at-(detached?mountedFall.offSaddle:0))/(detached?mountedFall.clipTime:CROSSING_DEATH_MOTION):
         leap?(view.leap || C.jumpFrame/1.4):moving?THREE.MathUtils.euclideanModulo(hold||view.walk?T.t*1.25:C.stride,1):.31;
@@ -1956,7 +1978,10 @@ const horseLevel = (() => {
         : view.disembark!=null ? Math.PI*(1-view.disembark) : release < .25 ? C.shotYaw : view.airSeat!=null ? Math.PI : C.yaw);
       restoreArcherStance(player.stance);
       const sampledPhase=moving&&!hold&&!dead&&!leap&&view.airSeat==null?crossingGaitPhase(phase,clip):phase;
-      sampleBlendedActor(player,detached?C.death:T,clip,clamp(sampledPhase,0,1),T.t);
+      const jumpAction=player.actions.runningJump;
+      const overlay=runningJump?{action:jumpAction,weight:C.jumpBlend,
+        time:crossingRunningJumpTime(C.jumpAge,jumpAction.getClip().duration)}:null;
+      sampleBlendedActor(player,detached?C.death:T,clip,clamp(sampledPhase,0,1),T.t,overlay);
       if (view.airSeat!=null && !dead && !leap) for (const side of ['Left','Right']) {
         for (const limb of ['UpLeg','Leg','Foot','ToeBase']) {
           const name=side+limb;
@@ -1997,7 +2022,7 @@ const horseLevel = (() => {
           player.group.position.addScaledVector(point.sub(delta),1-fall);
         }
       }
-      posePlayerBow(player.stance,player.bow,shot,aimDirection,shot.brace);
+      posePlayerBow(player.stance,player.bow,shot,aimDirection);
       player.flightBow.visible=view.airSeat!=null && shot.drawing+shot.shooting<.02;
       player.bow.visible=!player.flightBow.visible;
       if (player.flightBow.visible) {
@@ -2399,7 +2424,7 @@ const horseLevel = (() => {
     if (!mount.stance && rig) mount.stance=archerStance(rig,mount.riderRoot,mount.riderBones);
     mount.bow.visible=Boolean(seated && mount.stance && shot.drawing+shot.shooting>.02);
     mount.backBow.visible=!mount.bow.visible;
-    if (mount.bow.visible) posePlayerBow(mount.stance,mount.bow,shot,direction,shot.brace,mount.riderHeight/rig.spec.height);
+    if (mount.bow.visible) posePlayerBow(mount.stance,mount.bow,shot,direction,mount.riderHeight/rig.spec.height);
     for (const rein of mount.reins) rein.rein.visible=seated && !mount.bow.visible;
   }
 
@@ -2446,23 +2471,35 @@ const horseLevel = (() => {
   }
 
   function render(T) {
-    if (!renderer || !art) return;
-    const L=T.horseLevel,C=T.crossing,view=actorsView(T);
+    if (!renderer) return;
+    const L=T.horseLevel,C=T.crossing;
+    if (!L.preparing) {
+      L.preparing=true;
+      // Give the loading screen a paint before building the route and its models.
+      requestAnimationFrame(()=>setTimeout(()=>{if (state===T) preload();},0));
+    }
+    if (!art?.mount || !art.finale) return;
+    const view=actorsView(T);
     art.models ??= makeActors(art.field);
     drawSceneCamera(T,view);
     renderStorm(T,view);
-    const holdAge=crossingAimActive(C.aim)?clock.now()-C.aim.started:0;
-    const shot={...crossingShotMotion(T,holdAge),holdAge,
-      brace:C.aim?smoothstep(holdAge,0,.105):1-smoothstep(T.t-C.shotAt,.12,.34)};
+    const onFoot=!view.riding && !L.cut && view.airSeat==null && view.disembark==null;
+    const holdAge=C.aim && (onFoot || crossingAimActive(C.aim))?clock.now()-C.aim.started:0;
+    const gait=onFoot?smoothstep(C.walkBlend,.08,.76):0;
+    const shot={...crossingShotMotion(T,holdAge,gait),holdAge,
+      brace:onFoot ? crossingBowSteer(C.aim,holdAge,T.t-C.shotAt)
+        : C.aim?smoothstep(holdAge,0,.105):1-smoothstep(T.t-C.shotAt,.12,.34)};
     let aimDirection=null;
     if (C.death || L.cut) {
       shot.drawing=shot.shooting=shot.draw=shot.brace=0;
     } else {
       if (holdAge>0) {
         const target=crossingAimPoint(T,C.aim);
-        aimDirection=playerBowDirection.set(WX(target.lx),target.h,WZ(target.d))
-          .sub(launchPoint(T,playerBowStart)).normalize();
+        playerBowTarget.set(WX(target.lx),target.h,WZ(target.d));
+        aimDirection=playerBowDirection.subVectors(playerBowTarget,launchPoint(T,playerBowStart)).normalize();
       } else if (!C.aim && T.t-C.shotAt<.62) aimDirection=C.horseShotDirection;
+      if (onFoot && aimDirection) shot.foot={side:C.aimStance,target:C.aim?playerBowTarget:null,gait,
+        grounded:1-smoothstep(C.jumpBlend,0,.45)};
     }
     renderMount(T,view,shot,aimDirection);
     renderBridge(T);
@@ -2486,7 +2523,15 @@ const horseLevel = (() => {
     iconButton(BTN.pause.x,BTN.pause.y,'pause');
     iconButton(BTN.mute.x,BTN.mute.y,'mute');
     drawHearts(T);
-    if (!L.available) return;
+    if (!L.available) {
+      ctx.fillStyle='#151421';
+      ctx.fillRect(0,70,W,H-70);
+      const failed=art?.mountFailed||art?.courseFailed;
+      const message=failed ? languageText('No se pudo cargar el recorrido','Could not load the route')
+        : languageText('Cargando el recorrido…','Loading the route…');
+      textO(message,CX,H*.48,24,'#ffdfaa');
+      return;
+    }
     let title, detail;
     if (C.death) title=T.lives?'Volviendo al sendero':'Fin del recorrido';
     else if (L.cut) {
@@ -2563,6 +2608,6 @@ const horseLevel = (() => {
     drawFx();
     drawCrossingAim(C.aim);
   }
-  return { initialize, preload, prewarmOpening, canMove, canShoot, canSkip, skip, update, aim, aimHint, render, draw, bowHeight,
+  return { initialize, canMove, canShoot, canSkip, skip, update, aim, render, draw, bowHeight,
     mountedJump, controls, footInput, advanceOnFoot, poseRefugeBow, restoreArcherStance, floor:d=>courseY(state,d) };
 })();

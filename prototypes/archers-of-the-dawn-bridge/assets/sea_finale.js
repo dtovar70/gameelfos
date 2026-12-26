@@ -56,7 +56,8 @@ function updateSeaMusic(T) {
   const inBattle = scene === 'crossing' && S?.boardedAt != null && !T.end;
   const reunion = T.refuge?.journey;
   const finish = scene === 'crossing' || scene === 'results';
-  const victory = finish ? S?.wonAt != null ? S : reunion?.phase === 'reunion' ? reunion : null : null;
+  const forest=stormwoodJourney.victoryMusic(T);
+  const victory=finish?(S?.wonAt!=null?S:reunion?.phase==='reunion'?reunion:forest):null;
   const name = victory ? 'seaVictory' : inBattle ? 'seaBattle' : null;
   if (!name || document.hidden || muted) { stopSeaMusic(); return; }
   if (seaMusic?.name === name && seaMusic.victory === victory) return;
@@ -68,7 +69,8 @@ function updateSeaMusic(T) {
   source.buffer = clip; source.loop = !victory;
   source.connect(gain).connect(audio.out);
   gain.gain.setValueAtTime(0, now);
-  gain.gain.linearRampToValueAtTime(victory ? 0.88 : 0.48, now + (reunion === victory ? .78 : victory ? .16 : .60));
+  gain.gain.linearRampToValueAtTime(victory ? 0.88 : 0.48,
+    now + (victory && (reunion===victory||forest===victory) ? .78 : victory ? .16 : .60));
   source.onended = () => {
     if (seaMusic?.source === source) {
       seaMusic = null;
@@ -839,23 +841,11 @@ function renderSeaVictoryPack(T, t, counts) {
 function seaVictoryLight(T) {
   return T.sea?.wonAt == null ? 0 : THREE.MathUtils.smoothstep(T.t - T.sea.wonAt, 1.45, 5.9);
 }
-let seaVictorySky = null, seaSkyBlend = -1;
 const seaFogNight = new THREE.Color(0x333e55), seaFogDawn = new THREE.Color(0xb1856d);
 const seaSunNight = new THREE.Color(0xaabbf1), seaSunDawn = new THREE.Color(0xffca82);
 const seaFillNight = new THREE.Color(0xc0c9e8), seaFillDawn = new THREE.Color(0xffdfb7);
 function renderSeaSky(light) {
-  if (light > 0) {
-    seaVictorySky ??= canvasTex(256, 512, () => {});
-    const blend = Math.round(light * 24) / 24;
-    if (seaSkyBlend !== blend) {
-      seaSkyBlend = blend;
-      const sky = seaVictorySky.image, paint = sky.getContext('2d');
-      paint.globalAlpha = 1; paint.drawImage(fortressSky.image, 0, 0);
-      paint.globalAlpha = blend; paint.drawImage(dawnSky.image, 0, 0, sky.width, sky.height);
-      seaVictorySky.needsUpdate = true;
-    }
-  }
-  world.background = light > 0 ? seaVictorySky : fortressSky;
+  world.background = celestialSky.blend(fortressSky, openDawnSky, Math.round(light * 24) / 24);
   world.fog.color.lerpColors(seaFogNight, seaFogDawn, light);
   SUN.color.lerpColors(seaSunNight, seaSunDawn, light);
   bridgeLight.color.lerpColors(seaFillNight, seaFillDawn, light);
@@ -1414,8 +1404,11 @@ function buildSeaFinaleArt() {
   const spines = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 5).translate(0, 0.5, 0),
     new THREE.MeshStandardMaterial({ color: 0xf2ffff, emissive: 0x22536b, emissiveIntensity: 0.49, roughness: 0.49, flatShading: true }), SEA_SPINE_SITES.length * 2);
   spines.frustumCulled = false; spines.count = 0; root.add(spines);
-  const sun = volcanicSprite(root, glowTex, 0xffb75f, 0.95);
-  sun.position.set(8, 19.0, WZ(seaCenter()) - 95); sun.scale.set(60, 37, 1);
+  const sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: celestialSky.sunDisc(), transparent: true,
+    fog: false, toneMapped: false, depthWrite: false }));
+  sun.name = 'Sol del amanecer';
+  sun.position.set(24, 0, WZ(seaCenter()) - 95); sun.scale.set(32, 32, 1);
+  root.add(sun);
   const art = { root, boat, ocean, landmarks, foam, jets, streams, waterMist, trails, bolt, wake, squidWave,
     squidLane, squidFoam, warnings, squidWarnings, guardianWarnings, spines, sun, tentacles };
   loadSeaFinaleModels(art).catch(error => console.warn('Sea finale models did not load', error));
@@ -1824,7 +1817,8 @@ function renderSeaFinale(T) {
   const dawn = seaVictoryLight(T);
   art.ocean.material.uniforms.dawn.value = dawn;
   art.sun.visible = dawn > 0;
-  art.sun.material.opacity = dawn * 0.85;
+  art.sun.position.y = THREE.MathUtils.lerp(-2.8, 19.0, dawn);
+  art.sun.material.opacity = THREE.MathUtils.smoothstep(dawn, 0, .46) * .93;
   for (const G of T.sea.guardians) renderSeaGuardian(T, G, art);
   renderSeaSpines(T, art);
   renderSeaCreatures(T, art);

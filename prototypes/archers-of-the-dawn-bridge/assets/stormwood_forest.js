@@ -53,7 +53,8 @@ function makeStormwoodForest() {
     for (const side of [-1, 1]) for (const [row, count] of zRows.entries()) {
       for (let i = sector * 6; i < Math.min(count, sector * 6 + 6); i++) {
         const variation = Math.floor(random() * 3);
-        const geometry = treeShape(variation, row < 2 && (!MOBILE || sector < 2));
+        const detailed = LOW_RESOURCE ? row === 0 && sector === 0 : row < 2 && (!MOBILE || sector < 2);
+        const geometry = treeShape(variation, detailed);
         const x = side * (edge + 3.8 + row * 6.1 + random() * 1.9);
         const y = -2.98 + Math.sin(i * .48 + row) * .48;
         const z = 11 - i * 6.7 - row * 2.15 + (random() - .5) * 3.4;

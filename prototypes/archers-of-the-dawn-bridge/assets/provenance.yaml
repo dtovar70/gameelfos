@@ -274,6 +274,11 @@
   tool: "User-supplied Tripo horse with an adjusted skeleton and Blender animations for gait, jump and falling to its front knees"
   date: 2026-12-18
   ships: true
+- path: assets/horse_saddle.glb
+  origin: code
+  tool: "Saddle, saddle blanket and trim modeled in Blender 4.2 and fitted to the horse's back"
+  date: 2026-12-25
+  ships: true
 - path: assets/horse_finale.glb
   origin: code
   tool: "Blender meshes for the bridge meteor, volcano crater, flowing lava and animated sheets of falling water"
@@ -466,8 +471,20 @@
   date: 2026-12-22
   ships: true
 - path: assets/audio/refuge_rider_growl.wav
+  origin: licensed
+  source: {author: "Faragó T, Pongrácz P, Miklósi Á, Huber L, Virányi Z, Range F", product: "Large dog growl · PLOS ONE Audio S3", url: "https://commons.wikimedia.org/wiki/File:Dogs%27-Expectation-about-Signalers%27-Body-Size-by-Virtue-of-Their-Growls-pone.0015175.s007.ogg"}
+  licence: {id: CC-BY-2.5, url: "https://creativecommons.org/licenses/by/2.5/"}
+  tool: "Converted to mono PCM with level normalization and fades. The game varies pitch and volume for each hyena. Attribution accompanies the recording."
+  date: 2026-12-22
+  ships: true
+- path: assets/audio/refuge_rider_growl.LICENSE.txt
   origin: code
-  tool: "Original sustained growl synthesized from oscillators and filtered noise."
+  tool: "Attribution and adaptation notice distributed with the large-dog growl."
+  date: 2026-12-22
+  ships: true
+- path: assets/audio/refuge_rock_whoosh.wav
+  origin: code
+  tool: "Original wind rush synthesized from filtered noise for the cyclops boulder release."
   date: 2026-12-22
   ships: true
 - path: assets/audio/refuge_chase.wav
@@ -495,13 +512,43 @@
   tool: "Original triangulated ice, shards, wooden cage and hinged door, flame tongues, burning boulder and portcullis made in Blender. Smoke and flame motion are animated by the game."
   date: 2026-12-22
   ships: true
+- path: assets/models/stormwood_rescue_impacts.glb.js
+  origin: code
+  tool: "Original Blender meshes and shape keys for flame ribbons, embers, water ribbons, foam and droplets. The game animates a matching wave along the surface of the ice and the wooden cage."
+  date: 2026-12-22
+  ships: true
+- path: assets/models/stormwood_burning_cage.glb.js
+  origin: code
+  tool: "Original Blender cage with irregular cedar, separate endgrain, braided lashings, and forged hardware. Blender-generated flipbooks use procedural volumetric density for combustion and wood smoke."
+  date: 2026-12-22
+  ships: true
 - path: assets/models/stormwood_bear.glb.js
   origin: code
   tool: "User-supplied grizzly with Mixamo skeletal animations for walking, roaring, attacking and falling."
+  date: 2026-12-22
+  ships: true
+- path: assets/models/stormwood_bear_coats.js
+  origin: code
+  tool: "Original UV mask painted from orthographic views of the grizzly to isolate its fur from the original armor. The same mask colors the black, white, brown and red pelts in the base material and in the hit flash."
   date: 2026-12-22
   ships: true
 - path: assets/models/stormwood_woodland.glb.js
   origin: code
   tool: "Original Blender models for branched oaks, roots, ferns, shrubs, mossy rocks, fallen trunks, forest floor and the sloped trail. Original bark, cross-cut wood, foliage, lichen and leaf-litter textures are packed in the GLB."
   date: 2026-12-22
+  ships: true
+- path: assets/stormwood_bridge_finish.glb
+  origin: code
+  tool: "Original Blender portcullis with riveted iron fittings and oak guides."
+  date: 2026-12-22
+  ships: true
+- path: assets/dawn_keep_finish.js
+  origin: code
+  tool: "In-game finish for the existing Blender castle mesh, with folded cloth, original embroidered heraldry and textured lancet windows."
+  date: 2026-12-24
+  ships: true
+- path: assets/celestial_sky.js
+  origin: code
+  tool: "Original sun and moon textures drawn in Canvas for daylight, night, dawn and sunset scenes."
+  date: 2026-12-24
   ships: true

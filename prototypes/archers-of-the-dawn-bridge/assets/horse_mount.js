@@ -1,6 +1,7 @@
 const horseMount = (() => {
   const mountScale = 2.45;
   const riderHeight = 1.64;
+  const saddleSeatHeight = 0.13;
   let models;
 
   function poseRider(root) {
@@ -29,18 +30,14 @@ const horseMount = (() => {
     return { normal, bones };
   }
 
-  function fitTack(seat, riderPivot, bones) {
+  function fitTack(seat, riderPivot, bones, saddle) {
     const leather = new THREE.MeshStandardMaterial({ color: 0x58361f, metalness: 0.04, roughness: 0.86 });
     const trim = new THREE.MeshStandardMaterial({ color: 0xbc9256, metalness: 0.38, roughness: 0.63 });
-    const cloth = new THREE.MeshStandardMaterial({ color: 0x2e5843, roughness: 0.95, side: THREE.DoubleSide });
-    const cushion = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), leather);
-    cushion.scale.set(0.268, 0.072, 0.322);
-    cushion.position.set(0, 0.031, 0);
-    seat.add(cushion);
-    const cantle = new THREE.Mesh(cushion.geometry, leather);
-    cantle.scale.set(0.245, 0.095, 0.088);
-    cantle.position.set(0, 0.065, 0.222);
-    seat.add(cantle);
+    saddle.name = 'Silla ajustada al lomo';
+    saddle.traverse(mesh => {
+      if (mesh.isMesh) mesh.receiveShadow = true;
+    });
+    seat.add(saddle);
     const bow = new THREE.Mesh(mBow(), archerGearMaterials());
     bow.scale.setScalar(0.54);
     bow.position.set(0, 0.37, 0.18);
@@ -50,30 +47,22 @@ const horseMount = (() => {
     const reins = [], ring = new THREE.TorusGeometry(0.069, 0.013, 5, 12);
     const reinGeometry = new THREE.CylinderGeometry(0.012, 0.012, 1, 5);
     for (const [side, sign] of [['Left', -1], ['Right', 1]]) {
-      const flap = new THREE.BufferGeometry();
-      const coords = [[0.18, 0.01, -0.28], [0.18, 0.03, 0.31], [0.31, -0.16, -0.32],
-        [0.34, -0.15, 0.32], [0.33, -0.29, -0.25], [0.37, -0.30, 0.24]];
-      flap.setAttribute('position', new THREE.Float32BufferAttribute(coords.flatMap(([x, y, z]) => [sign * x, y, z]), 3));
-      flap.setIndex([0, 2, 1, 1, 2, 3, 2, 4, 3, 3, 4, 5]);
-      flap.computeVertexNormals();
-      seat.add(new THREE.Mesh(flap, cloth));
-      const edge = coords.slice(2).map(([x, y, z]) => new THREE.Vector3(sign * (x + 0.004), y, z));
-      seat.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(edge[2], edge[3]), 1, 0.009, 5, false), trim));
       const stirrup = new THREE.Mesh(ring, trim);
       stirrup.rotation.y = Math.PI / 2;
       seat.add(stirrup);
       const strap = new THREE.Mesh(reinGeometry, leather), rein = new THREE.Mesh(reinGeometry, leather);
       seat.add(strap);
       reins.push({ hand: bones[side + 'Hand'], foot: bones[side + 'Foot'], rein, stirrup, strap,
-        strapTop: new THREE.Vector3(sign * 0.28, -0.06, 0.08) });
+        strapTop: new THREE.Vector3(sign * 0.204, -0.049, 0.08) });
     }
     return { reins, backBow: bow };
   }
 
   async function loadModels() {
     const loader = new THREE.GLTFLoader();
-    const [horse, elf, elfMap] = await Promise.all([
+    const [horse, saddle, elf, elfMap] = await Promise.all([
       loader.loadAsync('assets/horse_trial.glb'),
+      loader.loadAsync('assets/horse_saddle.glb'),
       loader.parseAsync(glbBuffer(window.GLB.elfTripo), ''),
       sharedRigTexture(window.GLBTEX.elfTripo.bodymat),
     ]);
@@ -99,11 +88,11 @@ const horseMount = (() => {
     const bit = [-1, 1].map(side => head.worldToLocal(horse.scene.localToWorld(new THREE.Vector3(-0.46, 0.60, side * 0.048))));
     const seat = new THREE.Group(), riderPivot = new THREE.Group();
     actor.add(seat);
-    riderPivot.position.set(0, 0.15, 0.03);
+    riderPivot.position.set(0, saddleSeatHeight, 0.03);
     seat.add(riderPivot);
     const rider = poseRider(elf.scene);
     riderPivot.add(rider.normal);
-    const { reins, backBow } = fitTack(seat, riderPivot, rider.bones);
+    const { reins, backBow } = fitTack(seat, riderPivot, rider.bones, saddle.scene);
     const bow = new THREE.Mesh(backBow.geometry.clone(), backBow.material);
     bow.name = 'Arco de la arquera a caballo';
     bow.matrixAutoUpdate = false;
@@ -173,6 +162,7 @@ const horseMount = (() => {
       mesh.quaternion.setFromUnitVectors(up, axis.normalize());
     }
     for (const [i, gear] of reins.entries()) {
+      gear.rein.visible=!run.riderless;
       actor.worldToLocal(gear.hand.getWorldPosition(a));
       actor.worldToLocal(head.localToWorld(b.copy(bit[i])));
       segment(gear.rein, a, b);
@@ -182,5 +172,5 @@ const horseMount = (() => {
     }
   }
 
-  return { getModels, renderRider };
+  return { getModels, renderRider, saddleSeatHeight };
 })();

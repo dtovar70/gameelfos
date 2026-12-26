@@ -49,7 +49,6 @@ for (const [es, en] of [
   ['La primera carreta requiere un 25 % menos de impactos.', 'The first rescue cart takes 25% fewer hits.'],
   ['Corazón extra', 'Extra heart'],
   ['Suma un corazón a los que te quedan al entrar al nivel 2.', 'Gain one extra heart when you enter Level 2.'],
-  ['Guardar recompensa', 'Save reward'],
   ['El nivel 2 ya está en curso.', 'Level 2 is already in progress.'],
   ['Recompensa elegida para el nivel 2.', 'Reward selected for Level 2.'],
   ['Recompensa guardada para el nivel 2.', 'Reward saved for Level 2.'],

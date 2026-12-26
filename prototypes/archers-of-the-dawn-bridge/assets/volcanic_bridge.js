@@ -1014,7 +1014,10 @@ function advanceVolcanicArrows(T, dt) {
     volcanicShotRay.direction.copy(volcanicShotDelta).multiplyScalar(1 / distance);
     const hit = traceVolcanicShot(T, volcanicShotRay, distance);
     if (hit.surface !== 'air') {
-      damageVolcanicTarget(T, hit, arrow);
+      const selected = arrow.target?.target;
+      const matches = hit.surface === 'diamond' ? selected?.gem === hit.target.gem
+        : hit.surface === 'mageCrystal' || hit.surface === 'seaBanner' ? selected === hit.target : true;
+      if (arrow.target && matches) damageVolcanicTarget(T, hit, arrow);
       C.aimImpact = { ...hit, at: T.t };
       if (['eagle', 'mage', 'mageCrystal', 'orc', 'rider', 'seaBanner', 'guardian', 'octopus'].includes(hit.surface)) arrow.dead = true;
       else Object.assign(arrow, { lx: hit.lx, d: hit.d, h: hit.h, hitAt: T.t });
@@ -2531,11 +2534,6 @@ function renderVolcanicSpells(T, art) {
   }
 }
 
-function prepareVolcanicOpening() {
-  volcanicArt ??= buildVolcanicArt();
-  volcanicArt.root.visible = false;
-  return volcanicArt.peaks[0]?.group;
-}
 function renderVolcanicBridge(T) {
   if (!T.volcanic) {
     if (volcanicArt) volcanicArt.root.visible = false;

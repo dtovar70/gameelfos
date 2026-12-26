@@ -74,7 +74,7 @@ const stormwood = (() => {
   }
 
   function initialize(T, mission) {
-    stormwoodWoodland.preload();
+    if (!LOW_RESOURCE) stormwoodWoodland.preload();
     T.lives = progress.lives;
     T.maxLives = LEVEL_LIVES;
     T.hornDuration = 0;
@@ -98,8 +98,8 @@ const stormwood = (() => {
     const { mission } = T.refuge;
     progress.cleared = Math.max(progress.cleared, mission);
     spend(T);
-    if (isFinal(mission)) return languageText('Rescataste a las elfas, defendiste el puente y desbloqueaste Rescate de la Tierra Élfica.',
-      'You rescued the elves, defended the bridge and unlocked Rescue of the Elven Lands.');
+    if (isFinal(mission)) return languageText('¡Salvaste el Bosque de la Tormenta! Has desbloqueado Rescate de la Tierra Élfica.',
+      'You saved the Stormwood! Rescue of the Elven Lands is now unlocked.');
     if (mission === 2) return languageText('Completaste el nivel 2 del Bosque de la Tormenta.',
       'You completed Level 2 of the Stormwood.');
     return languageText('Has defendido el puente del Bosque de la Tormenta.', 'You defended the Stormwood bridge.');
@@ -198,8 +198,8 @@ const stormwood = (() => {
       name = small ? ['Fauno pequeño', 'Small Faun'] : ['Fauno gigante', 'Giant Faun'];
     }
     R.nextNightBoss = T.t + wave.delay;
-    const firstTigerOrFaun = boss.stormwoodRole !== 'buffalo' && boss.stormwoodOrder === 0;
-    announce(T, boss, firstTigerOrFaun ? 'cutaway' : 'silent');
+    const firstTiger = boss.stormwoodRole === 'tiger' && boss.stormwoodOrder === 0;
+    announce(T, boss, firstTiger ? 'cutaway' : 'silent');
     T.banner = { txt: languageText(...name), t: 2.0, col: '#f1cf9e' };
     events.push({ stormwoodBoss: boss.stormwoodRole, order: boss.stormwoodOrder + 1,
       coat: boss.tigerCoat, small: boss.smallFaun, t: T.t });
@@ -247,6 +247,7 @@ const stormwood = (() => {
         const lx = clamp(T.px,-.84,.84), d = -1.4;
         T.refuge.rocks.push({ eagle: true, slot:bird.index, lx, d, from:{ x:WX(bird.lx), y:bird.h-.4, z:WZ(bird.d) },
           radius:1.48, age:0, flight:1.02, seed:bird.index * .731 });
+        playRockThrow(.63,1.06);
         events.push({ stormwoodEagle: 'drop', index:bird.index, lx, t:T.t });
       }
     }
